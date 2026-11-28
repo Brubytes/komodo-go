@@ -8,7 +8,7 @@ import 'package:komodo_go/features/tags/presentation/providers/tags_provider.dar
 import 'package:komodo_go/features/tags/presentation/views/tags_view.dart';
 import 'package:mocktail/mocktail.dart';
 
-class _MockTagRepository extends Mock implements TagRepository {}
+class _MockTagRepository extends Mock implements TagRepository;
 
 class _TestTags extends Tags {
   _TestTags(this._tags);

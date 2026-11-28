@@ -11,9 +11,9 @@ import 'package:mocktail/mocktail.dart';
 
 import '../../../../../support/provider_test_templates.dart';
 
-class _MockContainerRepository extends Mock implements ContainerRepository {}
+class _MockContainerRepository extends Mock implements ContainerRepository;
 
-class _MockServerRepository extends Mock implements ServerRepository {}
+class _MockServerRepository extends Mock implements ServerRepository;
 
 void main() {
   group('Containers provider', () {

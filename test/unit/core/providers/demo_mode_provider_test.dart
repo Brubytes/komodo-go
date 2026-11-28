@@ -13,7 +13,7 @@ import 'package:komodo_go/core/storage/secure_storage_service.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-class _MockFlutterSecureStorage extends Mock implements FlutterSecureStorage {}
+class _MockFlutterSecureStorage extends Mock implements FlutterSecureStorage;
 
 const _realCredentials = ApiCredentials(
   baseUrl: 'https://my-komodo.example.com',

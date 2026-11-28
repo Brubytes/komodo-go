@@ -9,7 +9,7 @@ import 'package:mocktail/mocktail.dart';
 
 import '../../../../../support/provider_test_templates.dart';
 
-class _MockDeploymentRepository extends Mock implements DeploymentRepository {}
+class _MockDeploymentRepository extends Mock implements DeploymentRepository;
 
 void main() {
   group('Deployments provider', () {

@@ -8,7 +8,7 @@ import 'package:mocktail/mocktail.dart';
 
 import '../../../../../support/provider_test_templates.dart';
 
-class _MockProcedureRepository extends Mock implements ProcedureRepository {}
+class _MockProcedureRepository extends Mock implements ProcedureRepository;
 
 void main() {
   group('Procedures provider', () {

@@ -14,11 +14,11 @@ import 'package:komodo_go/shared/resources/models/resource_metadata.dart';
 import 'package:mocktail/mocktail.dart';
 
 class _MockResourceManagementRepository extends Mock
-    implements ResourceManagementRepository {}
+    implements ResourceManagementRepository;
 
-class _MockApiClient extends Mock implements KomodoApiClient {}
+class _MockApiClient extends Mock implements KomodoApiClient;
 
-class _FakeRpcRequest extends Fake implements RpcRequest<dynamic> {}
+class _FakeRpcRequest extends Fake implements RpcRequest<dynamic>;
 
 class _TestTags extends Tags {
   _TestTags(this._tags);

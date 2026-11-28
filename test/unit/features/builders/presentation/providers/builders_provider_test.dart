@@ -9,7 +9,7 @@ import 'package:mocktail/mocktail.dart';
 
 import '../../../../../support/provider_test_templates.dart';
 
-class _MockBuilderRepository extends Mock implements BuilderRepository {}
+class _MockBuilderRepository extends Mock implements BuilderRepository;
 
 void main() {
   group('Builders provider', () {

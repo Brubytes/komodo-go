@@ -10,7 +10,7 @@ import 'package:mocktail/mocktail.dart';
 
 import '../../../../../support/provider_test_templates.dart';
 
-class _MockAlerterRepository extends Mock implements AlerterRepository {}
+class _MockAlerterRepository extends Mock implements AlerterRepository;
 
 void main() {
   group('Alerters provider', () {

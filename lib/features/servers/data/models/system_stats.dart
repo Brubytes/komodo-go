@@ -164,7 +164,7 @@ enum ServerStatsGranularity {
   fiveMinutes('5-min', '5 min'),
   oneHour('1-hr', '1 hr');
 
-  const ServerStatsGranularity(this.apiValue, this.label);
+  ServerStatsGranularity(this.apiValue, this.label);
   final String apiValue;
   final String label;
 }

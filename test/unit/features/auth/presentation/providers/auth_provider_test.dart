@@ -16,9 +16,9 @@ import 'package:komodo_go/features/auth/presentation/providers/auth_provider.dar
 import 'package:mocktail/mocktail.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-class _MockAuthRepository extends Mock implements AuthRepository {}
+class _MockAuthRepository extends Mock implements AuthRepository;
 
-class _MockFlutterSecureStorage extends Mock implements FlutterSecureStorage {}
+class _MockFlutterSecureStorage extends Mock implements FlutterSecureStorage;
 
 const _credentials = ApiCredentials(
   baseUrl: 'https://komodo.example',

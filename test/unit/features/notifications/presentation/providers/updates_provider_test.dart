@@ -11,7 +11,7 @@ import 'package:mocktail/mocktail.dart';
 import '../../../../../support/provider_test_templates.dart';
 
 class _MockNotificationsRepository extends Mock
-    implements NotificationsRepository {}
+    implements NotificationsRepository;
 
 UpdateListItem _update(String id, {bool success = true}) =>
     UpdateListItem.fromJson(<String, dynamic>{

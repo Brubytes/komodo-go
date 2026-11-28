@@ -1,5 +1,9 @@
 include: package:very_good_analysis/analysis_options.yaml
 
+# very_good_analysis 11 switched to `automate`; keep the existing style.
+formatter:
+  trailing_commas: preserve
+
 analyzer:
   exclude:
     - "**/*.g.dart"
@@ -20,3 +24,8 @@ linter:
     public_member_api_docs: false
     lines_longer_than_80_chars: false
     flutter_style_todos: false
+    # New in very_good_analysis 11; adopting them is a separate, large
+    # mechanical change (Dart 3.13 `new()` constructor syntax and ~200
+    # async returns to review), so they stay off for now.
+    unnecessary_type_name_in_constructor: false
+    async_return_with_no_await: false

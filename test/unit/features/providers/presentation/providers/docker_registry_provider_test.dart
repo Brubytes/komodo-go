@@ -10,7 +10,7 @@ import 'package:mocktail/mocktail.dart';
 import '../../../../../support/provider_test_templates.dart';
 
 class _MockDockerRegistryRepository extends Mock
-    implements DockerRegistryRepository {}
+    implements DockerRegistryRepository;
 
 void main() {
   group('Docker registry accounts', () {

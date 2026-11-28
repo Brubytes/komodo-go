@@ -12,7 +12,7 @@ import 'package:mocktail/mocktail.dart';
 
 import '../../../support/provider_test_templates.dart';
 
-class _MockBuildRepository extends Mock implements BuildRepository {}
+class _MockBuildRepository extends Mock implements BuildRepository;
 
 BuildListItem _build(String id) => BuildListItem.fromJson(<String, dynamic>{
   'id': id,

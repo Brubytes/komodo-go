@@ -9,7 +9,7 @@ import 'package:mocktail/mocktail.dart';
 
 import '../../../../../support/provider_test_templates.dart';
 
-class _MockStackRepository extends Mock implements StackRepository {}
+class _MockStackRepository extends Mock implements StackRepository;
 
 void main() {
   group('StackActions lifecycle', () {

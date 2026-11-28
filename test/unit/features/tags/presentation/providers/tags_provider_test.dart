@@ -9,7 +9,7 @@ import 'package:mocktail/mocktail.dart';
 
 import '../../../../../support/provider_test_templates.dart';
 
-class _MockTagRepository extends Mock implements TagRepository {}
+class _MockTagRepository extends Mock implements TagRepository;
 
 void main() {
   setUpAll(() {

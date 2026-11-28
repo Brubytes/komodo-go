@@ -19,7 +19,7 @@ enum ResourceType {
   procedures('Procedures', AppIcons.procedures, AppTokens.resourceProcedures),
   actions('Actions', AppIcons.actions, AppTokens.resourceActions);
 
-  const ResourceType(this.label, this.icon, this.color);
+  ResourceType(this.label, this.icon, this.color);
 
   final String label;
   final IconData icon;

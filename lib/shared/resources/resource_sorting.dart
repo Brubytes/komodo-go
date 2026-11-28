@@ -32,7 +32,7 @@ enum ResourceSortMode {
   /// Most recent timestamp first (only for kinds exposing a timestamp).
   recentlyUpdated('Recently updated');
 
-  const ResourceSortMode(this.label);
+  ResourceSortMode(this.label);
 
   final String label;
 }

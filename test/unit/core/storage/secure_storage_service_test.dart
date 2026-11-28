@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:komodo_go/core/storage/secure_storage_service.dart';
 import 'package:mocktail/mocktail.dart';
 
-class _MockFlutterSecureStorage extends Mock implements FlutterSecureStorage {}
+class _MockFlutterSecureStorage extends Mock implements FlutterSecureStorage;
 
 void main() {
   late _MockFlutterSecureStorage storage;

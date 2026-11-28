@@ -6,9 +6,9 @@ import 'package:komodo_go/features/notifications/data/models/alert.dart';
 import 'package:komodo_go/features/notifications/data/repositories/notifications_repository.dart';
 import 'package:mocktail/mocktail.dart';
 
-class _MockApiClient extends Mock implements KomodoApiClient {}
+class _MockApiClient extends Mock implements KomodoApiClient;
 
-class _FakeRpcRequest extends Fake implements RpcRequest<dynamic> {}
+class _FakeRpcRequest extends Fake implements RpcRequest<dynamic>;
 
 T _rightOrFail<T>(Either<Failure, T> result) => result.fold(
   (failure) => fail('Expected Right, got $failure'),
