@@ -21,7 +21,7 @@ enum ResourceBatchAction {
   run('Run', AppIcons.play),
   cancel('Cancel', Icons.cancel_outlined);
 
-  const ResourceBatchAction(this.label, this.icon);
+  ResourceBatchAction(this.label, this.icon);
 
   final String label;
   final IconData icon;

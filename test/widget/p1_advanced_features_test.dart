@@ -13,7 +13,7 @@ import 'package:komodo_go/shared/resources/models/resource_batch.dart';
 import 'package:komodo_go/shared/resources/models/resource_kind.dart';
 import 'package:mocktail/mocktail.dart';
 
-class _MockApiClient extends Mock implements KomodoApiClient {}
+class _MockApiClient extends Mock implements KomodoApiClient;
 
 class _FakeBatchRepository extends ResourceBatchRepository {
   _FakeBatchRepository() : super(_MockApiClient());

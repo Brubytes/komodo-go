@@ -9,7 +9,7 @@ import 'package:mocktail/mocktail.dart';
 
 import '../../../../../support/provider_test_templates.dart';
 
-class _MockSyncRepository extends Mock implements SyncRepository {}
+class _MockSyncRepository extends Mock implements SyncRepository;
 
 void main() {
   group('Syncs provider', () {

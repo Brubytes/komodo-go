@@ -24,7 +24,7 @@ import 'package:komodo_go/features/tags/data/models/tag.dart';
 import 'package:komodo_go/features/tags/presentation/providers/tags_provider.dart';
 import 'package:mocktail/mocktail.dart';
 
-class _MockStackRepository extends Mock implements StackRepository {}
+class _MockStackRepository extends Mock implements StackRepository;
 
 class _TestStacks extends Stacks {
   _TestStacks(this._stacks);

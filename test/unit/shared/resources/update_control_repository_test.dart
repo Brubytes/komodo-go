@@ -3,9 +3,9 @@ import 'package:komodo_go/core/api/api_client.dart';
 import 'package:komodo_go/shared/resources/data/update_control_repository.dart';
 import 'package:mocktail/mocktail.dart';
 
-class _MockApiClient extends Mock implements KomodoApiClient {}
+class _MockApiClient extends Mock implements KomodoApiClient;
 
-class _FakeRpcRequest extends Fake implements RpcRequest<dynamic> {}
+class _FakeRpcRequest extends Fake implements RpcRequest<dynamic>;
 
 void main() {
   setUpAll(() => registerFallbackValue(_FakeRpcRequest()));

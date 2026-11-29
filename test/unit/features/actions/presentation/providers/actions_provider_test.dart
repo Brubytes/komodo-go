@@ -8,7 +8,7 @@ import 'package:mocktail/mocktail.dart';
 
 import '../../../../../support/provider_test_templates.dart';
 
-class _MockActionRepository extends Mock implements ActionRepository {}
+class _MockActionRepository extends Mock implements ActionRepository;
 
 void main() {
   group('Actions provider', () {

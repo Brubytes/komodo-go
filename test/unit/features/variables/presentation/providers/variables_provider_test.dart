@@ -9,7 +9,7 @@ import 'package:mocktail/mocktail.dart';
 
 import '../../../../../support/provider_test_templates.dart';
 
-class _MockVariableRepository extends Mock implements VariableRepository {}
+class _MockVariableRepository extends Mock implements VariableRepository;
 
 void main() {
   group('Variables provider', () {

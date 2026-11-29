@@ -4,7 +4,7 @@ import 'package:komodo_go/core/api/komodo_api_capabilities.dart';
 import 'package:komodo_go/core/api/paginated_read.dart';
 import 'package:mocktail/mocktail.dart';
 
-class _MockApiClient extends Mock implements KomodoApiClient {}
+class _MockApiClient extends Mock implements KomodoApiClient;
 
 void main() {
   setUpAll(() {

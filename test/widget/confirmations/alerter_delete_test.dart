@@ -8,7 +8,7 @@ import 'package:komodo_go/features/alerters/presentation/providers/alerters_prov
 import 'package:komodo_go/features/alerters/presentation/views/alerters_view.dart';
 import 'package:mocktail/mocktail.dart';
 
-class _MockAlerterRepository extends Mock implements AlerterRepository {}
+class _MockAlerterRepository extends Mock implements AlerterRepository;
 
 class _TestAlerters extends Alerters {
   _TestAlerters(this._items);

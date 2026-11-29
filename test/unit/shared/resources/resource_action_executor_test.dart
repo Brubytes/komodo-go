@@ -4,7 +4,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:komodo_go/core/error/failures.dart';
 import 'package:komodo_go/shared/resources/providers/resource_action_executor.dart';
 
-class _FakeRepo {}
+class _FakeRepo;
 
 class _Host with ResourceActionExecutor<_FakeRepo> {
   _Host({this.repo});

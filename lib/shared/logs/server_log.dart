@@ -105,7 +105,7 @@ enum LogSearchCombinator {
   and('And'),
   or('Or');
 
-  const LogSearchCombinator(this.apiValue);
+  LogSearchCombinator(this.apiValue);
 
   /// Komodo's Rust enum uses its case-sensitive variant names on the wire.
   final String apiValue;

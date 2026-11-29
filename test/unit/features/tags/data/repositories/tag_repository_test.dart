@@ -6,9 +6,9 @@ import 'package:komodo_go/features/tags/data/models/tag.dart';
 import 'package:komodo_go/features/tags/data/repositories/tag_repository.dart';
 import 'package:mocktail/mocktail.dart';
 
-class _MockApiClient extends Mock implements KomodoApiClient {}
+class _MockApiClient extends Mock implements KomodoApiClient;
 
-class _FakeRpcRequest extends Fake implements RpcRequest<dynamic> {}
+class _FakeRpcRequest extends Fake implements RpcRequest<dynamic>;
 
 T _rightOrFail<T>(Either<Failure, T> result) => result.fold(
   (failure) => fail('Expected Right, got $failure'),

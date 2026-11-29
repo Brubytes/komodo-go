@@ -8,7 +8,7 @@ import 'package:komodo_go/features/variables/presentation/providers/variables_pr
 import 'package:komodo_go/features/variables/presentation/views/variables_view.dart';
 import 'package:mocktail/mocktail.dart';
 
-class _MockVariableRepository extends Mock implements VariableRepository {}
+class _MockVariableRepository extends Mock implements VariableRepository;
 
 class _TestVariables extends Variables {
   _TestVariables(this._variables);

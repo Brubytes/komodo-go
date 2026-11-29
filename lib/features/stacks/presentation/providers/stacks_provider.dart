@@ -94,12 +94,12 @@ class Stacks extends _$Stacks {
     if (!previous.any(_isTransitioning)) return;
     for (final stack in previous.where(_isTransitioning)) {
       // Only providers someone is watching; never build them just to poll.
-      if (ref.exists(stackDetailProvider(stack.id))) {
+      if (ref.read(stackDetailProvider(stack.id).exists)) {
         unawaited(
           ref.read(stackDetailProvider(stack.id).notifier).pollRefresh(),
         );
       }
-      if (ref.exists(stackServicesProvider(stack.id))) {
+      if (ref.read(stackServicesProvider(stack.id).exists)) {
         unawaited(
           ref.read(stackServicesProvider(stack.id).notifier).pollRefresh(),
         );

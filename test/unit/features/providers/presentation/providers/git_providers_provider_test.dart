@@ -9,8 +9,7 @@ import 'package:mocktail/mocktail.dart';
 
 import '../../../../../support/provider_test_templates.dart';
 
-class _MockGitProviderRepository extends Mock
-    implements GitProviderRepository {}
+class _MockGitProviderRepository extends Mock implements GitProviderRepository;
 
 void main() {
   group('Git providers', () {

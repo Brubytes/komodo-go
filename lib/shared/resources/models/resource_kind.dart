@@ -35,7 +35,7 @@ enum ResourceKind {
   system('System', 'System', AppIcons.server, AppTokens.resourceServers),
   unknown('Resource', 'Resources', AppIcons.widgets, AppTokens.resourceServers);
 
-  const ResourceKind(this.variant, this.label, this.icon, this.color);
+  ResourceKind(this.variant, this.label, this.icon, this.color);
 
   final String variant;
   final String label;

@@ -16,7 +16,7 @@ import 'package:komodo_go/features/tags/data/models/tag.dart';
 import 'package:komodo_go/features/tags/presentation/providers/tags_provider.dart';
 import 'package:mocktail/mocktail.dart';
 
-class _MockDeploymentRepository extends Mock implements DeploymentRepository {}
+class _MockDeploymentRepository extends Mock implements DeploymentRepository;
 
 class _TestDeployments extends Deployments {
   _TestDeployments(this._deployments);

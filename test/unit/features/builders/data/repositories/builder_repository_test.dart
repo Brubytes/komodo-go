@@ -11,7 +11,7 @@ class _MockApiClient extends Mock implements KomodoApiClient {
   KomodoApiCapabilities get capabilities => KomodoApiCapabilities.v23AndNewer;
 }
 
-class _FakeRpcRequest extends Fake implements RpcRequest<dynamic> {}
+class _FakeRpcRequest extends Fake implements RpcRequest<dynamic>;
 
 T _rightOrFail<T>(Either<Failure, T> result) => result.fold(
   (failure) => fail('Expected Right, got $failure'),
