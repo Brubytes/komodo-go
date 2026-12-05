@@ -6,6 +6,7 @@ import 'package:komodo_go/features/servers/data/models/server.dart';
 import 'package:komodo_go/features/servers/data/models/system_information.dart';
 import 'package:komodo_go/features/servers/data/models/system_stats.dart';
 import 'package:komodo_go/features/servers/data/repositories/server_repository.dart';
+import 'package:komodo_go/shared/resources/providers/resource_action_executor.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'servers_provider.g.dart';
@@ -185,11 +186,14 @@ class ServerActions extends _$ServerActions {
     return result.fold(
       (failure) {
         state = AsyncValue.error(failure.displayMessage, StackTrace.current);
+        ref.recordReviewOutcome(succeeded: false, positive: true);
         return null;
       },
       (value) {
         state = const AsyncValue.data(null);
-        ref.invalidate(serversProvider);
+        ref
+          ..invalidate(serversProvider)
+          ..recordReviewOutcome(succeeded: true, positive: true);
         return value;
       },
     );

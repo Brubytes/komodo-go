@@ -70,10 +70,16 @@ class ProcedureActions extends _$ProcedureActions
       ref.markResourceActivity({ActivityScope.procedures});
 
   @override
+  void onActionOutcome({required bool succeeded, required bool positive}) =>
+      ref.recordReviewOutcome(succeeded: succeeded, positive: positive);
+
+  @override
   bool get isMounted => ref.mounted;
 
-  Future<bool> run(String procedureIdOrName) =>
-      executeAction((repo) => repo.runProcedure(procedureIdOrName));
+  Future<bool> run(String procedureIdOrName) => executeAction(
+    (repo) => repo.runProcedure(procedureIdOrName),
+    positive: true,
+  );
 
   Future<bool> cancel(String procedureIdOrName, {String? updateId}) =>
       executeAction(
@@ -88,5 +94,6 @@ class ProcedureActions extends _$ProcedureActions
       procedureId: procedureId,
       partialConfig: partialConfig,
     ),
+    positive: true,
   );
 }

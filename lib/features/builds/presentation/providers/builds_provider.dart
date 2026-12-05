@@ -84,10 +84,14 @@ class BuildActions extends _$BuildActions
       ref.markResourceActivity({ActivityScope.builds});
 
   @override
+  void onActionOutcome({required bool succeeded, required bool positive}) =>
+      ref.recordReviewOutcome(succeeded: succeeded, positive: positive);
+
+  @override
   bool get isMounted => ref.mounted;
 
   Future<bool> run(String buildIdOrName) =>
-      executeAction((repo) => repo.runBuild(buildIdOrName));
+      executeAction((repo) => repo.runBuild(buildIdOrName), positive: true);
 
   Future<bool> cancel(String buildIdOrName) =>
       executeAction((repo) => repo.cancelBuild(buildIdOrName));
@@ -98,6 +102,7 @@ class BuildActions extends _$BuildActions
   }) => executeRequest(
     (repo) =>
         repo.updateBuildConfig(buildId: buildId, partialConfig: partialConfig),
+    positive: true,
   );
 }
 

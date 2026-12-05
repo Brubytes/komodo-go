@@ -66,16 +66,20 @@ class RepoActions extends _$RepoActions
       ref.markResourceActivity({ActivityScope.repos});
 
   @override
+  void onActionOutcome({required bool succeeded, required bool positive}) =>
+      ref.recordReviewOutcome(succeeded: succeeded, positive: positive);
+
+  @override
   bool get isMounted => ref.mounted;
 
   Future<bool> clone(String repoIdOrName) =>
-      executeAction((repo) => repo.cloneRepo(repoIdOrName));
+      executeAction((repo) => repo.cloneRepo(repoIdOrName), positive: true);
 
   Future<bool> pull(String repoIdOrName) =>
-      executeAction((repo) => repo.pullRepo(repoIdOrName));
+      executeAction((repo) => repo.pullRepo(repoIdOrName), positive: true);
 
   Future<bool> buildRepo(String repoIdOrName) =>
-      executeAction((repo) => repo.buildRepo(repoIdOrName));
+      executeAction((repo) => repo.buildRepo(repoIdOrName), positive: true);
 
   Future<KomodoRepo?> updateRepoConfig({
     required String repoId,
@@ -83,5 +87,6 @@ class RepoActions extends _$RepoActions
   }) => executeRequest(
     (repo) =>
         repo.updateRepoConfig(repoId: repoId, partialConfig: partialConfig),
+    positive: true,
   );
 }

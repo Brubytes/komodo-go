@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:komodo_go/core/error/failures.dart';
+import 'package:komodo_go/core/review/app_review_policy.dart';
+import 'package:komodo_go/core/review/app_review_provider.dart';
 import 'package:komodo_go/core/theme/app_tokens.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
 import 'package:komodo_go/core/ui/app_motion.dart';
@@ -224,6 +226,7 @@ class _AutoUpdateReviewViewState extends ConsumerState<AutoUpdateReviewView> {
     if (!mounted) return;
     final failure = result.fold<Failure?>((value) => value, (_) => null);
     if (failure != null) {
+      ref.read(appReviewServiceProvider).recordSessionError();
       setState(() {
         _checking = false;
         _error = failure.displayMessage;
@@ -349,15 +352,27 @@ class _AutoUpdateReviewViewState extends ConsumerState<AutoUpdateReviewView> {
     ref
       ..invalidate(stacksProvider)
       ..invalidate(deploymentsProvider);
+    final selectedCount = _selected.length;
     setState(() => _deploying = false);
     AppSnackBar.show(
       context,
-      '$succeeded of ${_selected.length} deployments started.',
-      tone: succeeded == _selected.length
+      '$succeeded of $selectedCount deployments started.',
+      tone: succeeded == selectedCount
           ? AppSnackBarTone.success
           : AppSnackBarTone.warning,
     );
     await _loadCandidates();
+    if (!mounted) return;
+    final review = ref.read(appReviewServiceProvider);
+    if (succeeded == selectedCount && succeeded > 0 && _error == null) {
+      unawaited(
+        review.recordPositiveAction(
+          trigger: ReviewPromptTrigger.autoUpdateDeploy,
+        ),
+      );
+    } else if (succeeded < selectedCount) {
+      review.recordSessionError();
+    }
   }
 }
 
