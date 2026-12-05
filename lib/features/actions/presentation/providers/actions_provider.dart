@@ -66,6 +66,10 @@ class ActionActions extends _$ActionActions
       ref.markResourceActivity({ActivityScope.actions});
 
   @override
+  void onActionOutcome({required bool succeeded, required bool positive}) =>
+      ref.recordReviewOutcome(succeeded: succeeded, positive: positive);
+
+  @override
   bool get isMounted => ref.mounted;
 
   Future<bool> run(String actionIdOrName, {Map<String, dynamic>? args}) async =>
@@ -78,6 +82,7 @@ class ActionActions extends _$ActionActions
     Map<String, dynamic>? args,
   }) => executeRequest(
     (repo) => repo.runAction(actionIdOrName, args: args),
+    positive: true,
   );
 
   Future<bool> cancel(String actionIdOrName, {String? updateId}) =>
@@ -93,5 +98,6 @@ class ActionActions extends _$ActionActions
       actionId: actionId,
       partialConfig: partialConfig,
     ),
+    positive: true,
   );
 }

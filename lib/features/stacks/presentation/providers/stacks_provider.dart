@@ -9,6 +9,7 @@ import 'package:komodo_go/core/network/network_status.dart';
 import 'package:komodo_go/core/network/refresh_in_place.dart';
 import 'package:komodo_go/features/stacks/data/models/stack.dart';
 import 'package:komodo_go/features/stacks/data/repositories/stack_repository.dart';
+import 'package:komodo_go/shared/resources/providers/resource_action_executor.dart';
 import 'package:komodo_go/shared/resources/providers/resource_activity_provider.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -208,26 +209,32 @@ class StackActions extends _$StackActions {
   AsyncValue<void> build() => const AsyncValue.data(null);
 
   Future<bool> deploy(String stackIdOrName) =>
-      _executeAction((repo) => repo.deployStack(stackIdOrName));
+      _executeAction((repo) => repo.deployStack(stackIdOrName), positive: true);
 
-  Future<bool> deployIfChanged(String stackIdOrName) =>
-      _executeAction((repo) => repo.deployStackIfChanged(stackIdOrName));
+  Future<bool> deployIfChanged(String stackIdOrName) => _executeAction(
+    (repo) => repo.deployStackIfChanged(stackIdOrName),
+    positive: true,
+  );
 
   Future<List<StackServiceWithUpdate>?> checkForUpdates(
     String stackIdOrName,
   ) => _executeRequest((repo) => repo.checkForUpdates(stackIdOrName));
 
-  Future<bool> pullImages(String stackIdOrName) =>
-      _executeAction((repo) => repo.pullStackImages(stackIdOrName));
+  Future<bool> pullImages(String stackIdOrName) => _executeAction(
+    (repo) => repo.pullStackImages(stackIdOrName),
+    positive: true,
+  );
 
-  Future<bool> restart(String stackIdOrName) =>
-      _executeAction((repo) => repo.restartStack(stackIdOrName));
+  Future<bool> restart(String stackIdOrName) => _executeAction(
+    (repo) => repo.restartStack(stackIdOrName),
+    positive: true,
+  );
 
   Future<bool> pause(String stackIdOrName) =>
       _executeAction((repo) => repo.pauseStack(stackIdOrName));
 
   Future<bool> start(String stackIdOrName) =>
-      _executeAction((repo) => repo.startStack(stackIdOrName));
+      _executeAction((repo) => repo.startStack(stackIdOrName), positive: true);
 
   Future<bool> stop(String stackIdOrName) =>
       _executeAction((repo) => repo.stopStack(stackIdOrName));
@@ -245,6 +252,7 @@ class StackActions extends _$StackActions {
       filePath: filePath,
       contents: contents,
     ),
+    positive: true,
   );
 
   Future<KomodoStack?> updateStackConfig({
@@ -255,11 +263,13 @@ class StackActions extends _$StackActions {
       stackId: stackId,
       partialConfig: partialConfig,
     ),
+    positive: true,
   );
 
   Future<bool> _executeAction(
-    Future<Either<Failure, void>> Function(StackRepository repo) action,
-  ) async {
+    Future<Either<Failure, void>> Function(StackRepository repo) action, {
+    bool positive = false,
+  }) async {
     final repository = ref.read(stackRepositoryProvider);
     if (repository == null) {
       state = AsyncValue.error('Not authenticated', StackTrace.current);
@@ -275,6 +285,7 @@ class StackActions extends _$StackActions {
     return result.fold(
       (failure) {
         state = AsyncValue.error(failure.displayMessage, StackTrace.current);
+        ref.recordReviewOutcome(succeeded: false, positive: positive);
         return false;
       },
       (_) {
@@ -285,14 +296,16 @@ class StackActions extends _$StackActions {
             .markChanged(
               scopes: {ActivityScope.stacks, ActivityScope.containers},
             );
+        ref.recordReviewOutcome(succeeded: true, positive: positive);
         return true;
       },
     );
   }
 
   Future<T?> _executeRequest<T>(
-    Future<Either<Failure, T>> Function(StackRepository repo) request,
-  ) async {
+    Future<Either<Failure, T>> Function(StackRepository repo) request, {
+    bool positive = false,
+  }) async {
     final repository = ref.read(stackRepositoryProvider);
     if (repository == null) {
       state = AsyncValue.error('Not authenticated', StackTrace.current);
@@ -308,6 +321,7 @@ class StackActions extends _$StackActions {
     return result.fold(
       (failure) {
         state = AsyncValue.error(failure.displayMessage, StackTrace.current);
+        ref.recordReviewOutcome(succeeded: false, positive: positive);
         return null;
       },
       (value) {
@@ -318,6 +332,7 @@ class StackActions extends _$StackActions {
             .markChanged(
               scopes: {ActivityScope.stacks, ActivityScope.containers},
             );
+        ref.recordReviewOutcome(succeeded: true, positive: positive);
         return value;
       },
     );

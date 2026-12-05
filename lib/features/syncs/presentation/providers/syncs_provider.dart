@@ -66,21 +66,28 @@ class SyncActions extends _$SyncActions
       ref.markResourceActivity({ActivityScope.syncs});
 
   @override
+  void onActionOutcome({required bool succeeded, required bool positive}) =>
+      ref.recordReviewOutcome(succeeded: succeeded, positive: positive);
+
+  @override
   bool get isMounted => ref.mounted;
 
   Future<bool> run(String syncIdOrName) =>
-      executeAction((repo) => repo.runSync(syncIdOrName));
+      executeAction((repo) => repo.runSync(syncIdOrName), positive: true);
 
   Future<bool> runSelected(
     String syncIdOrName,
     List<ResourceSyncDiff> diffs,
-  ) => executeAction((repo) => repo.runSelected(syncIdOrName, diffs));
+  ) => executeAction(
+    (repo) => repo.runSelected(syncIdOrName, diffs),
+    positive: true,
+  );
 
   Future<KomodoResourceSync?> refreshPending(String syncIdOrName) =>
       executeRequest((repo) => repo.refreshPending(syncIdOrName));
 
   Future<bool> commit(String syncIdOrName) =>
-      executeAction((repo) => repo.commitSync(syncIdOrName));
+      executeAction((repo) => repo.commitSync(syncIdOrName), positive: true);
 
   Future<bool> writeFileContents({
     required String syncIdOrName,
@@ -94,6 +101,7 @@ class SyncActions extends _$SyncActions
       filePath: filePath,
       contents: contents,
     ),
+    positive: true,
   );
 
   Future<String?> exportResourcesToToml(
@@ -106,5 +114,6 @@ class SyncActions extends _$SyncActions
   }) => executeRequest(
     (repo) =>
         repo.updateSyncConfig(syncId: syncId, partialConfig: partialConfig),
+    positive: true,
   );
 }

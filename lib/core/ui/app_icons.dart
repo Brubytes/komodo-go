@@ -78,6 +78,7 @@ abstract class AppIcons {
   static const IconData globe = LucideIcons.globe;
   static const IconData code = LucideIcons.code;
   static const IconData sparkles = LucideIcons.sparkles;
+  static const IconData star = LucideIcons.star;
   static const IconData mail = LucideIcons.mail;
 
   // Resources

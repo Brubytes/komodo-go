@@ -5,6 +5,7 @@ import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:komodo_go/core/providers/dio_provider.dart';
 import 'package:komodo_go/core/providers/theme_provider.dart';
+import 'package:komodo_go/core/review/app_review_provider.dart';
 import 'package:komodo_go/core/router/app_router.dart';
 import 'package:komodo_go/core/theme/app_tokens.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
@@ -32,6 +33,9 @@ class SettingsView extends ConsumerWidget {
     final connection = authAsync.value?.connection;
     final coreVersion = ref.watch(komodoCoreVersionProvider);
     final capabilities = ref.watch(komodoApiCapabilitiesProvider);
+    final canRateInStore = ref
+        .watch(appReviewServiceProvider)
+        .isSupportedPlatform;
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
 
@@ -194,6 +198,29 @@ class SettingsView extends ConsumerWidget {
             selected: activeRoute == AppRoutes.credits,
             onTap: () => context.openDetail(AppRoutes.credits),
           ),
+          if (canRateInStore) ...[
+            const Gap(AppSpacing.sm),
+            _SettingsCardTile(
+              key: const ValueKey('settings_about_rate'),
+              icon: AppIcons.star,
+              accentColor: scheme.primary,
+              title: 'Rate Komodo Go',
+              subtitle: 'Leave a rating or review in the store',
+              trailing: const _CardTrailing(showChevron: false),
+              onTap: () async {
+                final opened = await ref
+                    .read(appReviewServiceProvider)
+                    .openStoreListing();
+                if (!opened && context.mounted) {
+                  AppSnackBar.show(
+                    context,
+                    'Could not open the store listing.',
+                    tone: AppSnackBarTone.error,
+                  );
+                }
+              },
+            ),
+          ],
           const Gap(AppSpacing.sm),
           _SettingsCardTile(
             icon: AppIcons.mail,

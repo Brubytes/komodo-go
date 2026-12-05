@@ -3,6 +3,7 @@ import 'package:komodo_go/core/error/failures.dart';
 import 'package:komodo_go/core/error/provider_error.dart';
 import 'package:komodo_go/features/deployments/data/models/deployment.dart';
 import 'package:komodo_go/features/deployments/data/repositories/deployment_repository.dart';
+import 'package:komodo_go/shared/resources/providers/resource_action_executor.dart';
 import 'package:komodo_go/shared/resources/providers/resource_activity_provider.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -71,23 +72,29 @@ class DeploymentActions extends _$DeploymentActions {
   @override
   AsyncValue<void> build() => const AsyncValue.data(null);
 
-  Future<bool> start(String deploymentId) =>
-      _executeAction((repo) => repo.startDeployment(deploymentId));
+  Future<bool> start(String deploymentId) => _executeAction(
+    (repo) => repo.startDeployment(deploymentId),
+    positive: true,
+  );
 
   Future<bool> stop(String deploymentId) =>
       _executeAction((repo) => repo.stopDeployment(deploymentId));
 
-  Future<bool> restart(String deploymentId) =>
-      _executeAction((repo) => repo.restartDeployment(deploymentId));
+  Future<bool> restart(String deploymentId) => _executeAction(
+    (repo) => repo.restartDeployment(deploymentId),
+    positive: true,
+  );
 
   Future<bool> destroy(String deploymentId) =>
       _executeAction((repo) => repo.destroyDeployment(deploymentId));
 
   Future<bool> deploy(String deploymentId) =>
-      _executeAction((repo) => repo.deploy(deploymentId));
+      _executeAction((repo) => repo.deploy(deploymentId), positive: true);
 
-  Future<bool> pullImages(String deploymentId) =>
-      _executeAction((repo) => repo.pullDeployment(deploymentId));
+  Future<bool> pullImages(String deploymentId) => _executeAction(
+    (repo) => repo.pullDeployment(deploymentId),
+    positive: true,
+  );
 
   Future<bool?> checkForUpdate(String deploymentId) =>
       _executeRequest((repo) => repo.checkForUpdate(deploymentId));
@@ -95,8 +102,10 @@ class DeploymentActions extends _$DeploymentActions {
   Future<bool> pause(String deploymentId) =>
       _executeAction((repo) => repo.pauseDeployment(deploymentId));
 
-  Future<bool> unpause(String deploymentId) =>
-      _executeAction((repo) => repo.unpauseDeployment(deploymentId));
+  Future<bool> unpause(String deploymentId) => _executeAction(
+    (repo) => repo.unpauseDeployment(deploymentId),
+    positive: true,
+  );
 
   Future<Deployment?> updateDeploymentConfig({
     required String deploymentId,
@@ -106,11 +115,13 @@ class DeploymentActions extends _$DeploymentActions {
       deploymentId: deploymentId,
       partialConfig: partialConfig,
     ),
+    positive: true,
   );
 
   Future<bool> _executeAction(
-    Future<Either<Failure, void>> Function(DeploymentRepository repo) action,
-  ) async {
+    Future<Either<Failure, void>> Function(DeploymentRepository repo) action, {
+    bool positive = false,
+  }) async {
     final repository = ref.read(deploymentRepositoryProvider);
     if (repository == null) {
       state = AsyncValue.error('Not authenticated', StackTrace.current);
@@ -126,6 +137,7 @@ class DeploymentActions extends _$DeploymentActions {
     return result.fold(
       (failure) {
         state = AsyncValue.error(failure.displayMessage, StackTrace.current);
+        ref.recordReviewOutcome(succeeded: false, positive: positive);
         return false;
       },
       (_) {
@@ -136,14 +148,16 @@ class DeploymentActions extends _$DeploymentActions {
             .markChanged(
               scopes: {ActivityScope.deployments, ActivityScope.containers},
             );
+        ref.recordReviewOutcome(succeeded: true, positive: positive);
         return true;
       },
     );
   }
 
   Future<T?> _executeRequest<T>(
-    Future<Either<Failure, T>> Function(DeploymentRepository repo) request,
-  ) async {
+    Future<Either<Failure, T>> Function(DeploymentRepository repo) request, {
+    bool positive = false,
+  }) async {
     final repository = ref.read(deploymentRepositoryProvider);
     if (repository == null) {
       state = AsyncValue.error('Not authenticated', StackTrace.current);
@@ -159,6 +173,7 @@ class DeploymentActions extends _$DeploymentActions {
     return result.fold(
       (failure) {
         state = AsyncValue.error(failure.displayMessage, StackTrace.current);
+        ref.recordReviewOutcome(succeeded: false, positive: positive);
         return null;
       },
       (value) {
@@ -169,6 +184,7 @@ class DeploymentActions extends _$DeploymentActions {
             .markChanged(
               scopes: {ActivityScope.deployments, ActivityScope.containers},
             );
+        ref.recordReviewOutcome(succeeded: true, positive: positive);
         return value;
       },
     );

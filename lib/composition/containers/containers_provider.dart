@@ -6,6 +6,7 @@ import 'package:komodo_go/features/containers/data/models/container.dart';
 import 'package:komodo_go/features/containers/data/repositories/container_repository.dart';
 import 'package:komodo_go/features/servers/data/models/server.dart';
 import 'package:komodo_go/features/servers/presentation/providers/servers_provider.dart';
+import 'package:komodo_go/shared/resources/providers/resource_action_executor.dart';
 import 'package:komodo_go/shared/resources/providers/resource_activity_provider.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -270,6 +271,7 @@ class ContainerActions extends _$ContainerActions {
         serverIdOrName: serverIdOrName,
         containerIdOrName: containerIdOrName,
       ),
+      positive: true,
     );
   }
 
@@ -281,6 +283,7 @@ class ContainerActions extends _$ContainerActions {
       serverIdOrName: serverIdOrName,
       containerIdOrName: containerIdOrName,
     ),
+    positive: true,
   );
 
   Future<bool> pause({
@@ -301,6 +304,7 @@ class ContainerActions extends _$ContainerActions {
       serverIdOrName: serverIdOrName,
       containerIdOrName: containerIdOrName,
     ),
+    positive: true,
   );
 
   Future<bool> remove({
@@ -314,8 +318,9 @@ class ContainerActions extends _$ContainerActions {
   );
 
   Future<bool> _executeAction(
-    Future<Either<Failure, void>> Function(ContainerRepository repo) action,
-  ) async {
+    Future<Either<Failure, void>> Function(ContainerRepository repo) action, {
+    bool positive = false,
+  }) async {
     final repository = ref.read(containerRepositoryProvider);
     if (repository == null) {
       state = AsyncValue.error('Not authenticated', StackTrace.current);
@@ -331,6 +336,7 @@ class ContainerActions extends _$ContainerActions {
     return result.fold(
       (failure) {
         state = AsyncValue.error(failure.displayMessage, StackTrace.current);
+        ref.recordReviewOutcome(succeeded: false, positive: positive);
         return false;
       },
       (_) {
@@ -341,6 +347,7 @@ class ContainerActions extends _$ContainerActions {
             .markChanged(
               scopes: {ActivityScope.containers},
             );
+        ref.recordReviewOutcome(succeeded: true, positive: positive);
         return true;
       },
     );

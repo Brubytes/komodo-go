@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:komodo_go/composition/deployments/deployment_detail_sections.dart';
 import 'package:komodo_go/composition/stacks/stack_config_editor.dart';
 import 'package:komodo_go/core/error/failures.dart';
+import 'package:komodo_go/core/review/app_review_provider.dart';
 import 'package:komodo_go/core/router/app_router.dart';
 import 'package:komodo_go/core/theme/app_tokens.dart';
 import 'package:komodo_go/core/ui/app_snack_bar.dart';
@@ -390,12 +393,16 @@ class _ResourceCreationViewState extends ConsumerState<ResourceCreationView> {
           );
     if (!mounted) return;
     result.fold(
-      (failure) => setState(() {
-        _saving = false;
-        _error = failure.displayMessage;
-      }),
+      (failure) {
+        ref.read(appReviewServiceProvider).recordSessionError();
+        setState(() {
+          _saving = false;
+          _error = failure.displayMessage;
+        });
+      },
       (created) {
         _invalidateList();
+        unawaited(ref.read(appReviewServiceProvider).recordPositiveAction());
         AppSnackBar.show(
           context,
           '${widget.kind.singularLabel} created.',

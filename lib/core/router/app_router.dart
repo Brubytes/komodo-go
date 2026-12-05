@@ -14,6 +14,7 @@ import 'package:komodo_go/composition/resources/advanced_resource_detail_views.d
 import 'package:komodo_go/composition/resources/resource_creation_view.dart';
 import 'package:komodo_go/composition/resources/resource_name_resolver_provider.dart';
 import 'package:komodo_go/composition/resources/resources_view.dart';
+import 'package:komodo_go/composition/review/app_review_coordinator.dart';
 import 'package:komodo_go/composition/servers/servers_list_view.dart';
 import 'package:komodo_go/composition/settings/auto_update_review_view.dart';
 import 'package:komodo_go/composition/settings/connections_view.dart';
@@ -622,6 +623,8 @@ class _MainShellState extends ConsumerState<MainShell> {
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(appReviewCoordinatorProvider);
+
     final currentIndex = _shell.currentIndex;
     final storedIndex = ref.watch(mainShellIndexProvider);
     if (storedIndex != currentIndex) {

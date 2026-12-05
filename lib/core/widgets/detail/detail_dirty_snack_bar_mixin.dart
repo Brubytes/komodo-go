@@ -1,6 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:komodo_go/core/review/app_review_provider.dart';
+import 'package:komodo_go/core/review/app_review_service.dart';
 import 'package:komodo_go/core/ui/app_motion.dart';
 import 'package:komodo_go/core/widgets/detail/detail_unsaved_changes.dart';
 
@@ -11,8 +14,26 @@ mixin DetailDirtySnackBarMixin<T extends StatefulWidget> on State<T> {
   bool? _dirtySnackBarSaveEnabled;
   int? _dirtySnackBarChangeCount;
   bool? _dirtySnackBarSaving;
+  AppReviewService? _reviewService;
+  Object? _reviewSuppressionToken;
 
   bool get isDirtySnackBarVisible => _dirtySnackBar != null;
+
+  void _acquireReviewSuppression() {
+    if (_reviewSuppressionToken != null) return;
+    if (this case final ConsumerState consumer) {
+      final service = consumer.ref.read(appReviewServiceProvider);
+      _reviewService = service;
+      _reviewSuppressionToken = service.acquireSuppression();
+    }
+  }
+
+  void _releaseReviewSuppression() {
+    final token = _reviewSuppressionToken;
+    if (token == null) return;
+    _reviewSuppressionToken = null;
+    _reviewService?.releaseSuppression(token);
+  }
 
   @override
   void didChangeDependencies() {
@@ -92,6 +113,7 @@ mixin DetailDirtySnackBarMixin<T extends StatefulWidget> on State<T> {
     _dirtySnackBarSaveEnabled = saveEnabled;
     _dirtySnackBarChangeCount = changeCount;
     _dirtySnackBarSaving = saving;
+    _acquireReviewSuppression();
     unawaited(
       controller.closed.then((_) {
         if (!mounted) return;
@@ -101,12 +123,14 @@ mixin DetailDirtySnackBarMixin<T extends StatefulWidget> on State<T> {
           _dirtySnackBarSaveEnabled = null;
           _dirtySnackBarChangeCount = null;
           _dirtySnackBarSaving = null;
+          _releaseReviewSuppression();
         }
       }),
     );
   }
 
   void hideDirtySnackBar() {
+    _releaseReviewSuppression();
     if (_dirtySnackBar == null) return;
     _dirtySnackBarMessenger?.hideCurrentSnackBar();
     _dirtySnackBar = null;
@@ -118,6 +142,7 @@ mixin DetailDirtySnackBarMixin<T extends StatefulWidget> on State<T> {
 
   @override
   void dispose() {
+    _releaseReviewSuppression();
     if (_dirtySnackBar != null) {
       final messenger = _dirtySnackBarMessenger;
       if (messenger != null) {
