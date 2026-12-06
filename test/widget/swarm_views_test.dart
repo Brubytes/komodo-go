@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:komodo_go/core/ui/app_icons.dart';
+import 'package:komodo_go/core/widgets/detail/detail_widgets.dart';
 import 'package:komodo_go/features/swarms/data/models/swarm.dart';
 import 'package:komodo_go/features/swarms/presentation/providers/swarms_provider.dart';
 import 'package:komodo_go/features/swarms/presentation/views/swarm_detail_view.dart';
 import 'package:komodo_go/features/swarms/presentation/views/swarms_list_view.dart';
+import 'package:komodo_go/shared/resources/providers/resource_name_resolver_provider.dart';
 
 class _FakeSwarms extends Swarms {
   _FakeSwarms(this._items);
@@ -22,23 +25,27 @@ void main() {
     state: SwarmState.healthy,
   );
 
-  testWidgets('SwarmsListView renders swarm cards with state and managers', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          swarmsProvider.overrideWith(() => _FakeSwarms([sampleSwarm])),
-        ],
-        child: const MaterialApp(home: SwarmsListView()),
-      ),
-    );
-    await tester.pumpAndSettle();
+  testWidgets(
+    'SwarmsListView renders swarm cards with state and server count',
+    (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            swarmsProvider.overrideWith(() => _FakeSwarms([sampleSwarm])),
+          ],
+          child: const MaterialApp(home: SwarmsListView()),
+        ),
+      );
+      await tester.pumpAndSettle();
 
-    expect(find.text('Production Swarm'), findsOneWidget);
-    expect(find.text('Healthy'), findsOneWidget);
-    expect(find.text('2'), findsOneWidget);
-  });
+      expect(find.text('Production Swarm'), findsOneWidget);
+      expect(find.text('Healthy'), findsOneWidget);
+      expect(find.text('Servers'), findsOneWidget);
+      expect(find.text('2'), findsOneWidget);
+    },
+  );
 
   testWidgets(
     'SwarmDetailView switches Services, Nodes, Tasks, and Configs tabs',
@@ -49,6 +56,9 @@ void main() {
         ProviderScope(
           overrides: [
             swarmsProvider.overrideWith(() => _FakeSwarms([sampleSwarm])),
+            resourceNameResolverProvider.overrideWithValue(
+              (ref) async => ref.id == 'srv-1' ? 'prod-manager' : null,
+            ),
             swarmDetailProvider('sw-1').overrideWith(
               (_) async => const SwarmDetail(
                 id: 'sw-1',
@@ -124,6 +134,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      expect(find.text('prod-manager'), findsOneWidget);
+      expect(find.byType(DetailAttentionBanner), findsNothing);
       expect(find.text('api-gateway'), findsOneWidget);
       expect(find.text('3/3'), findsOneWidget);
 
@@ -148,10 +160,55 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('routes.yaml'), findsOneWidget);
+      final removeButton = tester.widget<IconButton>(
+        find.widgetWithIcon(IconButton, AppIcons.delete),
+      );
+      expect(removeButton.onPressed, isNull);
 
       await tester.tap(find.text('Secrets (1)'));
       await tester.pumpAndSettle();
       expect(find.text('jwt-key'), findsOneWidget);
     },
   );
+
+  testWidgets('SwarmDetailView shows an attention banner for a down swarm', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          swarmsProvider.overrideWith(
+            () => _FakeSwarms(const [
+              SwarmListItem(
+                id: 'sw-1',
+                name: 'Production Swarm',
+                serverIds: ['srv-1'],
+                state: SwarmState.down,
+                error: 'manager unreachable',
+              ),
+            ]),
+          ),
+          swarmDetailProvider('sw-1').overrideWith(
+            (_) async => throw Exception('boom'),
+          ),
+          swarmServicesProvider('sw-1').overrideWith((_) async => const []),
+          swarmNodesProvider('sw-1').overrideWith((_) async => const []),
+          swarmTasksProvider('sw-1').overrideWith((_) async => const []),
+          swarmConfigsProvider('sw-1').overrideWith((_) async => const []),
+          swarmSecretsProvider('sw-1').overrideWith((_) async => const []),
+        ],
+        child: const MaterialApp(
+          home: SwarmDetailView(
+            swarmId: 'sw-1',
+            swarmName: 'Production Swarm',
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Swarm is down: manager unreachable'), findsOneWidget);
+    // Falls back to the list item's server ids when the detail load fails.
+    expect(find.text('srv-1'), findsOneWidget);
+  });
 }

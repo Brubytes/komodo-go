@@ -166,11 +166,12 @@ class SwarmServiceItem {
       image: _str(json, 'Image', 'image'),
       runtime: _str(json, 'Runtime', 'runtime'),
       mode: _str(json, 'Mode', 'mode'),
-      replicas: (json['Replicas'] as num?)?.toInt(),
-      runningTasks: (json['RunningTasks'] as num?)?.toInt() ?? 0,
-      desiredTasks: (json['DesiredTasks'] as num?)?.toInt() ?? 0,
-      completedTasks: (json['CompletedTasks'] as num?)?.toInt() ?? 0,
-      state: SwarmState.fromApi(json['State']?.toString()),
+      replicas: _int(json['Replicas'] ?? json['replicas']),
+      runningTasks: _int(json['RunningTasks'] ?? json['running_tasks']) ?? 0,
+      desiredTasks: _int(json['DesiredTasks'] ?? json['desired_tasks']) ?? 0,
+      completedTasks:
+          _int(json['CompletedTasks'] ?? json['completed_tasks']) ?? 0,
+      state: SwarmState.fromApi((json['State'] ?? json['state'])?.toString()),
       configs: _stringList(json['Configs']),
       secrets: _stringList(json['Secrets']),
       createdAt: _nullableString(json['CreatedAt']),
@@ -341,6 +342,13 @@ String _str(Map<String, dynamic> json, String primary, String fallback) {
   final value = json[primary] ?? json[fallback];
   return value is String ? value : '';
 }
+
+/// Lenient int parsing: accepts numbers and numeric strings.
+int? _int(Object? value) => switch (value) {
+  final num n => n.toInt(),
+  final String s => int.tryParse(s.trim()),
+  _ => null,
+};
 
 String? _nullableString(Object? value) {
   if (value is! String) return null;

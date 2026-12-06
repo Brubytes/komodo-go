@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
 import 'package:komodo_go/core/api/api_client.dart';
 import 'package:komodo_go/core/error/failures.dart';
+import 'package:komodo_go/features/swarms/data/models/swarm.dart';
 import 'package:komodo_go/features/swarms/data/repositories/swarm_repository.dart';
 
 import '../../support/backend_test_config.dart';
@@ -43,6 +44,34 @@ void main() {
 
           final services = _expectRight(await repository.listServices(swarmId));
           if (services.isNotEmpty) {
+            // Komodo serializes SwarmServiceListItem with PascalCase keys
+            // (`Mode`, `State`, `RunningTasks`, `DesiredTasks`). A key
+            // mismatch would leave these at their defaults.
+            for (final service in services) {
+              expect(
+                service.mode,
+                isIn(const [
+                  'Replicated',
+                  'Global',
+                  'ReplicatedJob',
+                  'GlobalJob',
+                ]),
+                reason: 'Mode of ${service.name}',
+              );
+              expect(
+                service.state,
+                isNot(SwarmState.unknown),
+                reason: 'State of ${service.name}',
+              );
+              expect(service.runningTasks, greaterThanOrEqualTo(0));
+              expect(service.desiredTasks, greaterThanOrEqualTo(0));
+            }
+            expect(
+              services.any((s) => s.desiredTasks > 0 || s.runningTasks > 0),
+              isTrue,
+              reason: 'RunningTasks/DesiredTasks were not parsed',
+            );
+
             final svc = services.first;
             final inspected = _expectRight(
               await repository.inspectService(

@@ -4,7 +4,11 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:gap/gap.dart';
+import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:komodo_go/composition/resources/resource_tag_options_provider.dart';
+import 'package:komodo_go/core/router/app_router.dart';
+import 'package:komodo_go/core/router/resource_routes.dart';
 import 'package:komodo_go/core/theme/app_tokens.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
 import 'package:komodo_go/core/ui/app_motion.dart';
@@ -14,11 +18,26 @@ import 'package:komodo_go/core/widgets/async/detail_skeletons.dart';
 import 'package:komodo_go/core/widgets/async/refresh_helpers.dart';
 import 'package:komodo_go/core/widgets/detail/detail_widgets.dart';
 import 'package:komodo_go/core/widgets/dialogs/confirm_destructive_dialog.dart';
+import 'package:komodo_go/core/widgets/filters/tag_filter_sheet.dart';
 import 'package:komodo_go/core/widgets/main_app_bar.dart';
 import 'package:komodo_go/core/widgets/segmented/app_segmented_control.dart';
 import 'package:komodo_go/core/widgets/surfaces/app_card_surface.dart';
 import 'package:komodo_go/features/swarms/data/models/swarm.dart';
 import 'package:komodo_go/features/swarms/presentation/providers/swarms_provider.dart';
+import 'package:komodo_go/shared/resources/models/resource_kind.dart';
+import 'package:komodo_go/shared/resources/models/resource_ref.dart';
+import 'package:komodo_go/shared/resources/providers/resource_name_resolver_provider.dart';
+import 'package:komodo_go/shared/resources/resource_list_filtering.dart';
+
+/// Resolves a Komodo server name for a swarm's server id via the
+/// composition-provided name resolver.
+// ignore: specify_nonobvious_property_types
+final _swarmServerNameProvider = FutureProvider.autoDispose
+    .family<String?, String>((ref, serverId) {
+      return ref.watch(resourceNameResolverProvider)(
+        ResourceRef(kind: ResourceKind.servers, id: serverId),
+      );
+    });
 
 enum _ConfigSecretSection { configs, secrets }
 
@@ -81,6 +100,19 @@ class _SwarmDetailViewState extends ConsumerState<SwarmDetailView> {
     final services = servicesAsync.value;
     final tasks = tasksAsync.value;
     final detail = detailAsync.value;
+    final detailFailed = detailAsync.hasError && !detailAsync.isLoading;
+
+    final serverIds =
+        detail?.serverIds ?? listItem?.serverIds ?? const <String>[];
+    final tagOptions =
+        ref.watch(resourceTagOptionsProvider).value ?? const <TagOption>[];
+    final tagNameById = <String, String>{
+      for (final tag in tagOptions) tag.id: tag.name,
+    };
+    final displayTags = resourceDisplayTags(
+      detail?.tags ?? listItem?.tags ?? const [],
+      tagNameById,
+    );
 
     return Scaffold(
       appBar: MainAppBar(
@@ -108,14 +140,18 @@ class _SwarmDetailViewState extends ConsumerState<SwarmDetailView> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   DetailResourceHeader(
+                    banner: _banner(
+                      state: state,
+                      error: listItem?.error,
+                      detailFailed: detailFailed,
+                    ),
                     description: detail?.description,
                     facts: [
-                      DetailFact(
-                        icon: AppIcons.server,
-                        label: 'Manager hosts',
-                        value:
-                            '${detail?.serverIds.length ?? listItem?.serverIds.length ?? 0}',
-                      ),
+                      for (final serverId in serverIds)
+                        _serverFact(
+                          serverId,
+                          ref.watch(_swarmServerNameProvider(serverId)).value,
+                        ),
                     ],
                     stats: [
                       DetailStat(
@@ -131,6 +167,7 @@ class _SwarmDetailViewState extends ConsumerState<SwarmDetailView> {
                         value: tasks == null ? '—' : '${tasks.length}',
                       ),
                     ],
+                    tags: displayTags,
                   ),
                   const Gap(AppSpacing.md),
                   DetailActionBar(
@@ -416,10 +453,71 @@ class _SwarmDetailViewState extends ConsumerState<SwarmDetailView> {
     );
   }
 
+  DetailFact _serverFact(String serverId, String? serverName) {
+    final name = serverName?.trim();
+    final hasName = name != null && name.isNotEmpty;
+    return DetailFact(
+      icon: AppIcons.server,
+      label: 'Server',
+      value: hasName ? name : serverId,
+      fullValue: hasName ? '$name ($serverId)' : null,
+      onTap: () => unawaited(
+        context.push(
+          resourceDetailRoute(AppRoutes.servers, serverId, name: name),
+        ),
+      ),
+    );
+  }
+
+  Widget? _banner({
+    required SwarmState state,
+    required String? error,
+    required bool detailFailed,
+  }) {
+    final err = error?.trim();
+    final hasError = err != null && err.isNotEmpty;
+    if (state == SwarmState.down) {
+      return DetailAttentionBanner(
+        icon: AppIcons.error,
+        message: hasError ? 'Swarm is down: $err' : 'Swarm is down',
+        tone: PillTone.alert,
+        actionLabel: 'Refresh',
+        onAction: () => unawaited(_refreshAll()),
+      );
+    }
+    if (state == SwarmState.unhealthy) {
+      return DetailAttentionBanner(
+        icon: AppIcons.warning,
+        message: hasError ? 'Swarm is unhealthy: $err' : 'Swarm is unhealthy',
+        actionLabel: 'Refresh',
+        onAction: () => unawaited(_refreshAll()),
+      );
+    }
+    if (hasError) {
+      return DetailAttentionBanner(
+        icon: AppIcons.error,
+        message: err,
+        tone: PillTone.alert,
+        actionLabel: 'Refresh',
+        onAction: () => unawaited(_refreshAll()),
+      );
+    }
+    if (detailFailed) {
+      return DetailAttentionBanner(
+        icon: AppIcons.warning,
+        message: 'Swarm details could not be loaded',
+        actionLabel: 'Retry',
+        onAction: () => ref.invalidate(swarmDetailProvider(widget.swarmId)),
+      );
+    }
+    return null;
+  }
+
   Future<void> _refreshAll() async {
     setState(() => _pulling = true);
     try {
       await refreshProviders(ref, [
+        swarmsProvider.future,
         swarmDetailProvider(widget.swarmId).future,
         swarmNodesProvider(widget.swarmId).future,
         swarmServicesProvider(widget.swarmId).future,
@@ -906,7 +1004,7 @@ class _ConfigSecretCard extends StatelessWidget {
                   ? scheme.onSurfaceVariant.withValues(alpha: 0.45)
                   : scheme.error,
             ),
-            onPressed: onDelete,
+            onPressed: inUse ? null : onDelete,
           ),
         ],
       ),

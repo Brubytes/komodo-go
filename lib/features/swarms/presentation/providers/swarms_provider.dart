@@ -110,7 +110,12 @@ class SwarmActions extends _$SwarmActions {
       node: node,
       availability: availability,
     ),
-    onSuccess: () => ref.invalidate(swarmNodesProvider(swarmId)),
+    onSuccess: () {
+      ref
+        ..invalidate(swarmNodesProvider(swarmId))
+        ..invalidate(swarmTasksProvider(swarmId))
+        ..invalidate(swarmServicesProvider(swarmId));
+    },
   );
 
   Future<bool> removeService({

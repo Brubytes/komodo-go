@@ -160,7 +160,7 @@ class _SwarmListCard extends StatelessWidget {
                       children: [
                         TextPill(label: swarm.state.label, tone: tone),
                         ValuePill(
-                          label: 'Managers',
+                          label: 'Servers',
                           value: '${swarm.serverIds.length}',
                         ),
                       ],
