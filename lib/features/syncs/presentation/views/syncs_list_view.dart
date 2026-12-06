@@ -62,6 +62,7 @@ final _syncsListConfig = ResourceListConfig<ResourceSyncListItem>(
   severityOf: _severityOf,
   stateLabelOf: (item) => resourceStateLabel(item.info.state),
   updatedAtOf: (item) => item.info.lastSyncTs,
+  onCreate: (context) => context.openDetail('${AppRoutes.syncs}/new'),
   cardBuilder: (context, ref, item, displayTags) => SyncCard(
     sync: item,
     displayTags: displayTags,
