@@ -93,8 +93,9 @@ void main() {
         ]),
       );
 
-      when(() => containerRepository.listDockerContainers('srv1'))
-          .thenAnswer((_) async => const Left(Failure.server(message: 'nope')));
+      when(() => containerRepository.listDockerContainers('srv1')).thenAnswer(
+        (_) async => const Left(Failure.server(message: 'nope')),
+      );
 
       when(() => containerRepository.listDockerContainers('srv2')).thenAnswer(
         (_) async => Right([

@@ -70,16 +70,18 @@ class ErrorStateView extends StatelessWidget {
             const Gap(8),
             Text(
               message,
-              style: Theme.of(context).textTheme.bodyMedium
-                  ?.copyWith(color: scheme.onSurface.withValues(alpha: 0.7)),
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: scheme.onSurface.withValues(alpha: 0.7),
+              ),
               textAlign: TextAlign.center,
             ),
             if (helperText != null) ...[
               const Gap(8),
               Text(
                 helperText,
-                style: Theme.of(context).textTheme.bodySmall
-                    ?.copyWith(color: scheme.onSurface.withValues(alpha: 0.6)),
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: scheme.onSurface.withValues(alpha: 0.6),
+                ),
                 textAlign: TextAlign.center,
               ),
             ],

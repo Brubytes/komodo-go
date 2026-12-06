@@ -38,14 +38,17 @@ DetailActionGroup buildResourceManageGroup({
     }
     final result = await request(repository);
     if (!context.mounted) return false;
-    return result.fold((failure) {
-      AppSnackBar.show(
-        context,
-        failure.displayMessage,
-        tone: AppSnackBarTone.error,
-      );
-      return false;
-    }, (_) => true);
+    return result.fold(
+      (failure) {
+        AppSnackBar.show(
+          context,
+          failure.displayMessage,
+          tone: AppSnackBarTone.error,
+        );
+        return false;
+      },
+      (_) => true,
+    );
   }
 
   Future<void> editMetadata() async {
@@ -103,7 +106,9 @@ DetailActionGroup buildResourceManageGroup({
       confirmLabel: 'Delete',
     );
     if (!confirmed || !context.mounted) return;
-    final ok = await run((r) => r.delete(kind: metadata.kind, id: metadata.id));
+    final ok = await run(
+      (r) => r.delete(kind: metadata.kind, id: metadata.id),
+    );
     if (!ok || !context.mounted) return;
     onMutated();
     Navigator.of(context).maybePop();

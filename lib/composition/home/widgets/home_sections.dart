@@ -25,8 +25,9 @@ class HomeSectionHeader extends StatelessWidget {
       children: [
         Text(
           title,
-          style: Theme.of(context).textTheme.titleMedium
-              ?.copyWith(fontWeight: FontWeight.bold),
+          style: Theme.of(
+            context,
+          ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
         ),
         if (onSeeAll != null)
           TextButton(onPressed: onSeeAll, child: const Text('See all')),
@@ -224,15 +225,17 @@ class HomeEmptyListTile extends StatelessWidget {
               Icon(
                 icon,
                 size: 32,
-                color: Theme.of(context).colorScheme.onSurface
-                    .withValues(alpha: 0.3),
+                color: Theme.of(
+                  context,
+                ).colorScheme.onSurface.withValues(alpha: 0.3),
               ),
               const Gap(8),
               Text(
                 message,
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurface
-                      .withValues(alpha: 0.5),
+                  color: Theme.of(
+                    context,
+                  ).colorScheme.onSurface.withValues(alpha: 0.5),
                 ),
               ),
             ],
@@ -409,8 +412,9 @@ class HomeOpsStatusRow extends StatelessWidget {
               Expanded(
                 child: Text(
                   title,
-                  style: Theme.of(context).textTheme.bodyMedium
-                      ?.copyWith(fontWeight: FontWeight.w700),
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
               AppAnimatedValue.text(
@@ -434,8 +438,9 @@ class HomeOpsStatusRow extends StatelessWidget {
           if (visibleStatuses.isEmpty)
             Text(
               'No resources',
-              style: Theme.of(context).textTheme.labelMedium
-                  ?.copyWith(color: scheme.onSurfaceVariant),
+              style: Theme.of(
+                context,
+              ).textTheme.labelMedium?.copyWith(color: scheme.onSurfaceVariant),
             )
           else
             Wrap(

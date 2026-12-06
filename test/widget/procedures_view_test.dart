@@ -62,22 +62,23 @@ void main() {
     expect(find.byKey(const ValueKey('procedure_card_p2')), findsOneWidget);
   });
 
-  testWidgets('search narrows procedures by name via procedures_search field', (
-    tester,
-  ) async {
-    await tester.pumpWidget(_app(procedures));
-    await tester.pumpAndSettle();
+  testWidgets(
+    'search narrows procedures by name via procedures_search field',
+    (tester) async {
+      await tester.pumpWidget(_app(procedures));
+      await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('Search'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Search'));
+      await tester.pumpAndSettle();
 
-    await tester.enterText(
-      find.byKey(const ValueKey('procedures_search')),
-      'backup',
-    );
-    await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('procedures_search')),
+        'backup',
+      );
+      await tester.pumpAndSettle();
 
-    expect(find.byKey(const ValueKey('procedure_card_p2')), findsOneWidget);
-    expect(find.byKey(const ValueKey('procedure_card_p1')), findsNothing);
-  });
+      expect(find.byKey(const ValueKey('procedure_card_p2')), findsOneWidget);
+      expect(find.byKey(const ValueKey('procedure_card_p1')), findsNothing);
+    },
+  );
 }

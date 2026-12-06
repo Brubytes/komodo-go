@@ -13,8 +13,10 @@ Widget _host(Widget child, {bool reduced = false}) {
   );
 }
 
-Finder _within(Type host, Type matching) =>
-    find.descendant(of: find.byType(host), matching: find.byType(matching));
+Finder _within(Type host, Type matching) => find.descendant(
+  of: find.byType(host),
+  matching: find.byType(matching),
+);
 
 void main() {
   group('AppMotion', () {

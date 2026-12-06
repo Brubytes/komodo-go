@@ -180,8 +180,9 @@ void main() {
     });
 
     test('closeAlert sends CloseAlert via write', () async {
-      when(() => client.write(any()))
-          .thenAnswer((_) async => <String, dynamic>{});
+      when(
+        () => client.write(any()),
+      ).thenAnswer((_) async => <String, dynamic>{});
 
       _rightOrFail(await repository.closeAlert('alert-42'));
 
@@ -193,8 +194,9 @@ void main() {
     });
 
     test('sendAlert sends SendAlert via execute with wire level', () async {
-      when(() => client.execute(any()))
-          .thenAnswer((_) async => <String, dynamic>{});
+      when(
+        () => client.execute(any()),
+      ).thenAnswer((_) async => <String, dynamic>{});
 
       _rightOrFail(
         await repository.sendAlert(

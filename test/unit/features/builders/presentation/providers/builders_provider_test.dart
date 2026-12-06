@@ -64,8 +64,9 @@ void main() {
 
     test('throws when repository returns failure', () async {
       final repository = _MockBuilderRepository();
-      when(repository.listBuilders)
-          .thenAnswer((_) async => const Left(Failure.server(message: 'boom')));
+      when(repository.listBuilders).thenAnswer(
+        (_) async => const Left(Failure.server(message: 'boom')),
+      );
 
       final container = createProviderContainer(
         overrides: [builderRepositoryProvider.overrideWithValue(repository)],
@@ -86,7 +87,9 @@ void main() {
   group('Builder detail provider', () {
     test('returns builder json when repository succeeds', () async {
       final repository = _MockBuilderRepository();
-      when(() => repository.getBuilderJson(builderIdOrName: 'b1')).thenAnswer(
+      when(
+        () => repository.getBuilderJson(builderIdOrName: 'b1'),
+      ).thenAnswer(
         (_) async => const Right(<String, dynamic>{'name': 'Builder A'}),
       );
 
@@ -135,7 +138,10 @@ void main() {
     test('update config returns true on success', () async {
       final repository = _MockBuilderRepository();
       when(
-        () => repository.updateBuilderConfig(id: 'b1', config: {'threads': 4}),
+        () => repository.updateBuilderConfig(
+          id: 'b1',
+          config: {'threads': 4},
+        ),
       ).thenAnswer((_) async => const Right(null));
 
       final container = createProviderContainer(
@@ -144,7 +150,10 @@ void main() {
       addTearDown(container.dispose);
 
       final notifier = container.read(builderActionsProvider.notifier);
-      final ok = await notifier.updateConfig(id: 'b1', config: {'threads': 4});
+      final ok = await notifier.updateConfig(
+        id: 'b1',
+        config: {'threads': 4},
+      );
 
       expect(ok, isTrue);
       expect(container.read(builderActionsProvider).hasError, isFalse);

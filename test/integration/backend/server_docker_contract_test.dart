@@ -17,159 +17,163 @@ void main() {
             'KOMODO_TEST_API_SECRET to run backend tests.'
       : null;
 
-  group('Server Docker resources & maintenance (real backend)', () {
-    late ServerRepository repository;
-    late KomodoApiClient client;
+  group(
+    'Server Docker resources & maintenance (real backend)',
+    () {
+      late ServerRepository repository;
+      late KomodoApiClient client;
 
-    setUp(() {
-      client = buildTestClient(requireConfig(config), RpcRecorder());
-      repository = ServerRepository(client);
-    });
+      setUp(() {
+        client = buildTestClient(requireConfig(config), RpcRecorder());
+        repository = ServerRepository(client);
+      });
 
-    test('list and inspect images, volumes, and networks', () async {
-      final servers = _expectRight(await repository.listServers());
-      expect(servers, isNotEmpty);
-      final serverId = servers.first.id;
+      test('list and inspect images, volumes, and networks', () async {
+        final servers = _expectRight(await repository.listServers());
+        expect(servers, isNotEmpty);
+        final serverId = servers.first.id;
 
-      final images = _expectRight(await repository.listImages(serverId));
-      if (images.isNotEmpty) {
-        final targetImage = images.first;
-        final inspection = _expectRight(
-          await repository.inspectImage(
-            serverIdOrName: serverId,
-            image: targetImage.apiIdentifier,
-          ),
-        );
-        expect(inspection.id, isNotEmpty);
-        expect(inspection.raw, isNotEmpty);
+        final images = _expectRight(await repository.listImages(serverId));
+        if (images.isNotEmpty) {
+          final targetImage = images.first;
+          final inspection = _expectRight(
+            await repository.inspectImage(
+              serverIdOrName: serverId,
+              image: targetImage.apiIdentifier,
+            ),
+          );
+          expect(inspection.id, isNotEmpty);
+          expect(inspection.raw, isNotEmpty);
 
-        final history = _expectRight(
-          await repository.listImageHistory(
-            serverIdOrName: serverId,
-            image: targetImage.apiIdentifier,
-          ),
-        );
-        expect(history, isNotEmpty);
-      }
+          final history = _expectRight(
+            await repository.listImageHistory(
+              serverIdOrName: serverId,
+              image: targetImage.apiIdentifier,
+            ),
+          );
+          expect(history, isNotEmpty);
+        }
 
-      final volumes = _expectRight(await repository.listVolumes(serverId));
-      if (volumes.isNotEmpty) {
-        final volInspect = _expectRight(
-          await repository.inspectVolume(
-            serverIdOrName: serverId,
-            volume: volumes.first.name,
-          ),
-        );
-        expect(volInspect.name, volumes.first.name);
-      }
+        final volumes = _expectRight(await repository.listVolumes(serverId));
+        if (volumes.isNotEmpty) {
+          final volInspect = _expectRight(
+            await repository.inspectVolume(
+              serverIdOrName: serverId,
+              volume: volumes.first.name,
+            ),
+          );
+          expect(volInspect.name, volumes.first.name);
+        }
 
-      final networks = _expectRight(await repository.listNetworks(serverId));
-      expect(networks, isNotEmpty);
-      final netInspect = _expectRight(
-        await repository.inspectNetwork(
-          serverIdOrName: serverId,
-          network: networks.first.name,
-        ),
-      );
-      expect(netInspect.name, networks.first.name);
-    });
-
-    test('create, inspect, and delete a custom Docker network', () async {
-      final servers = _expectRight(await repository.listServers());
-      expect(servers, isNotEmpty);
-      final serverId = servers.first.id;
-      final netName = 'komodo-contract-net-${_randomToken(Random())}';
-      var created = false;
-
-      try {
-        _expectRight(
-          await repository.createNetwork(
-            serverIdOrName: serverId,
-            name: netName,
-          ),
-        );
-        created = true;
-
-        final inspection = _expectRight(
+        final networks = _expectRight(await repository.listNetworks(serverId));
+        expect(networks, isNotEmpty);
+        final netInspect = _expectRight(
           await repository.inspectNetwork(
             serverIdOrName: serverId,
-            network: netName,
+            network: networks.first.name,
           ),
         );
-        expect(inspection.name, netName);
+        expect(netInspect.name, networks.first.name);
+      });
 
-        // Komodo caches ListNetworks on its server monitoring interval
-        // (default 15s), so wait for the next cache poll.
-        await retryAsync(
-          () async {
-            final networks = _expectRight(
-              await repository.listNetworks(serverId),
+      test('create, inspect, and delete a custom Docker network', () async {
+        final servers = _expectRight(await repository.listServers());
+        expect(servers, isNotEmpty);
+        final serverId = servers.first.id;
+        final netName = 'komodo-contract-net-${_randomToken(Random())}';
+        var created = false;
+
+        try {
+          _expectRight(
+            await repository.createNetwork(
+              serverIdOrName: serverId,
+              name: netName,
+            ),
+          );
+          created = true;
+
+          final inspection = _expectRight(
+            await repository.inspectNetwork(
+              serverIdOrName: serverId,
+              network: netName,
+            ),
+          );
+          expect(inspection.name, netName);
+
+          // Komodo caches ListNetworks on its server monitoring interval
+          // (default 15s), so wait for the next cache poll.
+          await retryAsync(
+            () async {
+              final networks = _expectRight(
+                await repository.listNetworks(serverId),
+              );
+              expect(networks.any((n) => n.name == netName), isTrue);
+            },
+            attempts: 25,
+            delay: const Duration(seconds: 1),
+          );
+
+          _expectRight(
+            await repository.deleteNetwork(
+              serverIdOrName: serverId,
+              name: netName,
+            ),
+          );
+          created = false;
+
+          await retryAsync(
+            () async {
+              final networks = _expectRight(
+                await repository.listNetworks(serverId),
+              );
+              expect(networks.any((n) => n.name == netName), isFalse);
+            },
+            attempts: 25,
+            delay: const Duration(seconds: 1),
+          );
+        } finally {
+          if (created) {
+            await repository.deleteNetwork(
+              serverIdOrName: serverId,
+              name: netName,
             );
-            expect(networks.any((n) => n.name == netName), isTrue);
-          },
-          attempts: 25,
-          delay: const Duration(seconds: 1),
-        );
+          }
+        }
+      });
+
+      test('executes prune and bulk container lifecycle actions', () async {
+        final servers = _expectRight(await repository.listServers());
+        expect(servers, isNotEmpty);
+        final serverId = servers.first.id;
 
         _expectRight(
-          await repository.deleteNetwork(
+          await repository.prune(
             serverIdOrName: serverId,
-            name: netName,
+            kind: ServerPruneKind.buildx,
           ),
         );
-        created = false;
-
-        await retryAsync(
-          () async {
-            final networks = _expectRight(
-              await repository.listNetworks(serverId),
-            );
-            expect(networks.any((n) => n.name == netName), isFalse);
-          },
-          attempts: 25,
-          delay: const Duration(seconds: 1),
-        );
-      } finally {
-        if (created) {
-          await repository.deleteNetwork(
+        _expectRight(
+          await repository.prune(
             serverIdOrName: serverId,
-            name: netName,
-          );
-        }
-      }
-    });
-
-    test('executes prune and bulk container lifecycle actions', () async {
-      final servers = _expectRight(await repository.listServers());
-      expect(servers, isNotEmpty);
-      final serverId = servers.first.id;
-
-      _expectRight(
-        await repository.prune(
-          serverIdOrName: serverId,
-          kind: ServerPruneKind.buildx,
-        ),
-      );
-      _expectRight(
-        await repository.prune(
-          serverIdOrName: serverId,
-          kind: ServerPruneKind.networks,
-        ),
-      );
-      _expectRight(
-        await repository.bulkContainerAction(
-          serverIdOrName: serverId,
-          action: ServerContainerBulkAction.pauseAll,
-        ),
-      );
-      _expectRight(
-        await repository.bulkContainerAction(
-          serverIdOrName: serverId,
-          action: ServerContainerBulkAction.unpauseAll,
-        ),
-      );
-    });
-  }, skip: missingConfigReason ?? config?.skipReason());
+            kind: ServerPruneKind.networks,
+          ),
+        );
+        _expectRight(
+          await repository.bulkContainerAction(
+            serverIdOrName: serverId,
+            action: ServerContainerBulkAction.pauseAll,
+          ),
+        );
+        _expectRight(
+          await repository.bulkContainerAction(
+            serverIdOrName: serverId,
+            action: ServerContainerBulkAction.unpauseAll,
+          ),
+        );
+      });
+    },
+    skip: missingConfigReason ?? config?.skipReason(),
+  );
 }
 
 T _expectRight<T>(Either<Failure, T> result) {

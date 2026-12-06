@@ -62,8 +62,9 @@ void main() {
 
     test('throws when repository returns failure', () async {
       final repository = _MockVariableRepository();
-      when(repository.listVariables)
-          .thenAnswer((_) async => const Left(Failure.server(message: 'boom')));
+      when(repository.listVariables).thenAnswer(
+        (_) async => const Left(Failure.server(message: 'boom')),
+      );
 
       final container = createProviderContainer(
         overrides: [variableRepositoryProvider.overrideWithValue(repository)],
@@ -109,7 +110,9 @@ void main() {
           description: 'desc',
           isSecret: false,
         ),
-      ).thenAnswer((_) async => const Left(Failure.server(message: 'nope')));
+      ).thenAnswer(
+        (_) async => const Left(Failure.server(message: 'nope')),
+      );
 
       final container = createProviderContainer(
         overrides: [variableRepositoryProvider.overrideWithValue(repository)],
@@ -188,15 +191,19 @@ void main() {
 
     test('update returns true when value changes', () async {
       final repository = _MockVariableRepository();
-      when(() => repository.updateVariableValue(name: 'VAR_A', value: '2'))
-          .thenAnswer(
-            (_) async => Right(
-              KomodoVariable.fromJson(<String, dynamic>{
-                'name': 'VAR_A',
-                'value': '2',
-              }),
-            ),
-          );
+      when(
+        () => repository.updateVariableValue(
+          name: 'VAR_A',
+          value: '2',
+        ),
+      ).thenAnswer(
+        (_) async => Right(
+          KomodoVariable.fromJson(<String, dynamic>{
+            'name': 'VAR_A',
+            'value': '2',
+          }),
+        ),
+      );
 
       final container = createProviderContainer(
         overrides: [variableRepositoryProvider.overrideWithValue(repository)],
@@ -227,7 +234,9 @@ void main() {
           name: 'VAR_A',
           description: 'new',
         ),
-      ).thenAnswer((_) async => const Left(Failure.server(message: 'nope')));
+      ).thenAnswer(
+        (_) async => const Left(Failure.server(message: 'nope')),
+      );
 
       final container = createProviderContainer(
         overrides: [variableRepositoryProvider.overrideWithValue(repository)],

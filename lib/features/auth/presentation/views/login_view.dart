@@ -251,8 +251,9 @@ class LoginView extends HookConsumerWidget {
                     Text(
                       'Select a saved connection or add a new one.',
                       style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurface
-                            .withValues(alpha: 0.7),
+                        color: Theme.of(
+                          context,
+                        ).colorScheme.onSurface.withValues(alpha: 0.7),
                       ),
                       textAlign: TextAlign.center,
                     ),
@@ -285,9 +286,9 @@ class LoginView extends HookConsumerWidget {
                                       subtitle: Text(connection.baseUrl),
                                       leading: Icon(
                                         AppIcons.server,
-                                        color: Theme.of(context)
-                                            .colorScheme
-                                            .primary,
+                                        color: Theme.of(
+                                          context,
+                                        ).colorScheme.primary,
                                       ),
                                       onTap: authState.isLoading
                                           ? null

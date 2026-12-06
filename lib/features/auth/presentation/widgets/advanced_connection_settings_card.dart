@@ -84,16 +84,18 @@ class AdvancedConnectionSection extends StatelessWidget {
         ],
         Text(
           title,
-          style: Theme.of(context).textTheme.titleSmall
-              ?.copyWith(fontWeight: FontWeight.w600),
+          style: Theme.of(
+            context,
+          ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
         ),
         if (description != null) ...[
           const Gap(8),
           Text(
             description!,
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: Theme.of(context).colorScheme.onSurface
-                  .withValues(alpha: 0.75),
+              color: Theme.of(
+                context,
+              ).colorScheme.onSurface.withValues(alpha: 0.75),
             ),
           ),
         ],
@@ -281,7 +283,10 @@ class _CustomHeadersSectionState extends State<CustomHeadersSection> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (widget.headers.isEmpty)
-            Text('No custom headers configured.', style: bodyStyle),
+            Text(
+              'No custom headers configured.',
+              style: bodyStyle,
+            ),
           for (var index = 0; index < widget.headers.length; index++) ...[
             if (index > 0) const Gap(12),
             Row(
@@ -290,7 +295,9 @@ class _CustomHeadersSectionState extends State<CustomHeadersSection> {
                 Expanded(
                   child: TextFormField(
                     controller: _keyControllers[index],
-                    decoration: const InputDecoration(labelText: 'Key'),
+                    decoration: const InputDecoration(
+                      labelText: 'Key',
+                    ),
                     textInputAction: TextInputAction.next,
                     autocorrect: false,
                     enableInteractiveSelection: true,
@@ -328,7 +335,9 @@ class _CustomHeadersSectionState extends State<CustomHeadersSection> {
                 Expanded(
                   child: TextFormField(
                     controller: _valueControllers[index],
-                    decoration: const InputDecoration(labelText: 'Value'),
+                    decoration: const InputDecoration(
+                      labelText: 'Value',
+                    ),
                     textInputAction: TextInputAction.next,
                     autocorrect: false,
                     enableInteractiveSelection: true,

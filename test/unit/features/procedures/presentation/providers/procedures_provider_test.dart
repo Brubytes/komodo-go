@@ -67,11 +67,9 @@ void main() {
       final repository = _MockProcedureRepository();
       when(() => repository.getProcedure('p1')).thenAnswer(
         (_) async => Right(
-          KomodoProcedure.fromJson({
-            'id': 'p1',
-            'name': 'Proc A',
-            'config': <String, dynamic>{},
-          }),
+          KomodoProcedure.fromJson(
+            {'id': 'p1', 'name': 'Proc A', 'config': <String, dynamic>{}},
+          ),
         ),
       );
 
@@ -143,11 +141,9 @@ void main() {
         ),
       ).thenAnswer(
         (_) async => Right(
-          KomodoProcedure.fromJson({
-            'id': 'p1',
-            'name': 'Proc A',
-            'config': <String, dynamic>{},
-          }),
+          KomodoProcedure.fromJson(
+            {'id': 'p1', 'name': 'Proc A', 'config': <String, dynamic>{}},
+          ),
         ),
       );
 

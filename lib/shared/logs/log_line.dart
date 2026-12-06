@@ -188,11 +188,12 @@ String mergeLogStreams(String first, String second) {
   final records = _records(text);
   if (records.any((record) => record.key == null)) return text;
   final indexed =
-      [for (var i = 0; i < records.length; i++) (index: i, record: records[i])]
-        ..sort((a, b) {
-          final byKey = a.record.key!.compareTo(b.record.key!);
-          return byKey != 0 ? byKey : a.index.compareTo(b.index);
-        });
+      [
+        for (var i = 0; i < records.length; i++) (index: i, record: records[i]),
+      ]..sort((a, b) {
+        final byKey = a.record.key!.compareTo(b.record.key!);
+        return byKey != 0 ? byKey : a.index.compareTo(b.index);
+      });
   return indexed.map((entry) => entry.record.text).join('\n');
 }
 

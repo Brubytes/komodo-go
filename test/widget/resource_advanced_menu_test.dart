@@ -131,7 +131,10 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Future<void> openAction(WidgetTester tester, String key) async {
+  Future<void> openAction(
+    WidgetTester tester,
+    String key,
+  ) async {
     await tester.tap(find.byKey(const ValueKey('resource_advanced_menu')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(ValueKey(key)));
@@ -211,10 +214,12 @@ void main() {
     tester,
   ) async {
     final client = _MockApiClient();
-    when(() => client.capabilities)
-        .thenReturn(KomodoApiCapabilities.v23AndNewer);
-    when(() => client.write(any()))
-        .thenAnswer((_) async => <String, dynamic>{});
+    when(
+      () => client.capabilities,
+    ).thenReturn(KomodoApiCapabilities.v23AndNewer);
+    when(
+      () => client.write(any()),
+    ).thenAnswer((_) async => <String, dynamic>{});
 
     await pumpMenu(
       tester,
@@ -225,7 +230,9 @@ void main() {
     await tester.pumpAndSettle();
 
     final request =
-        verify(() => client.write(captureAny())).captured.single
+        verify(
+              () => client.write(captureAny()),
+            ).captured.single
             as RpcRequest<dynamic>;
     expect(request.type, 'UpdateResourceMeta');
     expect(
@@ -289,8 +296,12 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('confirm_resource_delete')));
     await tester.pumpAndSettle();
 
-    verify(() => repository.delete(kind: ResourceKind.stacks, id: 'stack-1'))
-        .called(1);
+    verify(
+      () => repository.delete(
+        kind: ResourceKind.stacks,
+        id: 'stack-1',
+      ),
+    ).called(1);
     expect(mutationCount, 1);
   });
 }

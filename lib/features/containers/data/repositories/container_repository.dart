@@ -130,7 +130,10 @@ class ContainerRepository {
       final response = await _client.read(
         RpcRequest(
           type: _client.capabilities.inspectContainerRpc,
-          params: {'server': serverIdOrName, 'container': containerIdOrName},
+          params: {
+            'server': serverIdOrName,
+            'container': containerIdOrName,
+          },
         ),
       );
       return ContainerInspection.fromJson(response as Map<String, dynamic>);
@@ -149,7 +152,10 @@ class ContainerRepository {
       final inspectionResponse = await _client.read(
         RpcRequest(
           type: _client.capabilities.inspectContainerRpc,
-          params: {'server': serverIdOrName, 'container': containerIdOrName},
+          params: {
+            'server': serverIdOrName,
+            'container': containerIdOrName,
+          },
         ),
       );
       final inspection = ContainerInspection.fromJson(
@@ -232,10 +238,10 @@ class ContainerRepository {
     required String serverIdOrName,
     required String containerIdOrName,
   }) async {
-    return _executeAction('StopContainer', {
-      'server': serverIdOrName,
-      'container': containerIdOrName,
-    });
+    return _executeAction(
+      'StopContainer',
+      {'server': serverIdOrName, 'container': containerIdOrName},
+    );
   }
 
   /// Restarts a docker container on the target server.
@@ -243,10 +249,10 @@ class ContainerRepository {
     required String serverIdOrName,
     required String containerIdOrName,
   }) async {
-    return _executeAction('RestartContainer', {
-      'server': serverIdOrName,
-      'container': containerIdOrName,
-    });
+    return _executeAction(
+      'RestartContainer',
+      {'server': serverIdOrName, 'container': containerIdOrName},
+    );
   }
 
   Future<Either<Failure, void>> _executeAction(

@@ -27,12 +27,16 @@ void main() {
     final item = AlerterListItem.fromJson(<String, dynamic>{
       'id': 'a1',
       'name': 'Alert One',
-      'info': <String, dynamic>{'enabled': true, 'endpoint_type': 'Webhook'},
+      'info': <String, dynamic>{
+        'enabled': true,
+        'endpoint_type': 'Webhook',
+      },
       'template': false,
       'tags': <String>[],
     });
-    when(() => repository.deleteAlerter(id: 'a1'))
-        .thenAnswer((_) async => const Right(null));
+    when(
+      () => repository.deleteAlerter(id: 'a1'),
+    ).thenAnswer((_) async => const Right(null));
 
     await tester.pumpWidget(
       ProviderScope(

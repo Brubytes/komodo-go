@@ -68,8 +68,9 @@ void main() {
 
     test('throws when repository returns failure', () async {
       final repository = _MockDeploymentRepository();
-      when(repository.listDeployments)
-          .thenAnswer((_) async => const Left(Failure.server(message: 'boom')));
+      when(repository.listDeployments).thenAnswer(
+        (_) async => const Left(Failure.server(message: 'boom')),
+      );
 
       final container = createProviderContainer(
         overrides: [deploymentRepositoryProvider.overrideWithValue(repository)],
@@ -166,8 +167,9 @@ void main() {
           }),
         ),
       );
-      when(repository.listDeployments)
-          .thenAnswer((_) async => const Left(Failure.server(message: 'boom')));
+      when(repository.listDeployments).thenAnswer(
+        (_) async => const Left(Failure.server(message: 'boom')),
+      );
 
       final container = createProviderContainer(
         overrides: [deploymentRepositoryProvider.overrideWithValue(repository)],

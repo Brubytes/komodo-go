@@ -42,7 +42,9 @@ class _FakeTerminalConnection implements TerminalConnection {
 void main() {
   testWidgets(
     'TerminalSessionView connects, renders status, and sends extra keys',
-    (tester) async {
+    (
+      tester,
+    ) async {
       const target = TerminalTarget.server(server: 'srv-1');
       final fakeConn = _FakeTerminalConnection();
 

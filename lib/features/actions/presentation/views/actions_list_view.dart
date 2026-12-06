@@ -49,7 +49,10 @@ final _actionsListConfig = ResourceListConfig<ActionListItem>(
   watchActionsState: (ref) => ref.watch(actionActionsProvider),
   isTemplate: (item) => item.template,
   tagsOf: (item) => item.tags,
-  searchFieldsOf: (item) => [item.name, item.info.state.name],
+  searchFieldsOf: (item) => [
+    item.name,
+    item.info.state.name,
+  ],
   batchItemOf: (item) => ResourceBatchItem(id: item.id, name: item.name),
   onCreate: (context) => context.openDetail('${AppRoutes.actions}/new'),
   nameOf: (item) => item.name,

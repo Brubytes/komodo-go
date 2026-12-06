@@ -18,20 +18,22 @@ void main() {
     final container = ProviderContainer(
       overrides: [
         tagsProvider.overrideWith(
-          () => _TestTags(const [
-            KomodoTag(
-              id: 'tag-1',
-              name: '  Production ',
-              owner: 'user',
-              color: TagColor.blue,
-            ),
-            KomodoTag(
-              id: 'tag-2',
-              name: ' ',
-              owner: 'user',
-              color: TagColor.red,
-            ),
-          ]),
+          () => _TestTags(
+            const [
+              KomodoTag(
+                id: 'tag-1',
+                name: '  Production ',
+                owner: 'user',
+                color: TagColor.blue,
+              ),
+              KomodoTag(
+                id: 'tag-2',
+                name: ' ',
+                owner: 'user',
+                color: TagColor.red,
+              ),
+            ],
+          ),
         ),
       ],
     );

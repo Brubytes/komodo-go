@@ -131,14 +131,16 @@ class _ListDetailLayoutState extends State<ListDetailLayout> {
         final hasDetail = widget.detail != null;
         final scheme = Theme.of(context).colorScheme;
 
-        Widget scoped({required bool isDetailPane, required Widget child}) =>
-            ListDetailScope(
-              split: split,
-              isDetailPane: isDetailPane,
-              hasDetail: hasDetail,
-              selectedId: widget.selectedId,
-              child: child,
-            );
+        Widget scoped({
+          required bool isDetailPane,
+          required Widget child,
+        }) => ListDetailScope(
+          split: split,
+          isDetailPane: isDetailPane,
+          hasDetail: hasDetail,
+          selectedId: widget.selectedId,
+          child: child,
+        );
 
         final detail = widget.detail == null
             ? null
@@ -170,7 +172,10 @@ class _ListDetailLayoutState extends State<ListDetailLayout> {
             .clamp(widget.minListWidth, widget.maxListWidth);
         return Row(
           children: [
-            SizedBox(width: listWidth, child: list),
+            SizedBox(
+              width: listWidth,
+              child: list,
+            ),
             VerticalDivider(
               width: 1,
               thickness: 1,

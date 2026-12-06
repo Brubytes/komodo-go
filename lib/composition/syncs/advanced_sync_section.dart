@@ -152,7 +152,9 @@ class _AdvancedSyncSectionState extends ConsumerState<AdvancedSyncSection> {
                 OutlinedButton.icon(
                   key: const ValueKey('export_selected_toml'),
                   onPressed:
-                      selectedDiffs.any((diff) => diff.target.id.isNotEmpty)
+                      selectedDiffs.any(
+                        (diff) => diff.target.id.isNotEmpty,
+                      )
                       ? () => _export(selectedDiffs)
                       : null,
                   icon: const Icon(Icons.code),

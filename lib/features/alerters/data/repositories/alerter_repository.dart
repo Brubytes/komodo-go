@@ -19,59 +19,73 @@ class AlerterRepository {
   Future<Either<Failure, List<AlerterListItem>>> listAlerters([
     ResourceListOptions options = const ResourceListOptions(),
   ]) async {
-    return apiCall(() async {
-      final itemsJson = await readAllPages(
-        _client,
-        type: 'ListAlerters',
-        params: options.params(
-          specific: <String, dynamic>{'enabled': null, 'types': <String>[]},
-        ),
-        pageSize: options.pageSize,
-      );
-      return parseListLenient(
-        itemsJson,
-        AlerterListItem.fromJson,
-        label: 'AlerterListItem',
-      );
-    });
+    return apiCall(
+      () async {
+        final itemsJson = await readAllPages(
+          _client,
+          type: 'ListAlerters',
+          params: options.params(
+            specific: <String, dynamic>{
+              'enabled': null,
+              'types': <String>[],
+            },
+          ),
+          pageSize: options.pageSize,
+        );
+        return parseListLenient(
+          itemsJson,
+          AlerterListItem.fromJson,
+          label: 'AlerterListItem',
+        );
+      },
+    );
   }
 
   Future<Either<Failure, AlerterDetail>> getAlerterDetail({
     required String alerterIdOrName,
   }) async {
-    return apiCall(() async {
-      final response = await _client.read(
-        RpcRequest(
-          type: 'GetAlerter',
-          params: <String, dynamic>{'alerter': alerterIdOrName},
-        ),
-      );
-      return AlerterDetail.fromApiJson(response as Map<String, dynamic>);
-    });
+    return apiCall(
+      () async {
+        final response = await _client.read(
+          RpcRequest(
+            type: 'GetAlerter',
+            params: <String, dynamic>{'alerter': alerterIdOrName},
+          ),
+        );
+        return AlerterDetail.fromApiJson(response as Map<String, dynamic>);
+      },
+    );
   }
 
   Future<Either<Failure, void>> renameAlerter({
     required String id,
     required String name,
   }) async {
-    return apiCall(() async {
-      await _client.write(
-        RpcRequest(
-          type: 'RenameAlerter',
-          params: <String, dynamic>{'id': id, 'name': name},
-        ),
-      );
-      return;
-    });
+    return apiCall(
+      () async {
+        await _client.write(
+          RpcRequest(
+            type: 'RenameAlerter',
+            params: <String, dynamic>{'id': id, 'name': name},
+          ),
+        );
+        return;
+      },
+    );
   }
 
   Future<Either<Failure, void>> deleteAlerter({required String id}) async {
-    return apiCall(() async {
-      await _client.write(
-        RpcRequest(type: 'DeleteAlerter', params: <String, dynamic>{'id': id}),
-      );
-      return;
-    });
+    return apiCall(
+      () async {
+        await _client.write(
+          RpcRequest(
+            type: 'DeleteAlerter',
+            params: <String, dynamic>{'id': id},
+          ),
+        );
+        return;
+      },
+    );
   }
 
   Future<Either<Failure, void>> setEnabled({
@@ -88,27 +102,31 @@ class AlerterRepository {
     required String id,
     required Map<String, dynamic> config,
   }) async {
-    return apiCall(() async {
-      await _client.write(
-        RpcRequest(
-          type: 'UpdateAlerter',
-          params: <String, dynamic>{'id': id, 'config': config},
-        ),
-      );
-      return;
-    });
+    return apiCall(
+      () async {
+        await _client.write(
+          RpcRequest(
+            type: 'UpdateAlerter',
+            params: <String, dynamic>{'id': id, 'config': config},
+          ),
+        );
+        return;
+      },
+    );
   }
 
   Future<Either<Failure, void>> testAlerter({required String idOrName}) async {
-    return apiCall(() async {
-      await _client.execute(
-        RpcRequest(
-          type: 'TestAlerter',
-          params: <String, dynamic>{'alerter': idOrName},
-        ),
-      );
-      return;
-    });
+    return apiCall(
+      () async {
+        await _client.execute(
+          RpcRequest(
+            type: 'TestAlerter',
+            params: <String, dynamic>{'alerter': idOrName},
+          ),
+        );
+        return;
+      },
+    );
   }
 }
 

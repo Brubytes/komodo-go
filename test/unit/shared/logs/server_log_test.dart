@@ -20,8 +20,9 @@ void main() {
     });
 
     test('caps a pathological single line by character count', () {
-      final capped = ServerLogSnapshot(stdout: List.filled(300000, 'x').join())
-          .capped(tail: 200);
+      final capped = ServerLogSnapshot(
+        stdout: List.filled(300000, 'x').join(),
+      ).capped(tail: 200);
 
       expect(capped.truncated, isTrue);
       expect(capped.stdout.length, 250000);

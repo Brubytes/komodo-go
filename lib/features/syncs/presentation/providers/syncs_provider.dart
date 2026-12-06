@@ -75,11 +75,13 @@ class SyncActions extends _$SyncActions
   Future<bool> run(String syncIdOrName) =>
       executeAction((repo) => repo.runSync(syncIdOrName), positive: true);
 
-  Future<bool> runSelected(String syncIdOrName, List<ResourceSyncDiff> diffs) =>
-      executeAction(
-        (repo) => repo.runSelected(syncIdOrName, diffs),
-        positive: true,
-      );
+  Future<bool> runSelected(
+    String syncIdOrName,
+    List<ResourceSyncDiff> diffs,
+  ) => executeAction(
+    (repo) => repo.runSelected(syncIdOrName, diffs),
+    positive: true,
+  );
 
   Future<KomodoResourceSync?> refreshPending(String syncIdOrName) =>
       executeRequest((repo) => repo.refreshPending(syncIdOrName));
@@ -102,8 +104,9 @@ class SyncActions extends _$SyncActions
     positive: true,
   );
 
-  Future<String?> exportResourcesToToml(List<SyncResourceTarget> targets) =>
-      executeRequest((repo) => repo.exportResourcesToToml(targets));
+  Future<String?> exportResourcesToToml(
+    List<SyncResourceTarget> targets,
+  ) => executeRequest((repo) => repo.exportResourcesToToml(targets));
 
   Future<KomodoResourceSync?> updateSyncConfig({
     required String syncId,

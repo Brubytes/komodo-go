@@ -37,7 +37,9 @@ class ResourceBatchRepository {
         return _parseBatchResponse(response, items);
       }
 
-      return Future.wait(items.map((item) => _executeOne(kind, action, item)));
+      return Future.wait(
+        items.map((item) => _executeOne(kind, action, item)),
+      );
     });
   }
 

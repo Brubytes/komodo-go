@@ -28,7 +28,9 @@ class _TestConnections extends Connections {
 void main() {
   testWidgets(
     'Connections view shows saved connections without disconnect action',
-    (tester) async {
+    (
+      tester,
+    ) async {
       final connection = ConnectionProfile(
         id: 'conn-1',
         name: 'Production',

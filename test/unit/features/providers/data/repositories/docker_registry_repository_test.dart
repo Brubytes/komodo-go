@@ -81,11 +81,14 @@ void main() {
 
       final requests = verify(() => client.write(captureAny())).captured
           .cast<RpcRequest<dynamic>>();
-      expect(requests.map((request) => request.type), <String>[
-        'CreateDockerRegistryAccount',
-        'UpdateDockerRegistryAccount',
-        'DeleteDockerRegistryAccount',
-      ]);
+      expect(
+        requests.map((request) => request.type),
+        <String>[
+          'CreateDockerRegistryAccount',
+          'UpdateDockerRegistryAccount',
+          'DeleteDockerRegistryAccount',
+        ],
+      );
     });
 
     test(

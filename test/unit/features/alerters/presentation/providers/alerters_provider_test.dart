@@ -65,8 +65,9 @@ void main() {
 
     test('throws when repository returns failure', () async {
       final repository = _MockAlerterRepository();
-      when(repository.listAlerters)
-          .thenAnswer((_) async => const Left(Failure.server(message: 'boom')));
+      when(repository.listAlerters).thenAnswer(
+        (_) async => const Left(Failure.server(message: 'boom')),
+      );
 
       final container = createProviderContainer(
         overrides: [alerterRepositoryProvider.overrideWithValue(repository)],
@@ -87,7 +88,9 @@ void main() {
   group('Alerter detail provider', () {
     test('returns alerter detail when repository succeeds', () async {
       final repository = _MockAlerterRepository();
-      when(() => repository.getAlerterDetail(alerterIdOrName: 'a1')).thenAnswer(
+      when(
+        () => repository.getAlerterDetail(alerterIdOrName: 'a1'),
+      ).thenAnswer(
         (_) async => Right(
           AlerterDetail.fromApiJson(<String, dynamic>{
             'id': 'a1',

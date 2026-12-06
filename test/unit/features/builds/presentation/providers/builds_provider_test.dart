@@ -62,8 +62,9 @@ void main() {
 
     test('throws when repository returns failure', () async {
       final repository = _MockBuildRepository();
-      when(repository.listBuilds)
-          .thenAnswer((_) async => const Left(Failure.server(message: 'boom')));
+      when(repository.listBuilds).thenAnswer(
+        (_) async => const Left(Failure.server(message: 'boom')),
+      );
 
       final container = createProviderContainer(
         overrides: [buildRepositoryProvider.overrideWithValue(repository)],
@@ -86,12 +87,14 @@ void main() {
       final repository = _MockBuildRepository();
       when(() => repository.getBuild('b1')).thenAnswer(
         (_) async => Right(
-          KomodoBuild.fromJson({
-            'id': 'b1',
-            'name': 'Build A',
-            'config': <String, dynamic>{},
-            'info': <String, dynamic>{},
-          }),
+          KomodoBuild.fromJson(
+            {
+              'id': 'b1',
+              'name': 'Build A',
+              'config': <String, dynamic>{},
+              'info': <String, dynamic>{},
+            },
+          ),
         ),
       );
 
@@ -163,12 +166,14 @@ void main() {
         ),
       ).thenAnswer(
         (_) async => Right(
-          KomodoBuild.fromJson({
-            'id': 'b1',
-            'name': 'Build A',
-            'config': <String, dynamic>{},
-            'info': <String, dynamic>{},
-          }),
+          KomodoBuild.fromJson(
+            {
+              'id': 'b1',
+              'name': 'Build A',
+              'config': <String, dynamic>{},
+              'info': <String, dynamic>{},
+            },
+          ),
         ),
       );
 

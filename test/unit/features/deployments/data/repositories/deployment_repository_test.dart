@@ -144,8 +144,9 @@ void main() {
     });
 
     test('searchServerLog uses server-side search parameters', () async {
-      when(() => client.read(any()))
-          .thenAnswer((_) async => <String, dynamic>{'stdout': 'timeout'});
+      when(() => client.read(any())).thenAnswer(
+        (_) async => <String, dynamic>{'stdout': 'timeout'},
+      );
 
       final result = await repository.searchServerLog(
         deploymentIdOrName: 'dep-1',
@@ -168,8 +169,9 @@ void main() {
 
     group('execute payloads', () {
       setUp(() {
-        when(() => client.execute(any()))
-            .thenAnswer((_) async => <String, dynamic>{});
+        when(
+          () => client.execute(any()),
+        ).thenAnswer((_) async => <String, dynamic>{});
       });
 
       // All deployment actions share the {deployment} payload shape.
@@ -216,8 +218,9 @@ void main() {
       test(
         'destroyDeployment maps generic ApiException to server failure',
         () async {
-          when(() => client.execute(any()))
-              .thenThrow(const ApiException(message: 'boom', statusCode: 500));
+          when(() => client.execute(any())).thenThrow(
+            const ApiException(message: 'boom', statusCode: 500),
+          );
 
           final result = await repository.destroyDeployment('dep-1');
 

@@ -227,8 +227,9 @@ void main() {
       tester,
     ) async {
       final repo = _MockActionRepository();
-      when(() => repo.runAction('act-1', args: any(named: 'args')))
-          .thenAnswer((_) async => const Right('upd-99'));
+      when(
+        () => repo.runAction('act-1', args: any(named: 'args')),
+      ).thenAnswer((_) async => const Right('upd-99'));
 
       const action = KomodoAction(
         id: 'act-1',
@@ -303,8 +304,9 @@ void main() {
       tester,
     ) async {
       final repo = _MockActionRepository();
-      when(() => repo.cancelAction('act-1', updateId: any(named: 'updateId')))
-          .thenAnswer((_) async => const Right(null));
+      when(
+        () => repo.cancelAction('act-1', updateId: any(named: 'updateId')),
+      ).thenAnswer((_) async => const Right(null));
 
       const action = KomodoAction(
         id: 'act-1',
@@ -375,8 +377,9 @@ void main() {
             komodoApiCapabilitiesProvider.overrideWithValue(
               KomodoApiCapabilities.v23AndNewer,
             ),
-            procedureDetailProvider('proc-1')
-                .overrideWith((ref) async => procedure),
+            procedureDetailProvider(
+              'proc-1',
+            ).overrideWith((ref) async => procedure),
             proceduresProvider.overrideWith(
               () => _StubProcedures(const [
                 ProcedureListItem(
@@ -415,8 +418,9 @@ void main() {
       tester,
     ) async {
       final repo = _MockRepoRepository();
-      when(() => repo.cancelRepoBuild('repo-1'))
-          .thenAnswer((_) async => const Right(null));
+      when(
+        () => repo.cancelRepoBuild('repo-1'),
+      ).thenAnswer((_) async => const Right(null));
 
       const detail = KomodoRepo(
         id: 'repo-1',
@@ -479,10 +483,12 @@ void main() {
             data: <String, dynamic>{'name': 'prod-1'},
           ),
         );
-        when(() => repo.getAlert('alert-remote'))
-            .thenAnswer((_) async => const Right(remoteAlert));
-        when(() => repo.closeAlert('alert-remote'))
-            .thenAnswer((_) async => const Right(null));
+        when(
+          () => repo.getAlert('alert-remote'),
+        ).thenAnswer((_) async => const Right(remoteAlert));
+        when(
+          () => repo.closeAlert('alert-remote'),
+        ).thenAnswer((_) async => const Right(null));
 
         await tester.pumpWidget(
           ProviderScope(
@@ -774,8 +780,9 @@ void main() {
       tester,
     ) async {
       final repo = _MockAlerterRepository();
-      when(() => repo.testAlerter(idOrName: 'alerter-1'))
-          .thenAnswer((_) async => const Right(null));
+      when(
+        () => repo.testAlerter(idOrName: 'alerter-1'),
+      ).thenAnswer((_) async => const Right(null));
 
       const detail = AlerterDetail(
         id: 'alerter-1',
@@ -794,8 +801,9 @@ void main() {
         ProviderScope(
           overrides: [
             alerterRepositoryProvider.overrideWithValue(repo),
-            alerterDetailProvider('alerter-1')
-                .overrideWith((ref) async => detail),
+            alerterDetailProvider(
+              'alerter-1',
+            ).overrideWith((ref) async => detail),
           ],
           child: const MaterialApp(
             home: AlerterDetailView(alerterIdOrName: 'alerter-1'),
@@ -827,7 +835,10 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.byKey(const ValueKey('credits_app_version')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('credits_app_version')),
+        findsOneWidget,
+      );
       expect(find.text('v0.8.1 (13)'), findsOneWidget);
     });
   });

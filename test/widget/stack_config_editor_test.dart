@@ -13,7 +13,9 @@ void main() {
   for (final missing in [false, true]) {
     testWidgets(
       'missing selection warnings require a stored value ($missing)',
-      (tester) async {
+      (
+        tester,
+      ) async {
         await tester.pumpWidget(
           MaterialApp(
             home: Scaffold(

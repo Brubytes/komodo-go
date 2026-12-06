@@ -51,9 +51,10 @@ void main() {
         _filter([plain, templated], templateFilter: TemplateFilter.include),
         [plain, templated],
       );
-      expect(_filter([plain, templated], templateFilter: TemplateFilter.only), [
-        templated,
-      ]);
+      expect(
+        _filter([plain, templated], templateFilter: TemplateFilter.only),
+        [templated],
+      );
     });
 
     test('tag filter matches raw tag values case/whitespace-insensitively', () {
@@ -75,7 +76,11 @@ void main() {
     test('query matches display tag names resolved via tagNameById', () {
       const item = _Item(name: 'NoMatch', tags: ['tag-id-1']);
       expect(
-        _filter([item], query: 'backend', tagNameById: {'tag-id-1': 'Backend'}),
+        _filter(
+          [item],
+          query: 'backend',
+          tagNameById: {'tag-id-1': 'Backend'},
+        ),
         [item],
       );
       // Falls back to the raw tag value when unmapped.
@@ -133,20 +138,19 @@ void main() {
         _Item(name: 'a', tags: [' b ', 'a']),
         _Item(name: 'b', tags: ['b', '  ', 'c']),
       ];
-      expect(collectResourceTags<_Item>(items, (item) => item.tags), [
-        'a',
-        'b',
-        'c',
-      ]);
+      expect(
+        collectResourceTags<_Item>(items, (item) => item.tags),
+        ['a', 'b', 'c'],
+      );
     });
   });
 
   group('resourceDisplayTags', () {
     test('maps ids to names with raw fallback, preserving item order', () {
-      expect(resourceDisplayTags(['id1', 'raw'], {'id1': 'Name One'}), [
-        'Name One',
-        'raw',
-      ]);
+      expect(
+        resourceDisplayTags(['id1', 'raw'], {'id1': 'Name One'}),
+        ['Name One', 'raw'],
+      );
       expect(resourceDisplayTags(const [], const {}), isEmpty);
     });
   });

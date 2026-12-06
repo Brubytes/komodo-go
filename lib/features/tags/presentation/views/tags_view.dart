@@ -189,8 +189,9 @@ class _TagTile extends StatelessWidget {
               ),
               title: Text(
                 tag.name,
-                style: Theme.of(context).textTheme.titleSmall
-                    ?.copyWith(fontWeight: FontWeight.w800),
+                style: Theme.of(
+                  context,
+                ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
               ),
               trailing: PopupMenuButton<_TagAction>(
                 key: ValueKey('tag_tile_menu_${tag.id}'),
@@ -309,8 +310,9 @@ class _EmptyState extends StatelessWidget {
         const Gap(AppSpacing.sm),
         Text(
           'Create tags to organize and filter resources.',
-          style: Theme.of(context).textTheme.bodyMedium
-              ?.copyWith(color: scheme.onSurface.withValues(alpha: 0.7)),
+          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+            color: scheme.onSurface.withValues(alpha: 0.7),
+          ),
           textAlign: TextAlign.center,
         ),
       ],

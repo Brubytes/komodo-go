@@ -50,8 +50,9 @@ void main() {
         endpoint: AlerterEndpoint(type: 'Slack', url: 'https://server.example'),
       ),
     );
-    ProviderScope.containerOf(tester.element(find.byType(AlerterDetailView)))
-        .invalidate(alerterDetailProvider('a1'));
+    ProviderScope.containerOf(
+      tester.element(find.byType(AlerterDetailView)),
+    ).invalidate(alerterDetailProvider('a1'));
     await tester.pumpAndSettle();
 
     expect(editableWithText('https://mine.example'), findsOneWidget);

@@ -23,8 +23,9 @@ void main() {
   group('NetworkStatus.fromConnectivity', () {
     test('none or empty is offline', () {
       expect(
-        NetworkStatus.fromConnectivity(const [ConnectivityResult.none])
-            .isOffline,
+        NetworkStatus.fromConnectivity(const [
+          ConnectivityResult.none,
+        ]).isOffline,
         isTrue,
       );
       expect(NetworkStatus.fromConnectivity(const []).isOffline, isTrue);

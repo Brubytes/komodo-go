@@ -140,10 +140,12 @@ class BuildRepository {
     String actionType,
     Map<String, dynamic> params,
   ) async {
-    return apiCall(() async {
-      await _client.execute(RpcRequest(type: actionType, params: params));
-      return;
-    });
+    return apiCall(
+      () async {
+        await _client.execute(RpcRequest(type: actionType, params: params));
+        return;
+      },
+    );
   }
 }
 

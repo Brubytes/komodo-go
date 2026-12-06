@@ -27,7 +27,11 @@ import 'package:komodo_go/shared/resources/resource_sorting.dart';
 
 /// Generic list screen for Komodo resources.
 class ResourceListView<T> extends ConsumerStatefulWidget {
-  const ResourceListView({required this.config, this.selectedId, super.key});
+  const ResourceListView({
+    required this.config,
+    this.selectedId,
+    super.key,
+  });
 
   final ResourceListConfig<T> config;
 
@@ -442,8 +446,9 @@ class _ResourceListViewState<T> extends ConsumerState<ResourceListView<T>>
                                   label: 'Tag: ${tagNameById[tag] ?? tag}',
                                   onRemove: () => ref
                                       .read(
-                                        resourceTagFilterProvider(config.kind)
-                                            .notifier,
+                                        resourceTagFilterProvider(
+                                          config.kind,
+                                        ).notifier,
                                       )
                                       .toggle(tag),
                                 ),
@@ -761,7 +766,9 @@ class _FiltersPanel extends StatelessWidget {
     List<TagOption> availableTags,
   ) {
     final tagNameById = {for (final tag in availableTags) tag.id: tag.name};
-    final labels = [for (final tag in tags) tagNameById[tag] ?? tag]..sort();
+    final labels = [
+      for (final tag in tags) tagNameById[tag] ?? tag,
+    ]..sort();
     final capped = labels.take(6).toList();
     final remaining = labels.length - capped.length;
     return [
@@ -866,7 +873,11 @@ class _EmptyState extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon, size: 64, color: scheme.primary.withValues(alpha: 0.5)),
+            Icon(
+              icon,
+              size: 64,
+              color: scheme.primary.withValues(alpha: 0.5),
+            ),
             const Gap(16),
             Text('No $resourceName found', style: textTheme.titleMedium),
             const Gap(8),

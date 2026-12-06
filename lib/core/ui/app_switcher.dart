@@ -44,8 +44,10 @@ class AppSwitcher extends StatelessWidget {
           child: fade,
         );
       },
-      layoutBuilder: (current, previous) =>
-          Stack(alignment: alignment, children: [...previous, ?current]),
+      layoutBuilder: (current, previous) => Stack(
+        alignment: alignment,
+        children: [...previous, ?current],
+      ),
       child: child,
     );
 

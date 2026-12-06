@@ -64,8 +64,12 @@ extension ResourceBatchActionsForKind on ResourceKind {
       ResourceBatchAction.restart,
       ResourceBatchAction.destroy,
     ],
-    ResourceKind.builds || ResourceKind.actions || ResourceKind.procedures =>
-      const [ResourceBatchAction.run, ResourceBatchAction.cancel],
+    ResourceKind.builds ||
+    ResourceKind.actions ||
+    ResourceKind.procedures => const [
+      ResourceBatchAction.run,
+      ResourceBatchAction.cancel,
+    ],
     ResourceKind.repos => const [
       ResourceBatchAction.pull,
       ResourceBatchAction.run,

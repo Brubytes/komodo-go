@@ -37,8 +37,10 @@ class KomodoPopupMenuItemRow extends StatelessWidget {
         Expanded(
           child: Text(
             label,
-            style: Theme.of(context).textTheme.titleSmall
-                ?.copyWith(fontWeight: FontWeight.w600, color: onLabel),
+            style: Theme.of(context).textTheme.titleSmall?.copyWith(
+              fontWeight: FontWeight.w600,
+              color: onLabel,
+            ),
           ),
         ),
         if (trailing != null) ...[

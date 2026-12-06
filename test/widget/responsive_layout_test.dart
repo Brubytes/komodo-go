@@ -115,7 +115,9 @@ void main() {
     Widget columns() => _app(
       SingleChildScrollView(
         child: DetailResponsiveColumns(
-          children: [for (var i = 0; i < 4; i++) _box('c$i')],
+          children: [
+            for (var i = 0; i < 4; i++) _box('c$i'),
+          ],
         ),
       ),
     );

@@ -21,7 +21,10 @@ MainAppBarStatus? buildAppBarStatus({
   final builtAt = build?.info.lastBuiltAt ?? listItem.info.lastBuiltAt;
   final ago = builtAt > 0 ? ' · built ${formatTimeAgo(builtAt)}' : '';
   return switch (state) {
-    BuildState.ok => MainAppBarStatus(label: 'Ok$ago', tone: PillTone.success),
+    BuildState.ok => MainAppBarStatus(
+      label: 'Ok$ago',
+      tone: PillTone.success,
+    ),
     BuildState.failed => MainAppBarStatus(
       label: 'Failed$ago',
       tone: PillTone.alert,

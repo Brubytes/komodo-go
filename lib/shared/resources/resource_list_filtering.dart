@@ -28,15 +28,17 @@ List<T> applyResourceFilters<T>(
     }
 
     if (normalizedTags.isNotEmpty) {
-      final tagMatches = tagsOf(item)
-          .any((tag) => normalizedTags.contains(tag.trim().toLowerCase()));
+      final tagMatches = tagsOf(item).any(
+        (tag) => normalizedTags.contains(tag.trim().toLowerCase()),
+      );
       if (!tagMatches) return false;
     }
 
     if (normalizedQuery.isEmpty) return true;
 
-    final fieldMatch = searchFieldsOf(item)
-        .any((field) => field.toLowerCase().contains(normalizedQuery));
+    final fieldMatch = searchFieldsOf(item).any(
+      (field) => field.toLowerCase().contains(normalizedQuery),
+    );
     final displayTags = resourceDisplayTags(tagsOf(item), tagNameById);
     final tagMatch = displayTags.any(
       (tag) => tag.trim().toLowerCase().contains(normalizedQuery),
@@ -81,5 +83,7 @@ List<String> resourceDisplayTags(
   Map<String, String> tagNameById,
 ) {
   if (tags.isEmpty) return const [];
-  return [for (final tag in tags) tagNameById[tag] ?? tag];
+  return [
+    for (final tag in tags) tagNameById[tag] ?? tag,
+  ];
 }

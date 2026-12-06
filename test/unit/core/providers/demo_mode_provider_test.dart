@@ -65,10 +65,11 @@ void main() {
       (invocation) async =>
           secureValues[invocation.namedArguments[#key] as String],
     );
-    when(() => storage.delete(key: any(named: 'key')))
-        .thenAnswer((invocation) async {
-          secureValues.remove(invocation.namedArguments[#key] as String);
-        });
+    when(() => storage.delete(key: any(named: 'key'))).thenAnswer(
+      (invocation) async {
+        secureValues.remove(invocation.namedArguments[#key] as String);
+      },
+    );
 
     return ProviderContainer(
       overrides: [

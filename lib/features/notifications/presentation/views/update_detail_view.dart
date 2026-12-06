@@ -165,7 +165,10 @@ class _UpdateDetailContent extends ConsumerWidget {
     final targetName = target == null
         ? 'System'
         : resolvedTargetName ?? target.displayName;
-    final targetRoute = routeForTarget(target, displayName: resolvedTargetName);
+    final targetRoute = routeForTarget(
+      target,
+      displayName: resolvedTargetName,
+    );
 
     return ListView(
       key: const ValueKey('update_detail_content'),
@@ -222,10 +225,19 @@ class _UpdateDetailContent extends ConsumerWidget {
                     ? '—'
                     : update.operatorName,
               ),
-              DetailKeyValueRow(label: 'Version', value: update.version.label),
-              DetailKeyValueRow(label: 'Update ID', value: update.id),
+              DetailKeyValueRow(
+                label: 'Version',
+                value: update.version.label,
+              ),
+              DetailKeyValueRow(
+                label: 'Update ID',
+                value: update.id,
+              ),
               if (update.commitHash.trim().isNotEmpty)
-                DetailKeyValueRow(label: 'Commit', value: update.commitHash),
+                DetailKeyValueRow(
+                  label: 'Commit',
+                  value: update.commitHash,
+                ),
               if (update.endedAt case final endedAt?)
                 DetailKeyValueRow(
                   label: 'Ended',

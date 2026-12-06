@@ -117,9 +117,10 @@ void main() {
     );
 
     expect(result!.config['type'], 'Server');
-    expect((result.config['params']! as Map<String, dynamic>)['server_ids'], [
-      '697519a44d3b178d5a7e2f84',
-    ]);
+    expect(
+      (result.config['params']! as Map<String, dynamic>)['server_ids'],
+      ['697519a44d3b178d5a7e2f84'],
+    );
   });
 
   testWidgets('Aws builder shows region and volume from params', (

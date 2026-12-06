@@ -13,8 +13,9 @@ void main() {
   test('global candidate check suppresses automatic redeployment', () async {
     final client = _MockApiClient();
     final repository = UpdateControlRepository(client);
-    when(() => client.execute(any()))
-        .thenAnswer((_) async => <String, dynamic>{});
+    when(() => client.execute(any())).thenAnswer(
+      (_) async => <String, dynamic>{},
+    );
 
     final result = await repository.checkGlobalCandidates();
 

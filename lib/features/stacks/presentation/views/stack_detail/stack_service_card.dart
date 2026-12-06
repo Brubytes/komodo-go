@@ -104,7 +104,9 @@ class StackServiceCard extends StatelessWidget {
                             child: Text(
                               'Container',
                               style: Theme.of(context).textTheme.bodySmall
-                                  ?.copyWith(color: scheme.onSurfaceVariant),
+                                  ?.copyWith(
+                                    color: scheme.onSurfaceVariant,
+                                  ),
                             ),
                           ),
                           Expanded(

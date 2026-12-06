@@ -22,7 +22,10 @@ class LogRowStyles {
       color: scheme.onSurface,
     );
     time = base.copyWith(color: scheme.onSurfaceVariant.withValues(alpha: 0.7));
-    service = base.copyWith(color: scheme.primary, fontWeight: FontWeight.w600);
+    service = base.copyWith(
+      color: scheme.primary,
+      fontWeight: FontWeight.w600,
+    );
     match = TextStyle(
       backgroundColor: scheme.tertiaryContainer,
       color: scheme.onTertiaryContainer,
@@ -128,8 +131,9 @@ class LogDateDividerRow extends StatelessWidget {
         children: [
           Text(
             date,
-            style: Theme.of(context).textTheme.labelSmall
-                ?.copyWith(color: scheme.onSurfaceVariant),
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
           ),
           const Gap(AppSpacing.sm),
           Expanded(child: Divider(height: 1, color: scheme.outlineVariant)),
@@ -177,7 +181,9 @@ class _LogLineSheet extends StatelessWidget {
           children: [
             Row(
               children: [
-                Expanded(child: Text('Log line', style: textTheme.titleLarge)),
+                Expanded(
+                  child: Text('Log line', style: textTheme.titleLarge),
+                ),
                 FilledButton.tonalIcon(
                   key: const ValueKey('log_line_copy'),
                   onPressed: () {

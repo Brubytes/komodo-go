@@ -103,7 +103,11 @@ class _ConnectionsViewState extends ConsumerState<ConnectionsView> {
                                 connection: connection,
                               );
                             case _ConnectionAction.delete:
-                              await _deleteConnection(context, ref, connection);
+                              await _deleteConnection(
+                                context,
+                                ref,
+                                connection,
+                              );
                           }
                         },
                         itemBuilder: (context) {
@@ -183,7 +187,10 @@ class _ConnectionsViewState extends ConsumerState<ConnectionsView> {
     }
   }
 
-  Future<void> _showDemoEnableSheet(BuildContext context, WidgetRef ref) async {
+  Future<void> _showDemoEnableSheet(
+    BuildContext context,
+    WidgetRef ref,
+  ) async {
     if (!demoAvailable) {
       await showModalBottomSheet<void>(
         context: context,
@@ -203,8 +210,9 @@ class _ConnectionsViewState extends ConsumerState<ConnectionsView> {
             children: [
               Text(
                 'Demo mode unavailable',
-                style: Theme.of(context).textTheme.titleMedium
-                    ?.copyWith(fontWeight: FontWeight.w700),
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
               ),
               const Gap(AppSpacing.sm),
               const Text('Demo mode is not available in this build.'),
@@ -234,8 +242,9 @@ class _ConnectionsViewState extends ConsumerState<ConnectionsView> {
           children: [
             Text(
               'Enable demo mode?',
-              style: Theme.of(context).textTheme.titleMedium
-                  ?.copyWith(fontWeight: FontWeight.w700),
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
             ),
             const Gap(AppSpacing.sm),
             const Text(

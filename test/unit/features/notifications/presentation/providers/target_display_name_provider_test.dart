@@ -38,6 +38,9 @@ void main() {
 
     resolvesName = true;
     root.invalidate(targetDisplayNameProvider(target));
-    expect(await root.read(targetDisplayNameProvider(target).future), 'local');
+    expect(
+      await root.read(targetDisplayNameProvider(target).future),
+      'local',
+    );
   });
 }

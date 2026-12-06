@@ -657,8 +657,9 @@ class AlertTile extends ConsumerWidget {
                     const Gap(AppSpacing.xs),
                     Text(
                       targetName,
-                      style: Theme.of(context).textTheme.bodyMedium
-                          ?.copyWith(color: scheme.onSurfaceVariant),
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
                     ),
                   ],
                   const Gap(AppSpacing.xs),
@@ -674,7 +675,9 @@ class AlertTile extends ConsumerWidget {
                         child: Text(
                           _formatTimestamp(alert.timestamp.toLocal()),
                           style: Theme.of(context).textTheme.bodyMedium
-                              ?.copyWith(color: scheme.onSurfaceVariant),
+                              ?.copyWith(
+                                color: scheme.onSurfaceVariant,
+                              ),
                         ),
                       ),
                     ],
@@ -778,7 +781,9 @@ class UpdateTile extends ConsumerWidget {
         ? null
         : routeForTarget(target, displayName: targetName);
 
-    final muted = textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant);
+    final muted = textTheme.bodySmall?.copyWith(
+      color: scheme.onSurfaceVariant,
+    );
     final cardRadius = BorderRadius.circular(AppTokens.radiusLg);
 
     return SelectionHighlight(
@@ -892,7 +897,9 @@ class OpenResourceButton extends StatelessWidget {
     return IconButton(
       tooltip: 'Open resource',
       visualDensity: VisualDensity.compact,
-      style: const ButtonStyle(tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+      style: const ButtonStyle(
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      ),
       iconSize: 18,
       padding: const EdgeInsets.all(AppSpacing.xs),
       constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
@@ -963,8 +970,9 @@ class NotificationsEmptyState extends StatelessWidget {
         child: Text(
           description,
           style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-            color: Theme.of(context).colorScheme.onSurface
-                .withValues(alpha: 0.7),
+            color: Theme.of(
+              context,
+            ).colorScheme.onSurface.withValues(alpha: 0.7),
           ),
           textAlign: TextAlign.center,
         ),
@@ -1114,8 +1122,9 @@ class NotificationsErrorState extends StatelessWidget {
         child: Text(
           message,
           style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-            color: Theme.of(context).colorScheme.onSurface
-                .withValues(alpha: 0.7),
+            color: Theme.of(
+              context,
+            ).colorScheme.onSurface.withValues(alpha: 0.7),
           ),
           textAlign: TextAlign.center,
         ),
@@ -1126,7 +1135,10 @@ class NotificationsErrorState extends StatelessWidget {
         spacing: 12,
         runSpacing: 12,
         children: [
-          FilledButton.tonal(onPressed: onRetry, child: Text(retryLabel)),
+          FilledButton.tonal(
+            onPressed: onRetry,
+            child: Text(retryLabel),
+          ),
           if (secondaryActionLabel != null && onSecondaryAction != null)
             FilledButton(
               onPressed: onSecondaryAction,

@@ -138,8 +138,9 @@ class _StackUpdatesTabState extends ConsumerState<StackUpdatesTab>
             count: hold.pending,
             noun: 'update',
             topInset:
-                NestedScrollView.sliverOverlapAbsorberHandleFor(context)
-                    .layoutExtent ??
+                NestedScrollView.sliverOverlapAbsorberHandleFor(
+                  context,
+                ).layoutExtent ??
                 0,
             onPressed: () => unawaited(showHeldItems()),
           ),

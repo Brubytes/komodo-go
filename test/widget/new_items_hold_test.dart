@@ -39,7 +39,9 @@ List<UpdateListItem> _updates(int count) => [
   for (var n = count; n >= 1; n--) _update(n),
 ];
 
-List<Alert> _alerts(int count) => [for (var n = count; n >= 1; n--) _alert(n)];
+List<Alert> _alerts(int count) => [
+  for (var n = count; n >= 1; n--) _alert(n),
+];
 
 class _Updates extends Updates {
   _Updates(this.initial);
@@ -80,18 +82,22 @@ class _StackUpdates extends StackUpdates {
       state = AsyncData(UpdatesState(items: items, nextPage: null));
 }
 
-Widget _host({required Widget child, List<Override> overrides = const []}) =>
-    ProviderScope(
-      overrides: overrides,
-      child: MaterialApp(
-        home: Scaffold(body: SizedBox(height: 600, child: child)),
-      ),
-    );
+Widget _host({
+  required Widget child,
+  List<Override> overrides = const [],
+}) => ProviderScope(
+  overrides: overrides,
+  child: MaterialApp(
+    home: Scaffold(body: SizedBox(height: 600, child: child)),
+  ),
+);
 
 void main() {
   testWidgets(
     'updates: prepend while scrolled keeps visible content in place',
-    (tester) async {
+    (
+      tester,
+    ) async {
       final notifier = _Updates(_updates(30));
       await tester.pumpWidget(
         _host(
@@ -125,7 +131,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('new_items_pill')), findsNothing);
       expect(
-        find.byWidgetPredicate((w) => w is UpdateTile && w.update.id == 'u32'),
+        find.byWidgetPredicate(
+          (w) => w is UpdateTile && w.update.id == 'u32',
+        ),
         findsOneWidget,
       );
     },
@@ -200,7 +208,9 @@ void main() {
     final notifier = _StackUpdates(_updates(30));
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [stackUpdatesProvider.overrideWith2((stackId) => notifier)],
+        overrides: [
+          stackUpdatesProvider.overrideWith2((stackId) => notifier),
+        ],
         child: MaterialApp(
           home: Scaffold(
             body: NestedScrollView(
@@ -249,13 +259,10 @@ void main() {
     // Idempotent.
     expect(hold.apply(['e', 'd', 'c', 'b', 'a'], idOf, 300), ['c', 'b', 'a']);
     // Back at the top: released.
-    expect(hold.apply(['e', 'd', 'c', 'b', 'a'], idOf, 0), [
-      'e',
-      'd',
-      'c',
-      'b',
-      'a',
-    ]);
+    expect(
+      hold.apply(['e', 'd', 'c', 'b', 'a'], idOf, 0),
+      ['e', 'd', 'c', 'b', 'a'],
+    );
     expect(hold.pending, 0);
     // Anchor vanished (e.g. filter change): reset, nothing held.
     expect(hold.apply(['x', 'y'], idOf, 300), ['x', 'y']);

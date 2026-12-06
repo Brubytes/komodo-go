@@ -699,7 +699,9 @@ class StackConfigEditorContentState extends State<StackConfigEditorContent> {
     final linkedRepoInList = sortedRepos.any((r) => r.id == _linkedRepo.text);
     final registryInList =
         _registryAccount.text.isEmpty ||
-        sortedRegistries.any((r) => r.id == _registryAccount.text);
+        sortedRegistries.any(
+          (r) => r.id == _registryAccount.text,
+        );
 
     // Only show git source settings if this stack is actually defined via git.
     // (UI-defined stacks and files-on-host stacks shouldn't show the entire block.)
@@ -937,8 +939,9 @@ class StackConfigEditorContentState extends State<StackConfigEditorContent> {
                 alignment: Alignment.centerLeft,
                 child: Text(
                   "Files for 'docker compose -f'. Relative to run directory.",
-                  style: Theme.of(context).textTheme.bodySmall
-                      ?.copyWith(color: scheme.onSurfaceVariant),
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
                 ),
               ),
               const Gap(AppSpacing.sm),
@@ -1036,8 +1039,9 @@ class StackConfigEditorContentState extends State<StackConfigEditorContent> {
                 alignment: Alignment.centerLeft,
                 child: Text(
                   "Extra env files for '--env-file'. Relative to run directory.",
-                  style: Theme.of(context).textTheme.bodySmall
-                      ?.copyWith(color: scheme.onSurfaceVariant),
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
                 ),
               ),
               const Gap(AppSpacing.sm),
@@ -1113,8 +1117,9 @@ class StackConfigEditorContentState extends State<StackConfigEditorContent> {
                 alignment: Alignment.centerLeft,
                 child: Text(
                   'Add other config files to associate with the Stack, and edit in the UI. Relative to Run Directory.',
-                  style: Theme.of(context).textTheme.bodySmall
-                      ?.copyWith(color: scheme.onSurfaceVariant),
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
                 ),
               ),
               const Gap(AppSpacing.sm),
@@ -1280,8 +1285,9 @@ class StackConfigEditorContentState extends State<StackConfigEditorContent> {
                 alignment: Alignment.centerLeft,
                 child: Text(
                   'Add quick links in the resource header.',
-                  style: Theme.of(context).textTheme.bodySmall
-                      ?.copyWith(color: scheme.onSurfaceVariant),
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
                 ),
               ),
               const Gap(AppSpacing.sm),
@@ -1458,8 +1464,9 @@ class StackConfigEditorContentState extends State<StackConfigEditorContent> {
                 alignment: Alignment.centerLeft,
                 child: Text(
                   'Advanced switches that affect deploy behavior.',
-                  style: Theme.of(context).textTheme.bodySmall
-                      ?.copyWith(color: scheme.onSurfaceVariant),
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
                 ),
               ),
               const Gap(AppSpacing.sm),
@@ -1533,8 +1540,9 @@ class StackConfigEditorContentState extends State<StackConfigEditorContent> {
                   alignment: Alignment.centerLeft,
                   child: Text(
                     'No registry accounts configured.',
-                    style: Theme.of(context).textTheme.bodySmall
-                        ?.copyWith(color: scheme.onSurfaceVariant),
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
                   ),
                 ),
               if (sortedRegistries.isNotEmpty && !registryInList)
@@ -1544,8 +1552,9 @@ class StackConfigEditorContentState extends State<StackConfigEditorContent> {
                     alignment: Alignment.centerLeft,
                     child: Text(
                       'Current registry account is not in the account list.',
-                      style: Theme.of(context).textTheme.bodySmall
-                          ?.copyWith(color: scheme.onSurfaceVariant),
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
                     ),
                   ),
                 ),
@@ -1562,8 +1571,9 @@ class StackConfigEditorContentState extends State<StackConfigEditorContent> {
                 alignment: Alignment.centerLeft,
                 child: Text(
                   'Extra args for deploy (one argument per row).',
-                  style: Theme.of(context).textTheme.bodySmall
-                      ?.copyWith(color: scheme.onSurfaceVariant),
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
                 ),
               ),
               const Gap(AppSpacing.sm),
@@ -1627,8 +1637,9 @@ class StackConfigEditorContentState extends State<StackConfigEditorContent> {
                 alignment: Alignment.centerLeft,
                 child: Text(
                   'Init services that exit early, so stack reports correct health.',
-                  style: Theme.of(context).textTheme.bodySmall
-                      ?.copyWith(color: scheme.onSurfaceVariant),
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
                 ),
               ),
               const Gap(AppSpacing.sm),

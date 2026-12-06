@@ -11,7 +11,10 @@ enum VerticalBarEdge { leading, trailing }
 /// What the system reports about the vertical bar strip.
 @immutable
 class VerticalBarInfo {
-  const VerticalBarInfo({required this.edge, this.occludedRegions = const []});
+  const VerticalBarInfo({
+    required this.edge,
+    this.occludedRegions = const [],
+  });
 
   final VerticalBarEdge edge;
 
@@ -57,7 +60,11 @@ class VerticalBarInfo {
 
 /// Exposes the current [VerticalBarInfo] (null = no vertical bar).
 class VerticalBarScope extends InheritedWidget {
-  const VerticalBarScope({required this.info, required super.child, super.key});
+  const VerticalBarScope({
+    required this.info,
+    required super.child,
+    super.key,
+  });
 
   final VerticalBarInfo? info;
 
@@ -143,7 +150,9 @@ class _VerticalBarHostState extends State<VerticalBarHost>
     VerticalBarInfo? next;
     try {
       final raw = await VerticalBarHost.channel
-          .invokeMapMethod<String, Object?>('getInfo');
+          .invokeMapMethod<String, Object?>(
+            'getInfo',
+          );
       next = _parse(raw);
     } on MissingPluginException {
       next = null;

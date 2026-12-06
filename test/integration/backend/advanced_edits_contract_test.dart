@@ -104,7 +104,11 @@ void registerAdvancedEditsContractTests() {
               ),
             ),
           );
-          await _waitForStack(stacks, created.id, (stack) => stack.template);
+          await _waitForStack(
+            stacks,
+            created.id,
+            (stack) => stack.template,
+          );
           final templateCopy = expectRight(
             await management.copyAndReturn(
               kind: ResourceKind.stacks,
@@ -162,16 +166,18 @@ void registerAdvancedEditsContractTests() {
               items: [
                 ResourceBatchItem(id: created.id, name: createdName),
                 ResourceBatchItem(id: copied.id, name: copiedName),
-                ResourceBatchItem(id: templateCopy.id, name: templateCopyName),
+                ResourceBatchItem(
+                  id: templateCopy.id,
+                  name: templateCopyName,
+                ),
               ],
             ),
           );
           expect(results, hasLength(3));
-          expect(results.map((result) => result.item.id).toSet(), {
-            created.id,
-            copied.id,
-            templateCopy.id,
-          });
+          expect(
+            results.map((result) => result.item.id).toSet(),
+            {created.id, copied.id, templateCopy.id},
+          );
           expect(
             results.where((result) => !result.success),
             isEmpty,
@@ -190,7 +196,10 @@ void registerAdvancedEditsContractTests() {
             );
           }
           if (copiedId != null) {
-            await management.delete(kind: ResourceKind.stacks, id: copiedId);
+            await management.delete(
+              kind: ResourceKind.stacks,
+              id: copiedId,
+            );
           }
           if (templateCopyId != null) {
             await management.delete(
@@ -199,7 +208,10 @@ void registerAdvancedEditsContractTests() {
             );
           }
           if (createdId != null) {
-            await management.delete(kind: ResourceKind.stacks, id: createdId);
+            await management.delete(
+              kind: ResourceKind.stacks,
+              id: createdId,
+            );
           }
         }
       });
@@ -251,10 +263,10 @@ void registerAdvancedEditsContractTests() {
               ),
             );
             expect(results, hasLength(2));
-            expect(results.map((result) => result.item.id).toSet(), {
-              created.id,
-              copied.id,
-            });
+            expect(
+              results.map((result) => result.item.id).toSet(),
+              {created.id, copied.id},
+            );
             expect(
               results.where((result) => !result.success),
               isEmpty,
@@ -359,7 +371,10 @@ void registerAdvancedEditsContractTests() {
           expect(renamedId, copiedId);
 
           expectRight(
-            await management.delete(kind: ResourceKind.stacks, id: copiedId),
+            await management.delete(
+              kind: ResourceKind.stacks,
+              id: copiedId,
+            ),
           );
           await _waitUntilStackMissing(stacks, copiedId);
           copiedId = null;
@@ -391,7 +406,10 @@ void registerAdvancedEditsContractTests() {
             for (final item in items.where(
               (item) => item.name == copyName || item.name == renamedName,
             )) {
-              await management.delete(kind: ResourceKind.stacks, id: item.id);
+              await management.delete(
+                kind: ResourceKind.stacks,
+                id: item.id,
+              );
             }
           }
           if (createdTag != null) {

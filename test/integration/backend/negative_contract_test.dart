@@ -29,77 +29,94 @@ void registerNegativeContractTests() {
             'KOMODO_TEST_API_SECRET to run backend tests.'
       : null;
 
-  group('Backend auth errors (real backend)', () {
-    test('invalid credentials return auth or rate-limit failures', () async {
-      final requiredConfig = requireConfig(config);
-      final badConfig = BackendTestConfig(
-        baseUrl: requiredConfig.baseUrl,
-        apiKey: requiredConfig.apiKey,
-        apiSecret: 'invalid-secret',
-        coreVersion: requiredConfig.coreVersion,
-        allowDestructive: requiredConfig.allowDestructive,
-        resetCommand: requiredConfig.resetCommand,
-      );
+  group(
+    'Backend auth errors (real backend)',
+    () {
+      test('invalid credentials return auth or rate-limit failures', () async {
+        final requiredConfig = requireConfig(config);
+        final badConfig = BackendTestConfig(
+          baseUrl: requiredConfig.baseUrl,
+          apiKey: requiredConfig.apiKey,
+          apiSecret: 'invalid-secret',
+          coreVersion: requiredConfig.coreVersion,
+          allowDestructive: requiredConfig.allowDestructive,
+          resetCommand: requiredConfig.resetCommand,
+        );
 
-      _expectAuthOrRateLimitFailure(
-        await TagRepository(buildTestClient(badConfig, RpcRecorder()))
-            .listTags(),
-      );
-      _expectAuthOrRateLimitFailure(
-        await StackRepository(buildTestClient(badConfig, RpcRecorder()))
-            .listStacks(),
-      );
-      _expectAuthOrRateLimitFailure(
-        await DeploymentRepository(buildTestClient(badConfig, RpcRecorder()))
-            .listDeployments(),
-      );
-      _expectAuthOrRateLimitFailure(
-        await RepoRepository(buildTestClient(badConfig, RpcRecorder()))
-            .listRepos(),
-      );
-      _expectAuthOrRateLimitFailure(
-        await SyncRepository(buildTestClient(badConfig, RpcRecorder()))
-            .listSyncs(),
-      );
-      _expectAuthOrRateLimitFailure(
-        await BuildRepository(buildTestClient(badConfig, RpcRecorder()))
-            .listBuilds(),
-      );
-      _expectAuthOrRateLimitFailure(
-        await ActionRepository(buildTestClient(badConfig, RpcRecorder()))
-            .listActions(),
-      );
-      _expectAuthOrRateLimitFailure(
-        await ProcedureRepository(buildTestClient(badConfig, RpcRecorder()))
-            .listProcedures(),
-      );
-      _expectAuthOrRateLimitFailure(
-        await ServerRepository(buildTestClient(badConfig, RpcRecorder()))
-            .listServers(),
-      );
-      _expectAuthOrRateLimitFailure(
-        await AlerterRepository(buildTestClient(badConfig, RpcRecorder()))
-            .listAlerters(),
-      );
-      _expectAuthOrRateLimitFailure(
-        await BuilderRepository(buildTestClient(badConfig, RpcRecorder()))
-            .listBuilders(),
-      );
-      _expectAuthOrRateLimitFailure(
-        await GitProviderRepository(buildTestClient(badConfig, RpcRecorder()))
-            .listAccounts(),
-      );
-      _expectAuthOrRateLimitFailure(
-        await DockerRegistryRepository(
-          buildTestClient(badConfig, RpcRecorder()),
-        ).listAccounts(),
-      );
-      _expectAuthOrRateLimitFailure(
-        await VariableRepository(buildTestClient(badConfig, RpcRecorder()))
-            .listVariables(),
-      );
-    });
-  }, skip: missingConfigReason ?? config?.skipReason());
+        _expectAuthOrRateLimitFailure(
+          await TagRepository(
+            buildTestClient(badConfig, RpcRecorder()),
+          ).listTags(),
+        );
+        _expectAuthOrRateLimitFailure(
+          await StackRepository(
+            buildTestClient(badConfig, RpcRecorder()),
+          ).listStacks(),
+        );
+        _expectAuthOrRateLimitFailure(
+          await DeploymentRepository(
+            buildTestClient(badConfig, RpcRecorder()),
+          ).listDeployments(),
+        );
+        _expectAuthOrRateLimitFailure(
+          await RepoRepository(
+            buildTestClient(badConfig, RpcRecorder()),
+          ).listRepos(),
+        );
+        _expectAuthOrRateLimitFailure(
+          await SyncRepository(
+            buildTestClient(badConfig, RpcRecorder()),
+          ).listSyncs(),
+        );
+        _expectAuthOrRateLimitFailure(
+          await BuildRepository(
+            buildTestClient(badConfig, RpcRecorder()),
+          ).listBuilds(),
+        );
+        _expectAuthOrRateLimitFailure(
+          await ActionRepository(
+            buildTestClient(badConfig, RpcRecorder()),
+          ).listActions(),
+        );
+        _expectAuthOrRateLimitFailure(
+          await ProcedureRepository(
+            buildTestClient(badConfig, RpcRecorder()),
+          ).listProcedures(),
+        );
+        _expectAuthOrRateLimitFailure(
+          await ServerRepository(
+            buildTestClient(badConfig, RpcRecorder()),
+          ).listServers(),
+        );
+        _expectAuthOrRateLimitFailure(
+          await AlerterRepository(
+            buildTestClient(badConfig, RpcRecorder()),
+          ).listAlerters(),
+        );
+        _expectAuthOrRateLimitFailure(
+          await BuilderRepository(
+            buildTestClient(badConfig, RpcRecorder()),
+          ).listBuilders(),
+        );
+        _expectAuthOrRateLimitFailure(
+          await GitProviderRepository(
+            buildTestClient(badConfig, RpcRecorder()),
+          ).listAccounts(),
+        );
+        _expectAuthOrRateLimitFailure(
+          await DockerRegistryRepository(
+            buildTestClient(badConfig, RpcRecorder()),
+          ).listAccounts(),
+        );
+        _expectAuthOrRateLimitFailure(
+          await VariableRepository(
+            buildTestClient(badConfig, RpcRecorder()),
+          ).listVariables(),
+        );
+      });
+    },
+    skip: missingConfigReason ?? config?.skipReason(),
+  );
 
   group(
     'Backend not-found errors (real backend)',
@@ -190,47 +207,55 @@ void registerNegativeContractTests() {
         config?.requireResetReason(),
   );
 
-  group('Backend validation/server errors (real backend)', () {
-    test('invalid write payload returns 4xx error', () async {
-      final dio = buildTestDio(requireConfig(config));
-      dio.options.validateStatus = (status) => true;
-      // Missing required 'params' field triggers 422 Unprocessable Entity
-      final response = await dio.post<Map<String, dynamic>>(
-        '/write',
-        data: <String, dynamic>{'type': 'CreateTag'},
-      );
-
-      final statusCode = response.statusCode;
-      expect(statusCode, isNotNull);
-      expect(statusCode, inInclusiveRange(400, 499));
-    });
-
-    test('invalid read query returns a backend error', () async {
-      final dio = buildTestDio(requireConfig(config));
-      dio.options.validateStatus = (status) => true;
-      Response<Map<String, dynamic>>? response;
-      for (var attempt = 0; attempt < 3; attempt++) {
-        response = await dio.post<Map<String, dynamic>>(
-          '/read',
+  group(
+    'Backend validation/server errors (real backend)',
+    () {
+      test('invalid write payload returns 4xx error', () async {
+        final dio = buildTestDio(requireConfig(config));
+        dio.options.validateStatus = (status) => true;
+        // Missing required 'params' field triggers 422 Unprocessable Entity
+        final response = await dio.post<Map<String, dynamic>>(
+          '/write',
           data: <String, dynamic>{
-            'type': 'ListStacks',
-            'params': <String, dynamic>{'query': 'invalid'},
+            'type': 'CreateTag',
           },
         );
-        if (response.statusCode != 429) break;
 
-        final retryAfter = int.tryParse(
-          response.headers.value('retry-after') ?? '',
-        );
-        await Future<void>.delayed(Duration(seconds: (retryAfter ?? 15) + 1));
-      }
+        final statusCode = response.statusCode;
+        expect(statusCode, isNotNull);
+        expect(statusCode, inInclusiveRange(400, 499));
+      });
 
-      final statusCode = response?.statusCode;
-      expect(statusCode, isNotNull);
-      expect(statusCode, inInclusiveRange(400, 599));
-      expect(statusCode, isNot(429));
-    });
-  }, skip: missingConfigReason ?? config?.skipReason());
+      test('invalid read query returns a backend error', () async {
+        final dio = buildTestDio(requireConfig(config));
+        dio.options.validateStatus = (status) => true;
+        Response<Map<String, dynamic>>? response;
+        for (var attempt = 0; attempt < 3; attempt++) {
+          response = await dio.post<Map<String, dynamic>>(
+            '/read',
+            data: <String, dynamic>{
+              'type': 'ListStacks',
+              'params': <String, dynamic>{'query': 'invalid'},
+            },
+          );
+          if (response.statusCode != 429) break;
+
+          final retryAfter = int.tryParse(
+            response.headers.value('retry-after') ?? '',
+          );
+          await Future<void>.delayed(
+            Duration(seconds: (retryAfter ?? 15) + 1),
+          );
+        }
+
+        final statusCode = response?.statusCode;
+        expect(statusCode, isNotNull);
+        expect(statusCode, inInclusiveRange(400, 599));
+        expect(statusCode, isNot(429));
+      });
+    },
+    skip: missingConfigReason ?? config?.skipReason(),
+  );
 }
 
 void main() => registerNegativeContractTests();

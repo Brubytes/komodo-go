@@ -117,7 +117,11 @@ void main() {
               'name': 'web',
               'info': <String, dynamic>{'state': 'Running'},
             },
-            {'id': 'stack-2', 'name': 5, 'info': <String, dynamic>{}},
+            {
+              'id': 'stack-2',
+              'name': 5,
+              'info': <String, dynamic>{},
+            },
           ],
         );
 
@@ -165,8 +169,9 @@ void main() {
       );
 
       test('getStackLog sends GetStackLog with exact params', () async {
-        when(() => client.read(any()))
-            .thenAnswer((_) async => <String, dynamic>{'stdout': 'hello'});
+        when(() => client.read(any())).thenAnswer(
+          (_) async => <String, dynamic>{'stdout': 'hello'},
+        );
 
         final result = await repository.getStackLog(stackIdOrName: 'stack-1');
 
@@ -185,8 +190,9 @@ void main() {
 
     group('execute payloads', () {
       setUp(() {
-        when(() => client.execute(any()))
-            .thenAnswer((_) async => <String, dynamic>{});
+        when(
+          () => client.execute(any()),
+        ).thenAnswer((_) async => <String, dynamic>{});
       });
 
       test(
@@ -306,8 +312,9 @@ void main() {
     test(
       'searchServerLog includes stack services and AND combinator',
       () async {
-        when(() => client.read(any()))
-            .thenAnswer((_) async => <String, dynamic>{'stdout': 'matched'});
+        when(() => client.read(any())).thenAnswer(
+          (_) async => <String, dynamic>{'stdout': 'matched'},
+        );
 
         final result = await repository.searchServerLog(
           stackIdOrName: 'stack-1',
@@ -334,8 +341,9 @@ void main() {
       test(
         'writeStackFileContents sends WriteStackFileContents via write',
         () async {
-          when(() => client.write(any()))
-              .thenAnswer((_) async => <String, dynamic>{});
+          when(
+            () => client.write(any()),
+          ).thenAnswer((_) async => <String, dynamic>{});
 
           final result = await repository.writeStackFileContents(
             stackIdOrName: 'stack-1',
@@ -383,8 +391,9 @@ void main() {
       });
 
       test('unpauseStack sends UnpauseStack with stack and services', () async {
-        when(() => client.execute(any()))
-            .thenAnswer((_) async => <String, dynamic>{});
+        when(
+          () => client.execute(any()),
+        ).thenAnswer((_) async => <String, dynamic>{});
 
         final result = await repository.unpauseStack(
           'stack-1',
@@ -404,8 +413,9 @@ void main() {
       test(
         'runStackService sends RunStackService and omits null optional fields',
         () async {
-          when(() => client.execute(any()))
-              .thenAnswer((_) async => <String, dynamic>{});
+          when(
+            () => client.execute(any()),
+          ).thenAnswer((_) async => <String, dynamic>{});
 
           final result = await repository.runStackService(
             stackIdOrName: 'stack-1',
@@ -447,8 +457,9 @@ void main() {
       test(
         'destroyStack maps generic ApiException to server failure',
         () async {
-          when(() => client.execute(any()))
-              .thenThrow(const ApiException(message: 'boom', statusCode: 500));
+          when(() => client.execute(any())).thenThrow(
+            const ApiException(message: 'boom', statusCode: 500),
+          );
 
           final result = await repository.destroyStack('stack-1');
 

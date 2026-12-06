@@ -38,7 +38,10 @@ class TagRepository {
       final response = await _client.write(
         RpcRequest(
           type: 'CreateTag',
-          params: <String, dynamic>{'name': name, 'color': color?.token},
+          params: <String, dynamic>{
+            'name': name,
+            'color': color?.token,
+          },
         ),
       );
 

@@ -23,10 +23,12 @@ void main() {
     setUp(() {
       client = _MockApiClient();
       repository = ResourceManagementRepository(client);
-      when(() => client.capabilities)
-          .thenReturn(KomodoApiCapabilities.v23AndNewer);
-      when(() => client.write(any()))
-          .thenAnswer((_) async => <String, dynamic>{});
+      when(
+        () => client.capabilities,
+      ).thenReturn(KomodoApiCapabilities.v23AndNewer);
+      when(
+        () => client.write(any()),
+      ).thenAnswer((_) async => <String, dynamic>{});
     });
 
     RpcRequest<dynamic> capturedWrite() =>
@@ -135,7 +137,9 @@ void main() {
         name: 'Copy',
       );
 
-      final created = result.getOrElse((_) => fail('Expected copied resource'));
+      final created = result.getOrElse(
+        (_) => fail('Expected copied resource'),
+      );
       expect(created.id, 'copy-1');
       final request = capturedWrite();
       expect(request.type, 'CopyDeployment');
@@ -167,7 +171,11 @@ void main() {
         expect(request.params, <String, dynamic>{'id': 'id-1', 'name': 'Copy'});
 
         expect(
-          await repository.rename(kind: entry.key, id: 'id-1', name: 'Renamed'),
+          await repository.rename(
+            kind: entry.key,
+            id: 'id-1',
+            name: 'Renamed',
+          ),
           isA<Right<Failure, void>>(),
         );
         request = capturedWrite();
@@ -188,8 +196,9 @@ void main() {
     }
 
     test('maps API failures to Failure', () async {
-      when(() => client.write(any()))
-          .thenThrow(const ApiException(message: 'denied', statusCode: 403));
+      when(() => client.write(any())).thenThrow(
+        const ApiException(message: 'denied', statusCode: 403),
+      );
 
       final result = await repository.delete(
         kind: ResourceKind.actions,

@@ -54,7 +54,10 @@ void main() {
 
       expect(snapshot.totalResources, expectedTotal);
       expect(
-        HomeOpsTone.values.fold(0, (sum, tone) => sum + snapshot.count(tone)),
+        HomeOpsTone.values.fold(
+          0,
+          (sum, tone) => sum + snapshot.count(tone),
+        ),
         expectedTotal,
       );
     },

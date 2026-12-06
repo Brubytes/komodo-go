@@ -36,8 +36,9 @@ abstract class TerminalConnection {
 /// - Server stdout frames: raw UTF-8 PTY byte chunks
 class KomodoTerminalSocket implements TerminalConnection {
   KomodoTerminalSocket._(this._socket) {
-    _utf8Sink = const Utf8Decoder(allowMalformed: true)
-        .startChunkedConversion(_CallbackStringSink(_emitOutput));
+    _utf8Sink = const Utf8Decoder(
+      allowMalformed: true,
+    ).startChunkedConversion(_CallbackStringSink(_emitOutput));
     _sub = _socket.listen(
       _onFrame,
       onError: (Object error, StackTrace stack) {

@@ -4,7 +4,10 @@ import 'package:komodo_go/core/theme/status_colors.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
 
 class ServerUrlWarning extends StatelessWidget {
-  const ServerUrlWarning({required this.value, super.key});
+  const ServerUrlWarning({
+    required this.value,
+    super.key,
+  });
 
   final String value;
 
@@ -49,7 +52,10 @@ class ServerUrlWarning extends StatelessWidget {
 }
 
 class _WarningBox extends StatelessWidget {
-  const _WarningBox({required this.message, this.emphasize = false});
+  const _WarningBox({
+    required this.message,
+    this.emphasize = false,
+  });
 
   final String message;
 
@@ -79,7 +85,11 @@ class _WarningBox extends StatelessWidget {
         children: [
           Padding(
             padding: const EdgeInsets.only(top: 2),
-            child: Icon(AppIcons.warning, size: 18, color: accent),
+            child: Icon(
+              AppIcons.warning,
+              size: 18,
+              color: accent,
+            ),
           ),
           const Gap(10),
           Expanded(

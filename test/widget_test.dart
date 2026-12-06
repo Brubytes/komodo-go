@@ -29,7 +29,9 @@ void main() {
 
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [authProvider.overrideWith(() => _TestAuth(never.future))],
+        overrides: [
+          authProvider.overrideWith(() => _TestAuth(never.future)),
+        ],
         child: const KomodoApp(),
       ),
     );

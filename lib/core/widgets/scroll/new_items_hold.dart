@@ -25,7 +25,11 @@ class NewItemsHold {
   int pending = 0;
 
   /// Returns the items to render: [items] minus those held above the anchor.
-  List<T> apply<T>(List<T> items, Object Function(T item) idOf, double pixels) {
+  List<T> apply<T>(
+    List<T> items,
+    Object Function(T item) idOf,
+    double pixels,
+  ) {
     if (items.isEmpty) {
       _anchor = null;
       pending = 0;

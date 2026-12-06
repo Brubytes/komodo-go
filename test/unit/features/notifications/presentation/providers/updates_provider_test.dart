@@ -46,10 +46,12 @@ void main() {
     Future<void> settle() => Future<void>.delayed(Duration.zero);
 
     test('activity merge then load-more never duplicates rows', () async {
-      when(() => repository.listUpdates(page: 0))
-          .thenAnswer((_) async => Right(_page(['a', 'b'], 1)));
-      when(() => repository.listUpdates(page: 1))
-          .thenAnswer((_) async => Right(_page(['b', 'c'], null)));
+      when(
+        () => repository.listUpdates(page: 0),
+      ).thenAnswer((_) async => Right(_page(['a', 'b'], 1)));
+      when(
+        () => repository.listUpdates(page: 1),
+      ).thenAnswer((_) async => Right(_page(['b', 'c'], null)));
 
       final container = createProviderContainer(
         overrides: [
@@ -61,8 +63,9 @@ void main() {
       await container.read(updatesProvider.future);
 
       // A new update arrived: page 0 is now [n, a, b].
-      when(() => repository.listUpdates(page: 0))
-          .thenAnswer((_) async => Right(_page(['n', 'a', 'b'], 1)));
+      when(
+        () => repository.listUpdates(page: 0),
+      ).thenAnswer((_) async => Right(_page(['n', 'a', 'b'], 1)));
       container.read(resourceActivityProvider.notifier).markChanged();
       await settle();
       await settle();
@@ -80,10 +83,12 @@ void main() {
     });
 
     test('merge keeps the cursor once more pages are loaded', () async {
-      when(() => repository.listUpdates(page: 0))
-          .thenAnswer((_) async => Right(_page(['a', 'b'], 1)));
-      when(() => repository.listUpdates(page: 1))
-          .thenAnswer((_) async => Right(_page(['c', 'd'], 2)));
+      when(
+        () => repository.listUpdates(page: 0),
+      ).thenAnswer((_) async => Right(_page(['a', 'b'], 1)));
+      when(
+        () => repository.listUpdates(page: 1),
+      ).thenAnswer((_) async => Right(_page(['c', 'd'], 2)));
 
       final container = createProviderContainer(
         overrides: [
@@ -95,8 +100,9 @@ void main() {
       await container.read(updatesProvider.future);
       await container.read(updatesProvider.notifier).fetchNextPage();
 
-      when(() => repository.listUpdates(page: 0))
-          .thenAnswer((_) async => Right(_page(['n', 'a', 'b'], 1)));
+      when(
+        () => repository.listUpdates(page: 0),
+      ).thenAnswer((_) async => Right(_page(['n', 'a', 'b'], 1)));
       container.read(resourceActivityProvider.notifier).markChanged();
       await settle();
       await settle();
@@ -108,10 +114,12 @@ void main() {
     });
 
     test('load-more still works after a failed refresh', () async {
-      when(() => repository.listUpdates(page: 0))
-          .thenAnswer((_) async => Right(_page(['a'], 1)));
-      when(() => repository.listUpdates(page: 1))
-          .thenAnswer((_) async => Right(_page(['b'], null)));
+      when(
+        () => repository.listUpdates(page: 0),
+      ).thenAnswer((_) async => Right(_page(['a'], 1)));
+      when(
+        () => repository.listUpdates(page: 1),
+      ).thenAnswer((_) async => Right(_page(['b'], null)));
 
       final container = createProviderContainer(
         overrides: [
@@ -122,8 +130,9 @@ void main() {
       container.listen(updatesProvider, (_, _) {});
       await container.read(updatesProvider.future);
 
-      when(() => repository.listUpdates(page: 0))
-          .thenAnswer((_) async => const Left(Failure.server(message: 'boom')));
+      when(
+        () => repository.listUpdates(page: 0),
+      ).thenAnswer((_) async => const Left(Failure.server(message: 'boom')));
       await container.read(updatesProvider.notifier).refresh();
       expect(container.read(updatesProvider).hasError, isTrue);
       expect(container.read(updatesProvider).hasValue, isTrue);

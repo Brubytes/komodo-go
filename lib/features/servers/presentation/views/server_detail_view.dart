@@ -238,7 +238,10 @@ class _ServerDetailViewState extends PollingRouteAwareState<ServerDetailView>
           markColor: AppTokens.resourceServers,
           markUseGradient: true,
           centerTitle: true,
-          status: serverAppBarStatus(server: server, listServer: listServer),
+          status: serverAppBarStatus(
+            server: server,
+            listServer: listServer,
+          ),
           actions: [
             if (listServer?.info?.terminalsDisabled != true)
               IconButton(
@@ -445,8 +448,9 @@ class _ServerDetailViewState extends PollingRouteAwareState<ServerDetailView>
                         ref.invalidate(serverDetailProvider(widget.serverId)),
                     skeletonBuilder: (_) => const AppSkeletonCard(),
                     showProgress: !_pulling,
-                    emptyBuilder: (_) =>
-                        const ServerMessageCard(message: 'No config available'),
+                    emptyBuilder: (_) => const ServerMessageCard(
+                      message: 'No config available',
+                    ),
                     builder: (context, server) => server.config != null
                         ? ServerConfigEditorContent(
                             key: _configEditorKey,

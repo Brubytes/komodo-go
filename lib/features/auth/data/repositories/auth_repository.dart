@@ -122,7 +122,10 @@ class AuthRepository {
   }
 
   KomodoCoreVersion _validateVersionProbeResponse(Object? response) {
-    if (response case {'version': final String version}
+    if (response
+        case {
+          'version': final String version,
+        }
         when version.trim().isNotEmpty) {
       return KomodoCoreVersion.parse(version);
     }

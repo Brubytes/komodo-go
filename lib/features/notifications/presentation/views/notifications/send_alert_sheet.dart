@@ -83,8 +83,9 @@ class SendAlertSheet extends HookConsumerWidget {
                 children: [
                   Text(
                     'Send custom alert',
-                    style: Theme.of(context).textTheme.headlineSmall
-                        ?.copyWith(fontWeight: FontWeight.bold),
+                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
                     textAlign: TextAlign.center,
                   ),
                   const Gap(AppSpacing.xs),

@@ -127,8 +127,9 @@ void main() {
     });
 
     test('getSystemStats sends GetSystemStats with server param', () async {
-      when(() => client.read(any()))
-          .thenAnswer((_) async => <String, dynamic>{});
+      when(
+        () => client.read(any()),
+      ).thenAnswer((_) async => <String, dynamic>{});
 
       final result = await repository.getSystemStats('server-1');
 
@@ -211,8 +212,9 @@ void main() {
     test(
       'getSystemInformation sends GetSystemInformation with server param',
       () async {
-        when(() => client.read(any()))
-            .thenAnswer((_) async => <String, dynamic>{});
+        when(
+          () => client.read(any()),
+        ).thenAnswer((_) async => <String, dynamic>{});
 
         final result = await repository.getSystemInformation('server-1');
 

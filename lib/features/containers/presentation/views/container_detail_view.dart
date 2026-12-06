@@ -628,8 +628,9 @@ class _ContainerInspectionPanel extends StatelessWidget {
                 title: const Text('Raw Docker inspection'),
                 children: [
                   DetailCodeBlock(
-                    code: const JsonEncoder.withIndent('  ')
-                        .convert(inspection.raw),
+                    code: const JsonEncoder.withIndent('  ').convert(
+                      inspection.raw,
+                    ),
                     tabletMaxHeight: 520,
                   ),
                 ],
@@ -647,6 +648,8 @@ class _NotFound extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const AppCardSurface(child: Text('Container not found.'));
+    return const AppCardSurface(
+      child: Text('Container not found.'),
+    );
   }
 }

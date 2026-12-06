@@ -465,8 +465,10 @@ class _ProviderTypeSheet extends StatelessWidget {
         children: [
           Text(
             'Add provider',
-            style: Theme.of(context).textTheme.titleLarge
-                ?.copyWith(fontWeight: FontWeight.w900, letterSpacing: -0.2),
+            style: Theme.of(context).textTheme.titleLarge?.copyWith(
+              fontWeight: FontWeight.w900,
+              letterSpacing: -0.2,
+            ),
           ),
           const Gap(AppSpacing.md),
           ListTile(
@@ -538,8 +540,9 @@ class _SectionHint extends StatelessWidget {
       ),
       child: Text(
         message,
-        style: Theme.of(context).textTheme.bodySmall
-            ?.copyWith(color: scheme.onSurfaceVariant),
+        style: Theme.of(
+          context,
+        ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
       ),
     );
   }
@@ -581,8 +584,9 @@ class _ProviderTile extends StatelessWidget {
           ),
           title: Text(
             provider.domain,
-            style: Theme.of(context).textTheme.titleSmall
-                ?.copyWith(fontWeight: FontWeight.w800),
+            style: Theme.of(
+              context,
+            ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
           ),
           subtitle: Text(
             subtitle,
@@ -671,8 +675,9 @@ class _RegistryTile extends StatelessWidget {
           ),
           title: Text(
             registry.domain,
-            style: Theme.of(context).textTheme.titleSmall
-                ?.copyWith(fontWeight: FontWeight.w800),
+            style: Theme.of(
+              context,
+            ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
           ),
           subtitle: Text(
             subtitle,
@@ -743,8 +748,9 @@ class _EmptyState extends StatelessWidget {
         const Gap(AppSpacing.sm),
         Text(
           'Create git providers and registry accounts to access private sources.',
-          style: Theme.of(context).textTheme.bodyMedium
-              ?.copyWith(color: scheme.onSurfaceVariant),
+          style: Theme.of(
+            context,
+          ).textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
           textAlign: TextAlign.center,
         ),
       ],

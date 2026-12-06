@@ -74,8 +74,9 @@ class _AlertTypesPickerSheetState extends State<AlertTypesPickerSheet> {
         children: [
           Text(
             'Select the alert types to send. Leave empty to send all.',
-            style: Theme.of(context).textTheme.bodySmall
-                ?.copyWith(color: scheme.onSurfaceVariant),
+            style: Theme.of(
+              context,
+            ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
           ),
           const Gap(12),
           TextField(

@@ -65,7 +65,10 @@ void main() {
           'templates': 'Include',
           'tags': <String>[],
           'tag_behavior': 'All',
-          'specific': <String, dynamic>{'enabled': null, 'types': <String>[]},
+          'specific': <String, dynamic>{
+            'enabled': null,
+            'types': <String>[],
+          },
         },
         'sort_by': 'Name',
         'sort_desc': false,
@@ -99,8 +102,9 @@ void main() {
     test(
       'renameAlerter sends RenameAlerter via write with id and name',
       () async {
-        when(() => client.write(any()))
-            .thenAnswer((_) async => <String, dynamic>{});
+        when(
+          () => client.write(any()),
+        ).thenAnswer((_) async => <String, dynamic>{});
 
         final result = await repository.renameAlerter(
           id: 'alerter-1',
@@ -120,8 +124,9 @@ void main() {
     );
 
     test('deleteAlerter sends DeleteAlerter via write with id param', () async {
-      when(() => client.write(any()))
-          .thenAnswer((_) async => <String, dynamic>{});
+      when(
+        () => client.write(any()),
+      ).thenAnswer((_) async => <String, dynamic>{});
 
       final result = await repository.deleteAlerter(id: 'alerter-1');
 
@@ -136,8 +141,9 @@ void main() {
     test(
       'updateAlerterConfig sends UpdateAlerter via write with id and config',
       () async {
-        when(() => client.write(any()))
-            .thenAnswer((_) async => <String, dynamic>{});
+        when(
+          () => client.write(any()),
+        ).thenAnswer((_) async => <String, dynamic>{});
 
         final result = await repository.updateAlerterConfig(
           id: 'alerter-1',
@@ -158,8 +164,9 @@ void main() {
     test(
       'setEnabled delegates to UpdateAlerter with enabled-only config',
       () async {
-        when(() => client.write(any()))
-            .thenAnswer((_) async => <String, dynamic>{});
+        when(
+          () => client.write(any()),
+        ).thenAnswer((_) async => <String, dynamic>{});
 
         final result = await repository.setEnabled(
           id: 'alerter-1',
@@ -180,8 +187,9 @@ void main() {
     test(
       'testAlerter sends TestAlerter via execute with alerter param',
       () async {
-        when(() => client.execute(any()))
-            .thenAnswer((_) async => <String, dynamic>{});
+        when(
+          () => client.execute(any()),
+        ).thenAnswer((_) async => <String, dynamic>{});
 
         final result = await repository.testAlerter(idOrName: 'alerter-1');
 
@@ -195,9 +203,9 @@ void main() {
     );
 
     test('deleteAlerter maps 401 to auth failure', () async {
-      when(
-        () => client.write(any()),
-      ).thenThrow(const ApiException(message: 'Unauthorized', statusCode: 401));
+      when(() => client.write(any())).thenThrow(
+        const ApiException(message: 'Unauthorized', statusCode: 401),
+      );
 
       final result = await repository.deleteAlerter(id: 'alerter-1');
 

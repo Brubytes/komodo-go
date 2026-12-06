@@ -88,8 +88,10 @@ void main() {
           },
         ],
       );
-      final listed = (await repository.listTerminals(target))
-          .fold((f) => fail('Got $f'), (v) => v);
+      final listed = (await repository.listTerminals(target)).fold(
+        (f) => fail('Got $f'),
+        (v) => v,
+      );
       expect(listed.single.name, 'main');
       expect(listed.single.command, 'bash');
 

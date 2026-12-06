@@ -156,7 +156,10 @@ Future<List<String>> dockerNetworks(Ref ref, String serverId) async {
 
 /// Provides Docker images available on a specific server.
 @riverpod
-Future<List<DockerImageListItem>> serverImages(Ref ref, String serverId) async {
+Future<List<DockerImageListItem>> serverImages(
+  Ref ref,
+  String serverId,
+) async {
   final repository = ref.watch(serverRepositoryProvider);
   if (repository == null) return const [];
   return unwrapOrThrow(await repository.listImages(serverId));

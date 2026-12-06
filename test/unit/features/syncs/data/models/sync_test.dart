@@ -65,14 +65,20 @@ void main() {
               'target': <String, dynamic>{'type': 'Stack', 'id': 'stack-1'},
               'data': <String, dynamic>{
                 'type': 'Update',
-                'data': <String, dynamic>{'current': 'old', 'proposed': 'new'},
+                'data': <String, dynamic>{
+                  'current': 'old',
+                  'proposed': 'new',
+                },
               },
             },
             <String, dynamic>{
               'target': <String, dynamic>{'type': 'Deployment', 'id': ''},
               'data': <String, dynamic>{
                 'type': 'Create',
-                'data': <String, dynamic>{'name': 'api', 'proposed': 'create'},
+                'data': <String, dynamic>{
+                  'name': 'api',
+                  'proposed': 'create',
+                },
               },
             },
           ],

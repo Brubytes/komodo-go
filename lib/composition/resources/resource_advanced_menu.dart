@@ -123,7 +123,11 @@ class _ResourceAdvancedMenuButtonState
     );
     if (!success || !mounted) return;
     widget.onMutated();
-    AppSnackBar.show(context, 'Created $name', tone: AppSnackBarTone.success);
+    AppSnackBar.show(
+      context,
+      'Created $name',
+      tone: AppSnackBarTone.success,
+    );
   }
 
   Future<void> _rename() async {
@@ -182,8 +186,10 @@ class _ResourceAdvancedMenuButtonState
     if (confirmed != true || !mounted) return;
 
     final success = await _runMutation(
-      (repository) =>
-          repository.delete(kind: widget.metadata.kind, id: widget.metadata.id),
+      (repository) => repository.delete(
+        kind: widget.metadata.kind,
+        id: widget.metadata.id,
+      ),
     );
     if (!success || !mounted) return;
     widget.onMutated();
@@ -211,14 +217,17 @@ class _ResourceAdvancedMenuButtonState
     if (!mounted) return false;
     setState(() => _busy = false);
 
-    return result.fold((failure) {
-      AppSnackBar.show(
-        context,
-        failure.displayMessage,
-        tone: AppSnackBarTone.error,
-      );
-      return false;
-    }, (_) => true);
+    return result.fold(
+      (failure) {
+        AppSnackBar.show(
+          context,
+          failure.displayMessage,
+          tone: AppSnackBarTone.error,
+        );
+        return false;
+      },
+      (_) => true,
+    );
   }
 }
 
@@ -294,8 +303,9 @@ class _ResourceMetadataEditorSheetState
                 Expanded(
                   child: Text(
                     'Edit metadata',
-                    style: Theme.of(context).textTheme.titleLarge
-                        ?.copyWith(fontWeight: FontWeight.w800),
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
                 ),
                 IconButton(

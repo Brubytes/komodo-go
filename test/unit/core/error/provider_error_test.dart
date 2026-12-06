@@ -64,7 +64,10 @@ void main() {
         providerRetry(0, const FailureException(Failure.server(message: 'x'))),
         isNull,
       );
-      expect(providerRetry(0, const FailureException(Failure.auth())), isNull);
+      expect(
+        providerRetry(0, const FailureException(Failure.auth())),
+        isNull,
+      );
       expect(providerRetry(0, Exception('plain')), isNull);
     });
   });

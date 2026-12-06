@@ -28,8 +28,10 @@ class TerminalTarget {
          container: container,
        );
 
-  const TerminalTarget.stack({required String stack, required String service})
-    : this._(kind: TerminalTargetKind.stack, stack: stack, service: service);
+  const TerminalTarget.stack({
+    required String stack,
+    required String service,
+  }) : this._(kind: TerminalTargetKind.stack, stack: stack, service: service);
 
   const TerminalTarget.deployment({required String deployment})
     : this._(kind: TerminalTargetKind.deployment, deployment: deployment);

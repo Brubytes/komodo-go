@@ -15,8 +15,11 @@ PreferredSizeWidget buildDetailTabBar({
   double bottomGap = 0,
 }) {
   final scheme = Theme.of(context).colorScheme;
-  final labelStyle = Theme.of(context).textTheme.labelSmall
-      ?.copyWith(fontSize: 12, fontWeight: FontWeight.w600, height: 1.1);
+  final labelStyle = Theme.of(context).textTheme.labelSmall?.copyWith(
+    fontSize: 12,
+    fontWeight: FontWeight.w600,
+    height: 1.1,
+  );
 
   ValueChanged<int>? resolvedOnTap;
   if (onTap != null ||

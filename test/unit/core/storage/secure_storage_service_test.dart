@@ -29,8 +29,9 @@ void main() {
         'komodo/$connectionId/api_secret': 'legacy-secret',
       };
 
-      when(() => storage.read(key: any(named: 'key')))
-          .thenAnswer((_) async => null);
+      when(() => storage.read(key: any(named: 'key'))).thenAnswer(
+        (_) async => null,
+      );
       when(
         () => storage.read(
           key: any(named: 'key'),
@@ -46,8 +47,9 @@ void main() {
         return legacyValues[invocation.namedArguments[#key] as String];
       });
 
-      final credentials = await SecureStorageService(storage)
-          .getCredentialsForConnection(connectionId);
+      final credentials = await SecureStorageService(
+        storage,
+      ).getCredentialsForConnection(connectionId);
 
       expect(credentials, isNotNull);
       expect(credentials?.baseUrl, 'https://komodo.example');
@@ -86,7 +88,9 @@ void main() {
     ).thenAnswer((invocation) async {
       deletedKeys.add(invocation.namedArguments[#key]! as String);
     });
-    when(() => storage.delete(key: any(named: 'key'))).thenAnswer((_) async {});
+    when(() => storage.delete(key: any(named: 'key'))).thenAnswer(
+      (_) async {},
+    );
 
     await SecureStorageService(storage).saveCredentialsForConnection(
       connectionId: connectionId,
@@ -99,7 +103,10 @@ void main() {
 
     expect(
       savedValues,
-      containsPair('komodo/$connectionId/base_url', 'https://komodo.example'),
+      containsPair(
+        'komodo/$connectionId/base_url',
+        'https://komodo.example',
+      ),
     );
     expect(
       savedValues,

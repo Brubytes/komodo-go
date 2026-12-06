@@ -76,8 +76,9 @@ void main() {
     test(
       'getContainerLog sends GetContainerLog with exact default params',
       () async {
-        when(() => client.read(any()))
-            .thenAnswer((_) async => <String, dynamic>{'stdout': 'log line'});
+        when(() => client.read(any())).thenAnswer(
+          (_) async => <String, dynamic>{'stdout': 'log line'},
+        );
 
         final result = await repository.getContainerLog(
           serverIdOrName: 'server-1',
@@ -98,8 +99,9 @@ void main() {
     );
 
     test('searchServerLog sends SearchContainerLog to the server', () async {
-      when(() => client.read(any()))
-          .thenAnswer((_) async => <String, dynamic>{'stdout': 'error line'});
+      when(() => client.read(any())).thenAnswer(
+        (_) async => <String, dynamic>{'stdout': 'error line'},
+      );
 
       final result = await repository.searchServerLog(
         serverIdOrName: 'server-1',
@@ -205,8 +207,9 @@ void main() {
 
       expect(resource?.type, ContainerResourceType.stack);
       expect(resource?.id, 'my-stack');
-      final requests = verify(() => client.read(captureAny())).captured
-          .cast<RpcRequest<dynamic>>();
+      final requests = verify(
+        () => client.read(captureAny()),
+      ).captured.cast<RpcRequest<dynamic>>();
       expect(requests.map((request) => request.type), [
         'GetResourceMatchingContainer',
         'InspectContainer',
@@ -244,8 +247,9 @@ void main() {
 
         expect(resource?.type, ContainerResourceType.deployment);
         expect(resource?.id, 'deployment-1');
-        final requests = verify(() => client.read(captureAny())).captured
-            .cast<RpcRequest<dynamic>>();
+        final requests = verify(
+          () => client.read(captureAny()),
+        ).captured.cast<RpcRequest<dynamic>>();
         expect(requests.map((request) => request.type), [
           'GetResourceMatchingContainer',
           'InspectContainer',
@@ -276,8 +280,9 @@ void main() {
       );
 
       expect(resource, isNull);
-      final requests = verify(() => client.read(captureAny())).captured
-          .cast<RpcRequest<dynamic>>();
+      final requests = verify(
+        () => client.read(captureAny()),
+      ).captured.cast<RpcRequest<dynamic>>();
       expect(requests.map((request) => request.type), [
         'GetResourceMatchingContainer',
         'InspectContainer',
@@ -286,8 +291,9 @@ void main() {
 
     test('ContainerInspection.containerName strips the Docker slash', () {
       expect(
-        ContainerInspection.fromJson(const {'Name': '/example-web'})
-            .containerName,
+        ContainerInspection.fromJson(const {
+          'Name': '/example-web',
+        }).containerName,
         'example-web',
       );
       expect(
@@ -307,8 +313,9 @@ void main() {
     test(
       'start pause unpause and remove use documented execute RPCs',
       () async {
-        when(() => client.execute(any()))
-            .thenAnswer((_) async => <String, dynamic>{});
+        when(
+          () => client.execute(any()),
+        ).thenAnswer((_) async => <String, dynamic>{});
 
         await repository.startContainer(
           serverIdOrName: 'server-1',
@@ -327,8 +334,9 @@ void main() {
           containerIdOrName: 'web',
         );
 
-        final requests = verify(() => client.execute(captureAny())).captured
-            .cast<RpcRequest<dynamic>>();
+        final requests = verify(
+          () => client.execute(captureAny()),
+        ).captured.cast<RpcRequest<dynamic>>();
         expect(requests.map((request) => request.type), [
           'StartContainer',
           'PauseContainer',
@@ -347,8 +355,9 @@ void main() {
     test(
       'stopContainer sends StopContainer via execute with exact payload',
       () async {
-        when(() => client.execute(any()))
-            .thenAnswer((_) async => <String, dynamic>{});
+        when(
+          () => client.execute(any()),
+        ).thenAnswer((_) async => <String, dynamic>{});
 
         final result = await repository.stopContainer(
           serverIdOrName: 'server-1',
@@ -369,8 +378,9 @@ void main() {
 
     test('restartContainer sends RestartContainer via execute '
         'with exact payload', () async {
-      when(() => client.execute(any()))
-          .thenAnswer((_) async => <String, dynamic>{});
+      when(
+        () => client.execute(any()),
+      ).thenAnswer((_) async => <String, dynamic>{});
 
       final result = await repository.restartContainer(
         serverIdOrName: 'server-1',
@@ -389,9 +399,9 @@ void main() {
     });
 
     test('stopContainer maps 401 to auth failure', () async {
-      when(
-        () => client.execute(any()),
-      ).thenThrow(const ApiException(message: 'Unauthorized', statusCode: 401));
+      when(() => client.execute(any())).thenThrow(
+        const ApiException(message: 'Unauthorized', statusCode: 401),
+      );
 
       final result = await repository.stopContainer(
         serverIdOrName: 'server-1',
@@ -407,8 +417,9 @@ void main() {
     test(
       'restartContainer maps generic ApiException to server failure',
       () async {
-        when(() => client.execute(any()))
-            .thenThrow(const ApiException(message: 'boom', statusCode: 500));
+        when(() => client.execute(any())).thenThrow(
+          const ApiException(message: 'boom', statusCode: 500),
+        );
 
         final result = await repository.restartContainer(
           serverIdOrName: 'server-1',

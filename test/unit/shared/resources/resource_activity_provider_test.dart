@@ -22,7 +22,9 @@ void main() {
 
     container
         .read(resourceActivityProvider.notifier)
-        .markChanged(scopes: {ActivityScope.stacks});
+        .markChanged(
+          scopes: {ActivityScope.stacks},
+        );
 
     await Future<void>.delayed(Duration.zero);
     expect(stackBuilds, 1);

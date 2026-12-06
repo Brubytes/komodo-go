@@ -31,7 +31,10 @@ class CustomHeader {
   bool get isReserved => isReservedManagedHeaderName(trimmedKey);
 
   CustomHeader copyWith({String? key, String? value}) {
-    return CustomHeader(key: key ?? this.key, value: value ?? this.value);
+    return CustomHeader(
+      key: key ?? this.key,
+      value: value ?? this.value,
+    );
   }
 
   CustomHeader normalized() {
@@ -40,7 +43,10 @@ class CustomHeader {
 
   Map<String, dynamic> toJson() {
     final normalized = this.normalized();
-    return <String, dynamic>{'key': normalized.key, 'value': normalized.value};
+    return <String, dynamic>{
+      'key': normalized.key,
+      'value': normalized.value,
+    };
   }
 }
 

@@ -28,7 +28,10 @@ BoxDecoration _thumbDecoration(ColorScheme scheme) {
   );
 }
 
-TextStyle? _labelStyle(BuildContext context, {required bool selected}) {
+TextStyle? _labelStyle(
+  BuildContext context, {
+  required bool selected,
+}) {
   final scheme = Theme.of(context).colorScheme;
   return Theme.of(context).textTheme.labelLarge?.copyWith(
     color: selected ? scheme.onSurface : scheme.onSurfaceVariant,
@@ -96,8 +99,10 @@ class _SegmentBadge extends StatelessWidget {
       ),
       child: AppAnimatedValue.text(
         '$count',
-        style: Theme.of(context).textTheme.labelSmall
-            ?.copyWith(color: fg, fontWeight: FontWeight.w600),
+        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+          color: fg,
+          fontWeight: FontWeight.w600,
+        ),
       ),
     );
   }
@@ -293,10 +298,9 @@ class _Segment extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final color = selected ? scheme.onSurface : scheme.onSurfaceVariant;
-    final style = _labelStyle(
-      context,
-      selected: selected,
-    )?.copyWith(color: color);
+    final style = _labelStyle(context, selected: selected)?.copyWith(
+      color: color,
+    );
     return Semantics(
       button: true,
       selected: selected,

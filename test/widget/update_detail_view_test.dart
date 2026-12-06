@@ -40,9 +40,13 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
-          updateDetailProvider('update-1').overrideWith((ref) async => detail),
+          updateDetailProvider(
+            'update-1',
+          ).overrideWith((ref) async => detail),
         ],
-        child: const MaterialApp(home: UpdateDetailView(updateId: 'update-1')),
+        child: const MaterialApp(
+          home: UpdateDetailView(updateId: 'update-1'),
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -76,7 +80,9 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
-          updateDetailProvider('missing').overrideWith((ref) async => null),
+          updateDetailProvider(
+            'missing',
+          ).overrideWith((ref) async => null),
         ],
         child: const MaterialApp(home: UpdateDetailView(updateId: 'missing')),
       ),

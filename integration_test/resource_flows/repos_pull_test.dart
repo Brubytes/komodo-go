@@ -25,13 +25,15 @@ void registerReposPullTests() {
         );
 
         // Navigate to Resources
-        await $(find.byKey(const ValueKey('bottom_nav_resources')))
-            .waitUntilVisible();
+        await $(
+          find.byKey(const ValueKey('bottom_nav_resources')),
+        ).waitUntilVisible();
         await $(find.byKey(const ValueKey('bottom_nav_resources'))).tap();
 
         // Open Repos list
-        await $(find.byKey(const ValueKey('resources_stat_repos')))
-            .waitUntilVisible();
+        await $(
+          find.byKey(const ValueKey('resources_stat_repos')),
+        ).waitUntilVisible();
         await $(find.byKey(const ValueKey('resources_stat_repos'))).tap();
 
         // Wait for repo card and tap Pull action directly from card menu
@@ -39,8 +41,9 @@ void registerReposPullTests() {
         await $(find.text(repoName)).waitUntilVisible();
 
         // Open card menu and tap Pull
-        await $(find.byKey(const ValueKey('repo_card_menu_repo-1')))
-            .waitUntilVisible();
+        await $(
+          find.byKey(const ValueKey('repo_card_menu_repo-1')),
+        ).waitUntilVisible();
         await $(find.byKey(const ValueKey('repo_card_menu_repo-1'))).tap();
         await $(find.byKey(const ValueKey('repo_card_pull_repo-1'))).tap();
         await $.pumpAndSettle();

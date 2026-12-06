@@ -48,7 +48,9 @@ void main() {
       final stack = StackListItem.fromJson({
         'id': 's1',
         'name': 'media-stack',
-        'info': {'linked_repo': 'linked-repo-1'},
+        'info': {
+          'linked_repo': 'linked-repo-1',
+        },
       });
 
       expect(stack.sourceLabel, 'Git');
