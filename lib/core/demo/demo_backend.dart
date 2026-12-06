@@ -619,9 +619,7 @@ final List<Map<String, dynamic>> _alerters = [
         },
       },
       'alert_types': <String>['ServerUnreachable', 'BuildFailed'],
-      'resources': <Map<String, dynamic>>[
-        _targetVariant('Server', 'server-2'),
-      ],
+      'resources': <Map<String, dynamic>>[_targetVariant('Server', 'server-2')],
       'except_resources': <Map<String, dynamic>>[],
       'maintenance_windows': <Map<String, dynamic>>[],
     },
@@ -1005,6 +1003,27 @@ class DemoBackend {
         return _historicalServerStats(params);
       case 'GetSystemInformation':
         return _systemInformation(params['server']?.toString());
+      case 'ListImages':
+      case 'ListDockerImages':
+        return List<Map<String, dynamic>>.from(_demoDockerImages);
+      case 'InspectImage':
+      case 'InspectDockerImage':
+        return _demoInspectImage(params['image']?.toString());
+      case 'ListImageHistory':
+      case 'ListDockerImageHistory':
+        return _demoImageHistory(params['image']?.toString());
+      case 'ListVolumes':
+      case 'ListDockerVolumes':
+        return List<Map<String, dynamic>>.from(_demoDockerVolumes);
+      case 'InspectVolume':
+      case 'InspectDockerVolume':
+        return _demoInspectVolume(params['volume']?.toString());
+      case 'ListNetworks':
+      case 'ListDockerNetworks':
+        return List<Map<String, dynamic>>.from(_demoDockerNetworks);
+      case 'InspectNetwork':
+      case 'InspectDockerNetwork':
+        return _demoInspectNetwork(params['network']?.toString());
 
       case 'ListDeployments':
         return _filterUpdateAvailable(_deployments, params);
@@ -1129,6 +1148,27 @@ class DemoBackend {
               'services': stack['info']?['services'] ?? _stackServices(),
             },
         ];
+      case 'CreateNetwork':
+        final name = (params['name'] as String?)?.trim() ?? '';
+        if (name.isNotEmpty &&
+            !_demoDockerNetworks.any((n) => n['name'] == name)) {
+          _demoDockerNetworks.add(<String, dynamic>{
+            'name': name,
+            'id': 'net-${DateTime.now().millisecondsSinceEpoch}',
+            'created': DateTime.now().toUtc().toIso8601String(),
+            'scope': 'local',
+            'driver': 'bridge',
+            'enable_ipv6': false,
+            'ipam_driver': 'default',
+            'ipam_subnet': '172.${20 + _demoDockerNetworks.length}.0.0/16',
+            'ipam_gateway': '172.${20 + _demoDockerNetworks.length}.0.1',
+            'internal': false,
+            'attachable': true,
+            'ingress': false,
+            'in_use': false,
+          });
+        }
+        return <String, dynamic>{};
       case 'CreateTerminal':
         final name = (params['name'] as String?)?.trim() ?? 'main';
         final command = (params['command'] as String?)?.trim() ?? 'bash';
@@ -1314,10 +1354,7 @@ class DemoBackend {
           _alerters[index] = {
             ..._alerters[index],
             if (enabled is bool)
-              'info': <String, dynamic>{
-                ...infoMap,
-                'enabled': enabled,
-              },
+              'info': <String, dynamic>{...infoMap, 'enabled': enabled},
             'config': config.map((k, v) => MapEntry(k.toString(), v)),
             'updated_at': DateTime.now().toUtc().toIso8601String(),
           };
@@ -1382,6 +1419,55 @@ class DemoBackend {
           ),
         );
         return <String, dynamic>{};
+      case 'DeleteImage':
+        final name = params['name']?.toString() ?? '';
+        _demoDockerImages.removeWhere(
+          (img) => img['id'] == name || img['name'] == name,
+        );
+        return <String, dynamic>{};
+      case 'DeleteVolume':
+        final name = params['name']?.toString() ?? '';
+        _demoDockerVolumes.removeWhere((v) => v['name'] == name);
+        return <String, dynamic>{};
+      case 'DeleteNetwork':
+        final name = params['name']?.toString() ?? '';
+        _demoDockerNetworks.removeWhere(
+          (n) => n['name'] == name || n['id'] == name,
+        );
+        return <String, dynamic>{};
+      case 'PruneImages':
+        _demoDockerImages.removeWhere((img) => img['in_use'] != true);
+        return <String, dynamic>{};
+      case 'PruneVolumes':
+        _demoDockerVolumes.removeWhere((v) => v['in_use'] != true);
+        return <String, dynamic>{};
+      case 'PruneNetworks':
+        _demoDockerNetworks.removeWhere(
+          (n) =>
+              n['in_use'] != true &&
+              n['name'] != 'bridge' &&
+              n['name'] != 'host' &&
+              n['name'] != 'none',
+        );
+        return <String, dynamic>{};
+      case 'PruneSystem':
+        _demoDockerImages.removeWhere((img) => img['in_use'] != true);
+        _demoDockerNetworks.removeWhere(
+          (n) =>
+              n['in_use'] != true &&
+              n['name'] != 'bridge' &&
+              n['name'] != 'host' &&
+              n['name'] != 'none',
+        );
+        return <String, dynamic>{};
+      case 'PruneContainers':
+      case 'PruneBuildx':
+      case 'PruneDockerBuilders':
+      case 'StartAllContainers':
+      case 'RestartAllContainers':
+      case 'PauseAllContainers':
+      case 'UnpauseAllContainers':
+      case 'StopAllContainers':
       case 'UnpauseStack':
       case 'RunStackService':
       case 'CancelRepoBuild':
@@ -1716,11 +1802,7 @@ Map<String, dynamic> _stackLog() {
     'worker-1    | ${ts(116)} INFO  Subscribed to queues: default, mailers',
     'web-1       | /docker-entrypoint.sh: Configuration complete; ready for start up',
     for (var i = 0; i < 6; i++)
-      'api-1       | ${ts(112 - i * 2)} INFO  GET ${const [
-        '/healthz',
-        '/v1/servers',
-        '/v1/stacks',
-      ][i % 3]} 200 ${2 + i * 3}ms',
+      'api-1       | ${ts(112 - i * 2)} INFO  GET ${const ['/healthz', '/v1/servers', '/v1/stacks'][i % 3]} 200 ${2 + i * 3}ms',
     'worker-1    | ${ts(108)} INFO  job=PruneImages id=19ae done in 1.1s',
     'worker-1    | ${ts(104)} INFO  job=SyncMetrics id=77c1 done in 204ms',
     'web-1       | 172.18.0.1 "GET /servers HTTP/1.1" 200 4377',
@@ -2407,9 +2489,7 @@ List<Map<String, dynamic>> _procedureStagesFor({
       return [
         _procedureStage(
           name: 'Preflight checks',
-          executions: [
-            _execution(command: 'komodo health --format=json'),
-          ],
+          executions: [_execution(command: 'komodo health --format=json')],
         ),
         _procedureStage(
           name: 'Cleanup resources',
@@ -2432,19 +2512,14 @@ List<Map<String, dynamic>> _procedureStagesFor({
       return [
         _procedureStage(
           name: 'Freeze writes',
-          executions: [
-            _execution(command: 'komodo maintenance enable'),
-          ],
+          executions: [_execution(command: 'komodo maintenance enable')],
         ),
         _procedureStage(
           name: 'Rotate database',
           executions: [
             _typedExecution(
               'RotateSecret',
-              params: {
-                'target': 'postgres',
-                'path': 'secret/prod/db',
-              },
+              params: {'target': 'postgres', 'path': 'secret/prod/db'},
             ),
           ],
         ),
@@ -2453,17 +2528,11 @@ List<Map<String, dynamic>> _procedureStagesFor({
           executions: [
             _typedExecution(
               'RotateSecret',
-              params: {
-                'target': 'api',
-                'path': 'secret/prod/api',
-              },
+              params: {'target': 'api', 'path': 'secret/prod/api'},
             ),
             _typedExecution(
               'RotateSecret',
-              params: {
-                'target': 'worker',
-                'path': 'secret/prod/worker',
-              },
+              params: {'target': 'worker', 'path': 'secret/prod/worker'},
               enabled: false,
             ),
           ],
@@ -2471,14 +2540,8 @@ List<Map<String, dynamic>> _procedureStagesFor({
         _procedureStage(
           name: 'Restart services',
           executions: [
-            _typedExecution(
-              'RestartService',
-              params: {'service': 'api'},
-            ),
-            _typedExecution(
-              'RestartService',
-              params: {'service': 'worker'},
-            ),
+            _typedExecution('RestartService', params: {'service': 'api'}),
+            _typedExecution('RestartService', params: {'service': 'worker'}),
           ],
         ),
         _procedureStage(
@@ -2513,9 +2576,7 @@ List<Map<String, dynamic>> _procedureStagesFor({
       return [
         _procedureStage(
           name: 'Default stage',
-          executions: [
-            _typedExecution('RunBuild'),
-          ],
+          executions: [_typedExecution('RunBuild')],
         ),
       ];
   }
@@ -2659,12 +2720,7 @@ Map<String, dynamic> _containerLog() {
     '${ts(240)} INFO  Connected to database',
     '${ts(239)} INFO  Listening on 0.0.0.0:3000',
     for (var i = 0; i < 24; i++)
-      '${ts(220 - i * 9)} INFO  GET ${const [
-        '/healthz',
-        '/v1/servers',
-        '/v1/stacks',
-        '/v1/alerts',
-      ][i % 4]} 200 ${3 + (i * 7) % 19}ms',
+      '${ts(220 - i * 9)} INFO  GET ${const ['/healthz', '/v1/servers', '/v1/stacks', '/v1/alerts'][i % 4]} 200 ${3 + (i * 7) % 19}ms',
     '${ts(12)} INFO  Ready to accept connections',
   ];
   return <String, dynamic>{
@@ -3057,6 +3113,309 @@ void _jsonError(HttpRequest request, int statusCode, String message) {
     jsonEncode(<String, dynamic>{'error': message, 'trace': null}),
   );
   request.response.close();
+}
+
+final List<Map<String, dynamic>> _demoDockerImages = [
+  <String, dynamic>{
+    'id': 'sha256:9c7a54a9a43cca047013b82af109fe963fde787f63f9e016fdc3384500c2823d',
+    'parent_id': '',
+    'name': 'ghcr.io/moghtech/komodo-core:2.3.4',
+    'tags': ['ghcr.io/moghtech/komodo-core:2.3.4'],
+    'digests': [
+      'ghcr.io/moghtech/komodo-core@sha256:bc21487101ae47172509130ee1092cc273a831968d64b617776d1f69c81e42ab',
+    ],
+    'created':
+        DateTime.now()
+            .subtract(const Duration(days: 3))
+            .millisecondsSinceEpoch ~/
+        1000,
+    'size': 148291584,
+    'in_use': true,
+  },
+  <String, dynamic>{
+    'id': 'sha256:ed2dcc5679354d1c17b64f71343e311652c575a6551bbce979eab00644a14eee',
+    'parent_id': '',
+    'name': 'postgres:16-alpine',
+    'tags': ['postgres:16-alpine'],
+    'digests': [
+      'postgres@sha256:73aaf090f3d85aa34ee199857f03fa3a95c8ede2ffd4cc2cdb5b94e566b11662',
+    ],
+    'created':
+        DateTime.now()
+            .subtract(const Duration(days: 12))
+            .millisecondsSinceEpoch ~/
+        1000,
+    'size': 251658240,
+    'in_use': true,
+  },
+  <String, dynamic>{
+    'id': 'sha256:b7c873bd97bdc9046fc894e0b216c8aef31e0db4c5b761fb53022e40577ab6c0',
+    'parent_id': '',
+    'name': 'caddy:2.8-alpine',
+    'tags': ['caddy:2.8-alpine'],
+    'digests': <String>[],
+    'created':
+        DateTime.now()
+            .subtract(const Duration(days: 28))
+            .millisecondsSinceEpoch ~/
+        1000,
+    'size': 49283072,
+    'in_use': false,
+  },
+];
+
+final List<Map<String, dynamic>> _demoDockerVolumes = [
+  <String, dynamic>{
+    'name': 'postgres-data',
+    'driver': 'local',
+    'mountpoint': '/var/lib/docker/volumes/postgres-data/_data',
+    'created': DateTime.now()
+        .subtract(const Duration(days: 45))
+        .toUtc()
+        .toIso8601String(),
+    'scope': 'local',
+    'size': 1845493760,
+    'in_use': true,
+  },
+  <String, dynamic>{
+    'name': 'caddy-certs',
+    'driver': 'local',
+    'mountpoint': '/var/lib/docker/volumes/caddy-certs/_data',
+    'created': DateTime.now()
+        .subtract(const Duration(days: 30))
+        .toUtc()
+        .toIso8601String(),
+    'scope': 'local',
+    'size': 12582912,
+    'in_use': true,
+  },
+  <String, dynamic>{
+    'name': 'old-cache-vol',
+    'driver': 'local',
+    'mountpoint': '/var/lib/docker/volumes/old-cache-vol/_data',
+    'created': DateTime.now()
+        .subtract(const Duration(days: 90))
+        .toUtc()
+        .toIso8601String(),
+    'scope': 'local',
+    'size': 314572800,
+    'in_use': false,
+  },
+];
+
+final List<Map<String, dynamic>> _demoDockerNetworks = [
+  <String, dynamic>{
+    'name': 'app-edge',
+    'id': 'd0b4c9195a8faa5bb8c90b75f46a922b47301974e773bdb191a729c5f6fe0898',
+    'created': DateTime.now()
+        .subtract(const Duration(days: 30))
+        .toUtc()
+        .toIso8601String(),
+    'scope': 'local',
+    'driver': 'bridge',
+    'enable_ipv6': false,
+    'ipam_driver': 'default',
+    'ipam_subnet': '172.18.0.0/16',
+    'ipam_gateway': '172.18.0.1',
+    'internal': false,
+    'attachable': true,
+    'ingress': false,
+    'in_use': true,
+  },
+  <String, dynamic>{
+    'name': 'db-internal',
+    'id': 'a4f1c9195a8faa5bb8c90b75f46a922b47301974e773bdb191a729c5f6fe9901',
+    'created': DateTime.now()
+        .subtract(const Duration(days: 20))
+        .toUtc()
+        .toIso8601String(),
+    'scope': 'local',
+    'driver': 'bridge',
+    'enable_ipv6': false,
+    'ipam_driver': 'default',
+    'ipam_subnet': '172.19.0.0/16',
+    'ipam_gateway': '172.19.0.1',
+    'internal': true,
+    'attachable': false,
+    'ingress': false,
+    'in_use': true,
+  },
+  <String, dynamic>{
+    'name': 'bridge',
+    'id': '1330ebdf0ff897faf895bdb9872401baa9d3850b690c8ad6ca867b94ca077677',
+    'created': DateTime.now()
+        .subtract(const Duration(days: 120))
+        .toUtc()
+        .toIso8601String(),
+    'scope': 'local',
+    'driver': 'bridge',
+    'enable_ipv6': false,
+    'ipam_driver': 'default',
+    'ipam_subnet': '172.17.0.0/16',
+    'ipam_gateway': '172.17.0.1',
+    'internal': false,
+    'attachable': false,
+    'ingress': false,
+    'in_use': true,
+  },
+  <String, dynamic>{
+    'name': 'host',
+    'id': '9cf135640d38249e13f2ef545f9a46dbb4c5657d3cf41cd86013cbb827bae656',
+    'created': DateTime.now()
+        .subtract(const Duration(days: 120))
+        .toUtc()
+        .toIso8601String(),
+    'scope': 'local',
+    'driver': 'host',
+    'enable_ipv6': false,
+    'ipam_driver': 'default',
+    'ipam_subnet': null,
+    'ipam_gateway': null,
+    'internal': false,
+    'attachable': false,
+    'ingress': false,
+    'in_use': false,
+  },
+];
+
+Map<String, dynamic> _demoInspectImage(String? idOrName) {
+  final found = _demoDockerImages.firstWhere(
+    (img) => img['id'] == idOrName || img['name'] == idOrName,
+    orElse: () => _demoDockerImages.first,
+  );
+  return <String, dynamic>{
+    'Id': found['id'],
+    'RepoTags': found['tags'],
+    'RepoDigests': found['digests'],
+    'Comment': 'buildkit.dockerfile.v0',
+    'Created': DateTime.fromMillisecondsSinceEpoch(
+      ((found['created'] as num?)?.toInt() ?? 0) * 1000,
+      isUtc: true,
+    ).toIso8601String(),
+    'Architecture': 'arm64',
+    'Variant': 'v8',
+    'Os': 'linux',
+    'Size': found['size'],
+    'GraphDriver': <String, dynamic>{'Name': 'overlay2'},
+    'Config': <String, dynamic>{
+      'User': 'root',
+      'WorkingDir': '/app',
+      'Env': <String>[
+        'PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin',
+        'RUST_LOG=info',
+      ],
+      'Cmd': <String>['/usr/local/bin/server'],
+      'ExposedPorts': <String>['9120/tcp'],
+      'Volumes': <String>['/data'],
+      'Labels': <String, dynamic>{
+        'org.opencontainers.image.source': 'https://github.com/moghtech/komodo',
+      },
+    },
+    'RootFS': <String, dynamic>{
+      'Type': 'layers',
+      'Layers': <String>[
+        'sha256:c414b70900bff0fc663162f3cff355e6efe10fd87a218fbb99cec3bc8fb1ffa2',
+        'sha256:1b42a9d2218c9012f0ab2c112a5e8f7002b2d0317c891e11fa08c32e2291c0aa',
+      ],
+    },
+  };
+}
+
+List<Map<String, dynamic>> _demoImageHistory(String? idOrName) {
+  final found = _demoDockerImages.firstWhere(
+    (img) => img['id'] == idOrName || img['name'] == idOrName,
+    orElse: () => _demoDockerImages.first,
+  );
+  final created = (found['created'] as num?)?.toInt() ?? 0;
+  final totalSize = (found['size'] as num?)?.toInt() ?? 0;
+  return [
+    <String, dynamic>{
+      'Id': found['id'],
+      'Created': created,
+      'CreatedBy': 'CMD ["/usr/local/bin/server"]',
+      'Tags': found['tags'],
+      'Size': 0,
+      'Comment': 'buildkit.dockerfile.v0',
+    },
+    <String, dynamic>{
+      'Id': '<missing>',
+      'Created': created - 60,
+      'CreatedBy':
+          'COPY --from=builder /target/release/app /usr/local/bin/server',
+      'Tags': <String>[],
+      'Size': (totalSize * 0.7).round(),
+      'Comment': 'buildkit.dockerfile.v0',
+    },
+    <String, dynamic>{
+      'Id': '<missing>',
+      'Created': created - 3600,
+      'CreatedBy': 'ADD alpine-minirootfs.tar.gz / # buildkit',
+      'Tags': <String>[],
+      'Size': (totalSize * 0.3).round(),
+      'Comment': 'buildkit.dockerfile.v0',
+    },
+  ];
+}
+
+Map<String, dynamic> _demoInspectVolume(String? name) {
+  final found = _demoDockerVolumes.firstWhere(
+    (v) => v['name'] == name,
+    orElse: () => _demoDockerVolumes.first,
+  );
+  return <String, dynamic>{
+    'Name': found['name'],
+    'Driver': found['driver'],
+    'Mountpoint': found['mountpoint'],
+    'CreatedAt': found['created'],
+    'Scope': found['scope'],
+    'Labels': <String, dynamic>{'com.docker.compose.project': 'komodo-demo'},
+    'Options': <String, dynamic>{},
+    'UsageData': <String, dynamic>{
+      'Size': found['size'],
+      'RefCount': found['in_use'] == true ? 1 : 0,
+    },
+  };
+}
+
+Map<String, dynamic> _demoInspectNetwork(String? name) {
+  final found = _demoDockerNetworks.firstWhere(
+    (n) => n['name'] == name || n['id'] == name,
+    orElse: () => _demoDockerNetworks.first,
+  );
+  return <String, dynamic>{
+    'Name': found['name'],
+    'Id': found['id'],
+    'Created': found['created'],
+    'Scope': found['scope'],
+    'Driver': found['driver'],
+    'EnableIPv6': found['enable_ipv6'],
+    'Internal': found['internal'],
+    'Attachable': found['attachable'],
+    'Ingress': found['ingress'],
+    'IPAM': <String, dynamic>{
+      'Driver': found['ipam_driver'],
+      'Config': [
+        if (found['ipam_subnet'] != null)
+          <String, dynamic>{
+            'Subnet': found['ipam_subnet'],
+            'Gateway': found['ipam_gateway'],
+          },
+      ],
+    },
+    'Containers': [
+      if (found['in_use'] == true)
+        <String, dynamic>{
+          'ContainerID': '6f5b7a0a014aa3dedf331792daf78f6750684db2',
+          'Name': 'api-gateway',
+          'EndpointID': 'c5983145775e9a27a10910e33a4901193794fe83',
+          'MacAddress': '02:42:ac:12:00:02',
+          'IPv4Address': '172.18.0.2/16',
+          'IPv6Address': '',
+        },
+    ],
+    'Options': <String, dynamic>{},
+    'Labels': <String, dynamic>{},
+  };
 }
 
 final List<Map<String, dynamic>> _demoTerminals = [
