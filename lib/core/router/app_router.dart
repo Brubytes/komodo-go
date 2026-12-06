@@ -49,6 +49,8 @@ import 'package:komodo_go/features/procedures/presentation/views/procedures_list
 import 'package:komodo_go/features/providers/presentation/views/providers_view.dart';
 import 'package:komodo_go/features/repos/presentation/views/repos_list_view.dart';
 import 'package:komodo_go/features/settings/presentation/views/credits_view.dart';
+import 'package:komodo_go/features/swarms/presentation/views/swarm_detail_view.dart';
+import 'package:komodo_go/features/swarms/presentation/views/swarms_list_view.dart';
 import 'package:komodo_go/features/syncs/presentation/views/syncs_list_view.dart';
 import 'package:komodo_go/features/tags/presentation/views/tags_view.dart';
 import 'package:komodo_go/features/variables/presentation/views/variables_view.dart';
@@ -201,6 +203,7 @@ abstract class AppRoutes {
 
   static const servers = '$resources/servers';
   static const serverDetail = '$servers/:id';
+  static const swarms = '$resources/swarms';
   static const deployments = '$resources/deployments';
   static const stacks = '$resources/stacks';
   static const repos = '$resources/repos';
@@ -321,6 +324,16 @@ GoRouter appRouter(Ref ref) {
                       serverId: id,
                       serverName: name,
                     ),
+                  ),
+                  _resourceRoute(
+                    path: 'swarms',
+                    icon: AppIcons.swarms,
+                    noun: 'swarm',
+                    fallbackName: 'Swarm',
+                    list: (selectedId) =>
+                        SwarmsListView(selectedId: selectedId),
+                    detail: (id, name) =>
+                        SwarmDetailView(swarmId: id, swarmName: name),
                   ),
                   _resourceRoute(
                     path: 'deployments',

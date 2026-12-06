@@ -15,6 +15,7 @@ abstract final class AppTokens {
 
   // Resource accent colors (used consistently across resources, lists, detail pages, and dashboard).
   static const Color resourceServers = Colors.blue;
+  static const Color resourceSwarms = Colors.deepPurple;
   static const Color resourceDeployments = Colors.green;
   static const Color resourceStacks = Colors.purple;
   static const Color resourceRepos = Colors.orange;

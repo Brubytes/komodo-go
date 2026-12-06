@@ -27,6 +27,8 @@ import 'package:komodo_go/features/servers/data/models/server.dart';
 import 'package:komodo_go/features/servers/presentation/providers/servers_provider.dart';
 import 'package:komodo_go/features/stacks/data/models/stack.dart';
 import 'package:komodo_go/features/stacks/presentation/providers/stacks_provider.dart';
+import 'package:komodo_go/features/swarms/data/models/swarm.dart';
+import 'package:komodo_go/features/swarms/presentation/providers/swarms_provider.dart';
 import 'package:komodo_go/features/syncs/data/models/sync.dart';
 import 'package:komodo_go/features/syncs/presentation/providers/syncs_provider.dart';
 import 'package:komodo_go/shared/resources/providers/resources_target_provider.dart';
@@ -51,6 +53,7 @@ class _ResourcesViewState extends ConsumerState<ResourcesView> {
     });
 
     final serversAsync = ref.watch(serversProvider);
+    final swarmsAsync = ref.watch(swarmsProvider);
     final deploymentsAsync = ref.watch(deploymentsProvider);
     final stacksAsync = ref.watch(stacksProvider);
     final reposAsync = ref.watch(reposProvider);
@@ -113,6 +116,17 @@ class _ResourcesViewState extends ConsumerState<ResourcesView> {
         isFailing: (d) => d.info?.state == DeploymentState.dead,
         failingLabel: 'unhealthy',
         type: ResourceType.deployments,
+      ),
+      tile<SwarmListItem>(
+        keyName: 'swarms',
+        title: 'Swarms',
+        icon: AppIcons.swarms,
+        color: AppTokens.resourceSwarms,
+        async: swarmsAsync,
+        isFailing: (s) =>
+            s.state == SwarmState.unhealthy || s.state == SwarmState.down,
+        failingLabel: 'unhealthy',
+        type: ResourceType.swarms,
       ),
     ];
     final buildTiles = <Widget>[
@@ -264,6 +278,7 @@ class _ResourcesViewState extends ConsumerState<ResourcesView> {
           return RefreshIndicator(
             onRefresh: () => refreshProviders(ref, [
               serversProvider.future,
+              swarmsProvider.future,
               deploymentsProvider.future,
               stacksProvider.future,
               reposProvider.future,
@@ -454,6 +469,7 @@ class _ResourceTile<T> extends StatelessWidget {
 
 String _routeFor(ResourceType resource) => switch (resource) {
   ResourceType.servers => AppRoutes.servers,
+  ResourceType.swarms => AppRoutes.swarms,
   ResourceType.deployments => AppRoutes.deployments,
   ResourceType.stacks => AppRoutes.stacks,
   ResourceType.repos => AppRoutes.repos,
