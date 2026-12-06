@@ -16,6 +16,7 @@ import 'package:komodo_go/core/widgets/async/detail_skeletons.dart';
 import 'package:komodo_go/core/widgets/async/editor_host.dart';
 import 'package:komodo_go/core/widgets/async/refresh_helpers.dart';
 import 'package:komodo_go/core/widgets/detail/detail_widgets.dart';
+import 'package:komodo_go/core/widgets/dialogs/confirm_destructive_dialog.dart';
 import 'package:komodo_go/core/widgets/empty_state_view.dart';
 import 'package:komodo_go/core/widgets/main_app_bar.dart';
 import 'package:komodo_go/features/builders/data/models/builder_list_item.dart';
@@ -125,6 +126,7 @@ class _RepoDetailViewState extends ConsumerState<RepoDetailView>
         listItem != null &&
         (listItem.info.clonedHash ?? '').isEmpty &&
         listItem.info.lastPulledAt == 0;
+    final isBuilding = listItem?.info.state == RepoState.building;
     final hasBuilder = (repo?.config.builderId ?? '').isNotEmpty;
 
     return UnsavedChangesGuard(
@@ -218,7 +220,18 @@ class _RepoDetailViewState extends ConsumerState<RepoDetailView>
                                     RepoAction.pull,
                                   ),
                                 ),
-                          secondary: hasBuilder
+                          secondary: isBuilding
+                              ? DetailActionButton(
+                                  label: 'Cancel build',
+                                  icon: AppIcons.canceled,
+                                  onPressed: () => _handleAction(
+                                    context,
+                                    ref,
+                                    widget.repoId,
+                                    RepoAction.cancelBuild,
+                                  ),
+                                )
+                              : hasBuilder
                               ? DetailActionButton(
                                   label: 'Build',
                                   icon: AppIcons.builds,
@@ -420,11 +433,22 @@ class _RepoDetailViewState extends ConsumerState<RepoDetailView>
     String repoId,
     RepoAction action,
   ) async {
+    if (action == RepoAction.cancelBuild) {
+      final confirmed = await confirmDestructive(
+        context,
+        title: 'Cancel build?',
+        message: 'Cancel the running build for "${widget.repoName}"?',
+        confirmLabel: 'Cancel build',
+      );
+      if (!confirmed || !context.mounted) return;
+    }
+
     final actions = ref.read(repoActionsProvider.notifier);
     final success = await switch (action) {
       RepoAction.clone => actions.clone(repoId),
       RepoAction.pull => actions.pull(repoId),
       RepoAction.build => actions.buildRepo(repoId),
+      RepoAction.cancelBuild => actions.cancelBuild(repoId),
     };
 
     if (!context.mounted) return;

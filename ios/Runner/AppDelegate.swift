@@ -12,6 +12,21 @@ import UIKit
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
-    VerticalBarBridge.register(messenger: engineBridge.applicationRegistrar.messenger())
+    let messenger = engineBridge.applicationRegistrar.messenger()
+    VerticalBarBridge.register(messenger: messenger)
+    let versionChannel = FlutterMethodChannel(
+      name: "app.komodo_go/app_version",
+      binaryMessenger: messenger
+    )
+    versionChannel.setMethodCallHandler { call, result in
+      guard call.method == "getVersion" else {
+        result(FlutterMethodNotImplemented)
+        return
+      }
+      let info = Bundle.main.infoDictionary
+      let version = info?["CFBundleShortVersionString"] as? String ?? ""
+      let buildNumber = info?["CFBundleVersion"] as? String ?? ""
+      result(["version": version, "buildNumber": buildNumber])
+    }
   }
 }

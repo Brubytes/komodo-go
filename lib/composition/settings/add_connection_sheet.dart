@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:komodo_go/core/api/custom_header.dart';
 import 'package:komodo_go/core/error/failures.dart';
 import 'package:komodo_go/core/theme/app_tokens.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
@@ -12,6 +13,9 @@ import 'package:komodo_go/core/widgets/server_url_warning.dart';
 import 'package:komodo_go/features/auth/data/models/auth_state.dart';
 import 'package:komodo_go/features/auth/presentation/providers/auth_provider.dart';
 import 'package:komodo_go/features/auth/presentation/providers/connection_draft_provider.dart';
+import 'package:komodo_go/features/auth/presentation/utils/connection_input.dart';
+import 'package:komodo_go/features/auth/presentation/widgets/advanced_connection_settings_card.dart';
+import 'package:komodo_go/features/auth/presentation/widgets/api_key_hint.dart';
 
 class AddConnectionSheet extends HookConsumerWidget {
   const AddConnectionSheet({super.key});
@@ -39,8 +43,23 @@ class AddConnectionSheet extends HookConsumerWidget {
     final baseUrlController = useTextEditingController(text: draft.baseUrl);
     final apiKeyController = useTextEditingController(text: draft.apiKey);
     final apiSecretController = useTextEditingController(text: draft.apiSecret);
+    final proxyAuthUsernameController = useTextEditingController(
+      text: draft.proxyAuthUsername,
+    );
+    final proxyAuthPasswordController = useTextEditingController(
+      text: draft.proxyAuthPassword,
+    );
 
     final obscureSecret = useState(true);
+    final obscureProxyAuthPassword = useState(true);
+    final proxyAuthEnabled = useState(draft.proxyAuthEnabled);
+    final customHeaders = useState<List<CustomHeader>>(draft.customHeaders);
+    final showAdvancedConfig = useState(
+      draft.proxyAuthEnabled ||
+          draft.proxyAuthUsername.trim().isNotEmpty ||
+          draft.proxyAuthPassword.trim().isNotEmpty ||
+          draft.customHeaders.isNotEmpty,
+    );
 
     useListenable(baseUrlController);
 
@@ -59,6 +78,10 @@ class AddConnectionSheet extends HookConsumerWidget {
             baseUrl: baseUrlController.text,
             apiKey: apiKeyController.text,
             apiSecret: apiSecretController.text,
+            proxyAuthEnabled: proxyAuthEnabled.value,
+            proxyAuthUsername: proxyAuthUsernameController.text,
+            proxyAuthPassword: proxyAuthPasswordController.text,
+            customHeaders: customHeaders.value,
           );
         }
 
@@ -66,12 +89,16 @@ class AddConnectionSheet extends HookConsumerWidget {
         baseUrlController.addListener(syncDraft);
         apiKeyController.addListener(syncDraft);
         apiSecretController.addListener(syncDraft);
+        proxyAuthUsernameController.addListener(syncDraft);
+        proxyAuthPasswordController.addListener(syncDraft);
 
         return () {
           connectionNameController.removeListener(syncDraft);
           baseUrlController.removeListener(syncDraft);
           apiKeyController.removeListener(syncDraft);
           apiSecretController.removeListener(syncDraft);
+          proxyAuthUsernameController.removeListener(syncDraft);
+          proxyAuthPasswordController.removeListener(syncDraft);
         };
       },
       [
@@ -79,6 +106,8 @@ class AddConnectionSheet extends HookConsumerWidget {
         baseUrlController,
         apiKeyController,
         apiSecretController,
+        proxyAuthUsernameController,
+        proxyAuthPasswordController,
       ],
     );
 
@@ -89,9 +118,13 @@ class AddConnectionSheet extends HookConsumerWidget {
 
       await authNotifier.login(
         name: connectionNameController.text,
-        baseUrl: baseUrlController.text,
+        baseUrl: normalizeServerUrl(baseUrlController.text),
         apiKey: apiKeyController.text,
         apiSecret: apiSecretController.text,
+        proxyAuthEnabled: proxyAuthEnabled.value,
+        proxyAuthUsername: proxyAuthUsernameController.text,
+        proxyAuthPassword: proxyAuthPasswordController.text,
+        customHeaders: customHeaders.value,
       );
 
       if (!context.mounted) return;
@@ -135,7 +168,9 @@ class AddConnectionSheet extends HookConsumerWidget {
                     ),
                     textAlign: TextAlign.center,
                   ),
-                  const Gap(AppSpacing.xl),
+                  const Gap(AppSpacing.lg),
+                  const ApiKeyHint(),
+                  const Gap(AppSpacing.lg),
                   if (authAsync.value is AuthStateError) ...[
                     Container(
                       padding: const EdgeInsets.all(AppSpacing.md),
@@ -194,16 +229,16 @@ class AddConnectionSheet extends HookConsumerWidget {
                     enableInteractiveSelection: true,
                     contextMenuBuilder: alwaysPasteContextMenu,
                     validator: (value) {
-                      final text = value?.trim() ?? '';
-                      if (text.isEmpty) {
+                      final trimmed = normalizeServerUrl(value ?? '');
+                      if (trimmed.isEmpty) {
                         return 'Please enter the server URL';
                       }
-                      final uri = Uri.tryParse(text);
+                      final uri = Uri.tryParse(trimmed);
                       if (uri == null ||
                           !uri.hasScheme ||
                           (uri.scheme != 'http' && uri.scheme != 'https') ||
                           uri.host.isEmpty) {
-                        return 'Please enter a valid URL starting with http:// or https://';
+                        return 'Please enter a valid server URL';
                       }
                       return null;
                     },
@@ -215,6 +250,12 @@ class AddConnectionSheet extends HookConsumerWidget {
                   const Gap(AppSpacing.lg),
                   TextFormField(
                     controller: apiKeyController,
+                    onChanged: (value) {
+                      final pair = splitKeySecret(value);
+                      if (pair == null) return;
+                      apiKeyController.text = pair.key;
+                      apiSecretController.text = pair.secret;
+                    },
                     decoration: const InputDecoration(
                       labelText: 'API Key',
                       prefixIcon: Icon(AppIcons.key),
@@ -249,7 +290,7 @@ class AddConnectionSheet extends HookConsumerWidget {
                       ),
                     ),
                     obscureText: obscureSecret.value,
-                    textInputAction: TextInputAction.done,
+                    textInputAction: TextInputAction.next,
                     autocorrect: false,
                     enableInteractiveSelection: true,
                     contextMenuBuilder: alwaysPasteContextMenu,
@@ -260,6 +301,27 @@ class AddConnectionSheet extends HookConsumerWidget {
                       }
                       return null;
                     },
+                  ),
+                  const Gap(AppSpacing.xl),
+                  ConnectionAdvancedSettings(
+                    expanded: showAdvancedConfig.value,
+                    onToggle: () {
+                      showAdvancedConfig.value = !showAdvancedConfig.value;
+                    },
+                    proxyAuthEnabled: proxyAuthEnabled.value,
+                    onProxyAuthEnabledChanged: (value) {
+                      proxyAuthEnabled.value = value;
+                      draftNotifier.update(proxyAuthEnabled: value);
+                    },
+                    proxyAuthUsernameController: proxyAuthUsernameController,
+                    proxyAuthPasswordController: proxyAuthPasswordController,
+                    obscureProxyAuthPassword: obscureProxyAuthPassword,
+                    customHeaders: customHeaders.value,
+                    onCustomHeadersChanged: (headers) {
+                      customHeaders.value = headers;
+                      draftNotifier.update(customHeaders: headers);
+                    },
+                    onSubmitted: handleSave,
                   ),
                   const Gap(AppSpacing.xl),
                   SizedBox(
@@ -274,16 +336,6 @@ class AddConnectionSheet extends HookConsumerWidget {
                             )
                           : const Text('Save'),
                     ),
-                  ),
-                  const Gap(AppSpacing.md),
-                  Text(
-                    'You can generate API keys in the Komodo web interface under your user settings.',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: Theme.of(
-                        context,
-                      ).colorScheme.onSurface.withValues(alpha: 0.5),
-                    ),
-                    textAlign: TextAlign.center,
                   ),
                 ],
               ),

@@ -1,23 +1,30 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:komodo_go/core/theme/app_tokens.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
+import 'package:komodo_go/core/ui/app_snack_bar.dart';
+import 'package:komodo_go/core/widgets/async/action_busy_overlay.dart';
 import 'package:komodo_go/core/widgets/detail/detail_widgets.dart';
+import 'package:komodo_go/core/widgets/dialogs/confirm_destructive_dialog.dart';
 import 'package:komodo_go/core/widgets/empty_state_view.dart';
 import 'package:komodo_go/core/widgets/loading/app_skeleton.dart';
 import 'package:komodo_go/core/widgets/main_app_bar.dart';
 import 'package:komodo_go/features/notifications/data/models/alert.dart';
 import 'package:komodo_go/features/notifications/data/models/resource_target.dart';
 import 'package:komodo_go/features/notifications/presentation/providers/alerts_provider.dart';
+import 'package:komodo_go/features/notifications/presentation/providers/notification_filters_provider.dart';
 import 'package:komodo_go/features/notifications/presentation/providers/target_display_name_provider.dart';
 import 'package:komodo_go/features/notifications/presentation/utils/alert_navigation_utils.dart';
 
 /// Detail screen for one alert, shown next to the alert list on wide windows.
 ///
-/// The alert is looked up in [alertsProvider]; after a refresh it may be gone,
-/// which shows an empty state.
+/// Looks up the alert in currently loaded alert lists first, and falls back to
+/// `GetAlert` ([alertDetailProvider]) when the alert is not in memory (for
+/// example after filtering, pagination, or deep-linking).
 class AlertDetailView extends ConsumerWidget {
   const AlertDetailView({required this.alertId, super.key});
 
@@ -26,9 +33,27 @@ class AlertDetailView extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final alertsAsync = ref.watch(alertsProvider);
-    final alert = alertsAsync.value?.items
-        .where((a) => a.id == alertId)
-        .firstOrNull;
+    final activeFilters = ref.watch(alertFiltersProvider);
+    final filteredAsync = activeFilters.isDefault
+        ? null
+        : ref.watch(filteredAlertsProvider(activeFilters));
+    final actionsState = ref.watch(alertActionsProvider);
+
+    final listAlert =
+        filteredAsync?.value?.items.where((a) => a.id == alertId).firstOrNull ??
+        alertsAsync.value?.items.where((a) => a.id == alertId).firstOrNull;
+
+    final detailAsync = listAlert == null
+        ? ref.watch(alertDetailProvider(alertId))
+        : null;
+    final alert = listAlert ?? detailAsync?.value;
+
+    final isLoadingInitial =
+        alert == null &&
+        ((alertsAsync.isLoading && !alertsAsync.hasValue) ||
+            (detailAsync != null &&
+                detailAsync.isLoading &&
+                !detailAsync.hasValue));
 
     return Scaffold(
       appBar: MainAppBar(
@@ -39,10 +64,12 @@ class AlertDetailView extends ConsumerWidget {
         centerTitle: true,
         status: alert == null ? null : _status(alert),
       ),
-      body: alert != null
-          ? _AlertDetailContent(alert: alert)
-          : alertsAsync.isLoading && !alertsAsync.hasValue
-          ? const AppSkeletonList(
+      body: Stack(
+        children: [
+          if (alert != null)
+            _AlertDetailContent(alert: alert)
+          else if (isLoadingInitial)
+            const AppSkeletonList(
               padding: EdgeInsets.fromLTRB(
                 AppSpacing.lg,
                 AppSpacing.md,
@@ -50,7 +77,8 @@ class AlertDetailView extends ConsumerWidget {
                 AppSpacing.xl,
               ),
             )
-          : ListView(
+          else
+            ListView(
               padding: const EdgeInsets.all(AppSpacing.xl),
               children: const [
                 Gap(72),
@@ -61,6 +89,9 @@ class AlertDetailView extends ConsumerWidget {
                 ),
               ],
             ),
+          ActionBusyOverlay(busy: actionsState.isLoading),
+        ],
+      ),
     );
   }
 }
@@ -69,6 +100,32 @@ class _AlertDetailContent extends ConsumerWidget {
   const _AlertDetailContent({required this.alert});
 
   final Alert alert;
+
+  Future<void> _closeAlert(BuildContext context, WidgetRef ref) async {
+    final confirmed = await confirmDestructive(
+      context,
+      title: 'Close alert?',
+      message: 'Marks this alert as resolved in Komodo.',
+      confirmLabel: 'Close alert',
+      destructive: false,
+    );
+    if (!confirmed || !context.mounted) return;
+
+    final ok = await ref
+        .read(alertActionsProvider.notifier)
+        .closeAlert(alert.id);
+    if (!context.mounted) return;
+    final err = ref.read(alertActionsProvider).asError?.error;
+    AppSnackBar.show(
+      context,
+      ok
+          ? 'Alert closed'
+          : err != null
+          ? 'Failed to close alert: $err'
+          : 'Failed to close alert',
+      tone: ok ? AppSnackBarTone.success : AppSnackBarTone.error,
+    );
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -80,6 +137,7 @@ class _AlertDetailContent extends ConsumerWidget {
         resolvedName ?? target?.displayName ?? alert.payload.primaryName;
     final route = routeForAlert(alert);
     final details = _payloadDetails(alert.payload);
+    final busy = ref.watch(alertActionsProvider).isLoading;
 
     return ListView(
       key: const ValueKey('alert_detail_content'),
@@ -119,18 +177,34 @@ class _AlertDetailContent extends ConsumerWidget {
               ),
           ],
         ),
-        if (route != null) ...[
+        if (route != null || !alert.resolved) ...[
           const Gap(AppSpacing.lg),
-          FilledButton.icon(
-            key: const ValueKey('alert_open_target'),
-            onPressed: () => context.go(route),
-            icon: const Icon(AppIcons.chevron),
-            label: Text(
-              targetName == null || targetName.isEmpty
-                  ? 'Open resource'
-                  : 'Open $targetName',
-              overflow: TextOverflow.ellipsis,
-            ),
+          Wrap(
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.sm,
+            children: [
+              if (route != null)
+                FilledButton.icon(
+                  key: const ValueKey('alert_open_target'),
+                  onPressed: () => context.go(route),
+                  icon: const Icon(AppIcons.chevron),
+                  label: Text(
+                    targetName == null || targetName.isEmpty
+                        ? 'Open resource'
+                        : 'Open $targetName',
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              if (!alert.resolved)
+                FilledButton.tonalIcon(
+                  key: const ValueKey('alert_close_button'),
+                  onPressed: busy
+                      ? null
+                      : () => unawaited(_closeAlert(context, ref)),
+                  icon: const Icon(AppIcons.check),
+                  label: const Text('Close alert'),
+                ),
+            ],
           ),
         ],
         const Gap(AppSpacing.lg),

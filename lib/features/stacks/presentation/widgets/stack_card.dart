@@ -97,15 +97,18 @@ List<DetailActionGroup> stackMenuGroups(
       state == StackState.removing;
   final running = state == StackState.running;
   final unhealthy = state == StackState.unhealthy;
+  final paused = state == StackState.paused;
 
   return resourceMenuGroups(
     lifecycle: [
-      if (!transient && !running && !unhealthy)
+      if (paused) ResourceMenuItems.unpause(call(StackAction.unpause)),
+      if (!transient && !running && !unhealthy && !paused)
         ResourceMenuItems.start(call(StackAction.start)),
       if (running || unhealthy)
         ResourceMenuItems.restart(call(StackAction.restart)),
       if (running) ResourceMenuItems.pause(call(StackAction.pause)),
-      if (running || unhealthy) ResourceMenuItems.stop(call(StackAction.stop)),
+      if (running || unhealthy || paused)
+        ResourceMenuItems.stop(call(StackAction.stop)),
     ],
     maintenance: [
       ResourceMenuItems.pullImages(call(StackAction.pullImages)),
@@ -138,6 +141,7 @@ enum StackAction {
   pullImages,
   restart,
   pause,
+  unpause,
   start,
   stop,
   destroy,

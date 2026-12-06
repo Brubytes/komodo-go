@@ -81,6 +81,9 @@ class RepoActions extends _$RepoActions
   Future<bool> buildRepo(String repoIdOrName) =>
       executeAction((repo) => repo.buildRepo(repoIdOrName), positive: true);
 
+  Future<bool> cancelBuild(String repoIdOrName) =>
+      executeAction((repo) => repo.cancelRepoBuild(repoIdOrName));
+
   Future<KomodoRepo?> updateRepoConfig({
     required String repoId,
     required Map<String, dynamic> partialConfig,

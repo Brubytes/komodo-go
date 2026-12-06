@@ -79,6 +79,11 @@ class RepoRepository {
     return _executeAction('BuildRepo', {'repo': repoIdOrName});
   }
 
+  /// Cancels an in-progress build for the target repo.
+  Future<Either<Failure, void>> cancelRepoBuild(String repoIdOrName) async {
+    return _executeAction('CancelRepoBuild', {'repo': repoIdOrName});
+  }
+
   /// Updates a repo configuration and returns the updated repo.
   ///
   /// Uses the `/write` module `UpdateRepo` RPC.

@@ -1,7 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:komodo_go/core/network/network_status.dart';
+import 'package:komodo_go/core/router/polling_route_aware_state.dart';
 import 'package:komodo_go/core/theme/app_tokens.dart';
 import 'package:komodo_go/core/theme/status_colors.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
@@ -18,14 +22,80 @@ import 'package:komodo_go/features/notifications/presentation/providers/target_d
 import 'package:komodo_go/features/notifications/presentation/providers/updates_provider.dart';
 import 'package:komodo_go/features/notifications/presentation/utils/alert_navigation_utils.dart';
 
-class UpdateDetailView extends ConsumerWidget {
+class UpdateDetailView extends ConsumerStatefulWidget {
   const UpdateDetailView({required this.updateId, super.key});
 
   final String updateId;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final updateAsync = ref.watch(updateDetailProvider(updateId));
+  ConsumerState<UpdateDetailView> createState() => _UpdateDetailViewState();
+}
+
+class _UpdateDetailViewState extends PollingRouteAwareState<UpdateDetailView> {
+  static const _pollInterval = Duration(seconds: 3);
+
+  Timer? _pollTimer;
+  var _wasInProgress = false;
+
+  static bool _isInProgress(UpdateDetail? detail) =>
+      detail != null &&
+      (detail.status == UpdateStatus.queued ||
+          detail.status == UpdateStatus.running);
+
+  @override
+  void dispose() {
+    _pollTimer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  void didUpdateWidget(covariant UpdateDetailView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.updateId != widget.updateId) {
+      _pollTimer?.cancel();
+      _pollTimer = null;
+      _wasInProgress = false;
+    }
+  }
+
+  void _syncPolling({required bool canPoll, required UpdateDetail? detail}) {
+    final inProgress = _isInProgress(detail);
+    if (_wasInProgress && !inProgress && detail != null) {
+      _wasInProgress = false;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        ref
+          ..invalidate(updatesProvider)
+          ..invalidate(filteredUpdatesProvider);
+      });
+    } else if (inProgress) {
+      _wasInProgress = true;
+    }
+
+    if (!canPoll || !inProgress) {
+      _pollTimer?.cancel();
+      _pollTimer = null;
+      return;
+    }
+
+    if (_pollTimer?.isActive ?? false) return;
+    final interval = ref
+        .read(networkStatusProvider)
+        .scaleInterval(_pollInterval);
+    if (interval == null) return;
+    _pollTimer = Timer(interval, () {
+      _pollTimer = null;
+      if (!mounted) return;
+      ref.invalidate(updateDetailProvider(widget.updateId));
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final updateAsync = ref.watch(updateDetailProvider(widget.updateId));
+    final canPoll = shouldPoll(isActiveTab: true);
+    _syncPolling(canPoll: canPoll, detail: updateAsync.value);
+
     return Scaffold(
       appBar: MainAppBar(
         title: 'Update details',
@@ -38,13 +108,14 @@ class UpdateDetailView extends ConsumerWidget {
             : _updateAppBarStatus(updateAsync.value!),
       ),
       body: RefreshIndicator(
-        onRefresh: () =>
-            refreshProviders(ref, [updateDetailProvider(updateId).future]),
+        onRefresh: () => refreshProviders(ref, [
+          updateDetailProvider(widget.updateId).future,
+        ]),
         child: AsyncContent<UpdateDetail?>(
           value: updateAsync,
           fill: true,
           errorTitle: 'Failed to load update',
-          onRetry: () => ref.invalidate(updateDetailProvider(updateId)),
+          onRetry: () => ref.invalidate(updateDetailProvider(widget.updateId)),
           skeletonBuilder: (_) => const Padding(
             padding: EdgeInsets.fromLTRB(
               AppSpacing.lg,

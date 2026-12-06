@@ -52,18 +52,37 @@ class _AlertsTabState extends ConsumerState<AlertsTab>
 
   @override
   Widget build(BuildContext context) {
-    final alertsAsync = ref.watch(alertsProvider);
     final filters = ref.watch(alertFiltersProvider);
+    final unfilteredAsync = ref.watch(alertsProvider);
+    final alertsAsync = filters.isDefault
+        ? unfilteredAsync
+        : ref.watch(filteredAlertsProvider(filters));
 
+    final unfilteredItems = unfilteredAsync.value?.items;
     final alertItems = alertsAsync.value?.items;
     // New alerts above the viewport are held back (see NewItemsHold).
     final shownAlerts = alertItems == null
         ? null
-        : hold.apply(filters.apply(alertItems), (a) => a.id, scrollPixels);
-    final unresolvedCount = alertItems?.where((a) => !a.resolved).length;
-    final criticalCount = alertItems
+        : hold.apply(alertItems, (a) => a.id, scrollPixels);
+    final unresolvedCount = unfilteredItems?.where((a) => !a.resolved).length;
+    final criticalCount = unfilteredItems
         ?.where((a) => a.level == SeverityLevel.critical)
         .length;
+    final warningCount = unfilteredItems
+        ?.where((a) => a.level == SeverityLevel.warning)
+        .length;
+
+    Future<void> refreshActive() => filters.isDefault
+        ? ref.read(alertsProvider.notifier).refresh()
+        : ref.read(filteredAlertsProvider(filters).notifier).refresh();
+
+    Future<void> fetchMoreActive() => filters.isDefault
+        ? ref.read(alertsProvider.notifier).fetchNextPage()
+        : ref.read(filteredAlertsProvider(filters).notifier).fetchNextPage();
+
+    void updateFilters(AlertFilters next) {
+      ref.read(alertFiltersProvider.notifier).filters = next;
+    }
 
     return Column(
       children: [
@@ -75,17 +94,48 @@ class _AlertsTabState extends ConsumerState<AlertsTab>
               count: unresolvedCount,
               selected: filters.unresolvedOnly,
               onSelected: (value) =>
-                  ref.read(alertFiltersProvider.notifier).filters = filters
-                      .copyWith(unresolvedOnly: value),
+                  updateFilters(filters.copyWith(unresolvedOnly: value)),
             ),
             AppFilterChip(
               key: const ValueKey('alerts_filter_critical'),
               label: 'Critical',
               count: criticalCount,
-              selected: filters.criticalOnly,
-              onSelected: (value) =>
-                  ref.read(alertFiltersProvider.notifier).filters = filters
-                      .copyWith(criticalOnly: value),
+              selected: filters.level == SeverityLevel.critical,
+              onSelected: (value) => updateFilters(
+                value
+                    ? filters.copyWith(level: SeverityLevel.critical)
+                    : filters.copyWith(clearLevel: true),
+              ),
+            ),
+            AppFilterChip(
+              key: const ValueKey('alerts_filter_warning'),
+              label: 'Warning',
+              count: warningCount,
+              selected: filters.level == SeverityLevel.warning,
+              onSelected: (value) => updateFilters(
+                value
+                    ? filters.copyWith(level: SeverityLevel.warning)
+                    : filters.copyWith(clearLevel: true),
+              ),
+            ),
+            AppFilterChip(
+              key: const ValueKey('alerts_filter_ok'),
+              label: 'OK',
+              selected: filters.level == SeverityLevel.ok,
+              onSelected: (value) => updateFilters(
+                value
+                    ? filters.copyWith(level: SeverityLevel.ok)
+                    : filters.copyWith(clearLevel: true),
+              ),
+            ),
+            _TargetTypeFilterChip(
+              key: const ValueKey('alerts_filter_target'),
+              selected: filters.targetType,
+              onChanged: (target) => updateFilters(
+                target == null
+                    ? filters.copyWith(clearTargetType: true)
+                    : filters.copyWith(targetType: target),
+              ),
             ),
           ],
         ),
@@ -96,24 +146,22 @@ class _AlertsTabState extends ConsumerState<AlertsTab>
                 onRefresh: () async {
                   setState(() => _pulling = true);
                   try {
-                    await ref.read(alertsProvider.notifier).refresh();
+                    await refreshActive();
                   } finally {
                     if (mounted) setState(() => _pulling = false);
                   }
                 },
                 child: alertsAsync.hasBlockingError
-                    ? _alertsError(alertsAsync.error!)
+                    ? _alertsError(alertsAsync.error!, filters: filters)
                     : AsyncContent<AlertsState>(
                         value: alertsAsync,
                         fill: true,
                         showProgress: !_pulling,
                         errorTitle: 'Failed to load alerts',
-                        onRetry: () => unawaited(
-                          ref.read(alertsProvider.notifier).refresh(),
-                        ),
+                        onRetry: () => unawaited(refreshActive()),
                         skeletonBuilder: (_) => const _AlertsSkeletonList(),
                         builder: (context, state) {
-                          if (state.items.isEmpty) {
+                          if (state.items.isEmpty && filters.isDefault) {
                             return const NotificationsEmptyState(
                               icon: AppIcons.warning,
                               title: 'No alerts',
@@ -121,8 +169,7 @@ class _AlertsTabState extends ConsumerState<AlertsTab>
                             );
                           }
 
-                          final items =
-                              shownAlerts ?? filters.apply(state.items);
+                          final items = shownAlerts ?? state.items;
                           final isEmpty = items.isEmpty;
                           final hasMore = state.nextPage != null;
 
@@ -131,11 +178,7 @@ class _AlertsTabState extends ConsumerState<AlertsTab>
                               trackScroll(notification);
                               if (notification.metrics.pixels >=
                                   notification.metrics.maxScrollExtent - 200) {
-                                unawaited(
-                                  ref
-                                      .read(alertsProvider.notifier)
-                                      .fetchNextPage(),
-                                );
+                                unawaited(fetchMoreActive());
                               }
                               return false;
                             },
@@ -156,17 +199,14 @@ class _AlertsTabState extends ConsumerState<AlertsTab>
                               itemBuilder: (context, index) {
                                 if (isEmpty && index == 0) {
                                   return _FilteredEmptyMessage(
-                                    message: filters.criticalOnly
+                                    message:
+                                        filters.level != null ||
+                                            filters.targetType != null
                                         ? 'No matching alerts'
                                         : 'No unresolved alerts',
                                     showAllLabel: 'Show all alerts',
                                     onShowAll: () =>
-                                        ref
-                                                .read(
-                                                  alertFiltersProvider.notifier,
-                                                )
-                                                .filters =
-                                            const AlertFilters(),
+                                        updateFilters(const AlertFilters()),
                                   );
                                 }
                                 final isFooter = isEmpty
@@ -175,11 +215,8 @@ class _AlertsTabState extends ConsumerState<AlertsTab>
                                 if (isFooter) {
                                   return PaginationFooter(
                                     isLoading: state.isLoadingMore,
-                                    onLoadMore: () => unawaited(
-                                      ref
-                                          .read(alertsProvider.notifier)
-                                          .fetchNextPage(),
-                                    ),
+                                    onLoadMore: () =>
+                                        unawaited(fetchMoreActive()),
                                   );
                                 }
 
@@ -213,11 +250,13 @@ class _AlertsTabState extends ConsumerState<AlertsTab>
 
   /// First-load failure (e.g. no permission): scrollable so pull-to-refresh
   /// still works.
-  Widget _alertsError(Object error) {
+  Widget _alertsError(Object error, {required AlertFilters filters}) {
     return NotificationsErrorState(
       title: alertsUnavailableTitle(error),
       message: alertsUnavailableMessage(error),
-      onRetry: () => ref.invalidate(alertsProvider),
+      onRetry: () => filters.isDefault
+          ? ref.invalidate(alertsProvider)
+          : ref.invalidate(filteredAlertsProvider(filters)),
       secondaryActionLabel: onOpenUpdates == null ? null : 'Open updates',
       onSecondaryAction: onOpenUpdates,
     );
@@ -301,21 +340,36 @@ class _UpdatesTabState extends ConsumerState<UpdatesTab>
 
   @override
   Widget build(BuildContext context) {
-    final updatesAsync = ref.watch(updatesProvider);
-    final failedOnly = ref.watch(updatesFailedOnlyProvider);
+    final filters = ref.watch(updateFiltersProvider);
+    final unfilteredAsync = ref.watch(updatesProvider);
+    final updatesAsync = filters.isDefault
+        ? unfilteredAsync
+        : ref.watch(filteredUpdatesProvider(filters));
 
+    final unfilteredItems = unfilteredAsync.value?.items;
     final updateItems = updatesAsync.value?.items;
     // New updates above the viewport are held back (see NewItemsHold).
     final shownUpdates = updateItems == null
         ? null
-        : hold.apply(
-            applyUpdatesFilter(updateItems, failedOnly: failedOnly),
-            (u) => u.id,
-            scrollPixels,
-          );
-    final failedCount = updateItems
+        : hold.apply(updateItems, (u) => u.id, scrollPixels);
+    final failedCount = unfilteredItems
         ?.where((u) => u.status == UpdateStatus.failed)
         .length;
+    final runningCount = unfilteredItems
+        ?.where((u) => u.status == UpdateStatus.running)
+        .length;
+
+    Future<void> refreshActive() => filters.isDefault
+        ? ref.read(updatesProvider.notifier).refresh()
+        : ref.read(filteredUpdatesProvider(filters).notifier).refresh();
+
+    Future<void> fetchMoreActive() => filters.isDefault
+        ? ref.read(updatesProvider.notifier).fetchNextPage()
+        : ref.read(filteredUpdatesProvider(filters).notifier).fetchNextPage();
+
+    void updateFilters(UpdateFilters next) {
+      ref.read(updateFiltersProvider.notifier).filters = next;
+    }
 
     return Column(
       children: [
@@ -325,9 +379,52 @@ class _UpdatesTabState extends ConsumerState<UpdatesTab>
               key: const ValueKey('updates_filter_failed'),
               label: 'Failed',
               count: failedCount,
-              selected: failedOnly,
-              onSelected: (value) =>
-                  ref.read(updatesFailedOnlyProvider.notifier).value = value,
+              selected: filters.status == UpdateStatus.failed,
+              onSelected: (value) => updateFilters(
+                value
+                    ? filters.copyWith(status: UpdateStatus.failed)
+                    : filters.copyWith(clearStatus: true),
+              ),
+            ),
+            AppFilterChip(
+              key: const ValueKey('updates_filter_running'),
+              label: 'Running',
+              count: runningCount,
+              selected: filters.status == UpdateStatus.running,
+              onSelected: (value) => updateFilters(
+                value
+                    ? filters.copyWith(status: UpdateStatus.running)
+                    : filters.copyWith(clearStatus: true),
+              ),
+            ),
+            AppFilterChip(
+              key: const ValueKey('updates_filter_queued'),
+              label: 'Queued',
+              selected: filters.status == UpdateStatus.queued,
+              onSelected: (value) => updateFilters(
+                value
+                    ? filters.copyWith(status: UpdateStatus.queued)
+                    : filters.copyWith(clearStatus: true),
+              ),
+            ),
+            AppFilterChip(
+              key: const ValueKey('updates_filter_success'),
+              label: 'Success',
+              selected: filters.status == UpdateStatus.success,
+              onSelected: (value) => updateFilters(
+                value
+                    ? filters.copyWith(status: UpdateStatus.success)
+                    : filters.copyWith(clearStatus: true),
+              ),
+            ),
+            _TargetTypeFilterChip(
+              key: const ValueKey('updates_filter_target'),
+              selected: filters.targetType,
+              onChanged: (target) => updateFilters(
+                target == null
+                    ? filters.copyWith(clearTargetType: true)
+                    : filters.copyWith(targetType: target),
+              ),
             ),
           ],
         ),
@@ -338,7 +435,7 @@ class _UpdatesTabState extends ConsumerState<UpdatesTab>
                 onRefresh: () async {
                   setState(() => _pulling = true);
                   try {
-                    await ref.read(updatesProvider.notifier).refresh();
+                    await refreshActive();
                   } finally {
                     if (mounted) setState(() => _pulling = false);
                   }
@@ -348,12 +445,10 @@ class _UpdatesTabState extends ConsumerState<UpdatesTab>
                   fill: true,
                   showProgress: !_pulling,
                   errorTitle: 'Failed to load updates',
-                  onRetry: () => unawaited(
-                    ref.read(updatesProvider.notifier).refresh(),
-                  ),
+                  onRetry: () => unawaited(refreshActive()),
                   skeletonBuilder: (_) => const _UpdatesSkeletonList(),
                   builder: (context, state) {
-                    if (state.items.isEmpty) {
+                    if (state.items.isEmpty && filters.isDefault) {
                       return const NotificationsEmptyState(
                         icon: AppIcons.updateAvailable,
                         title: 'No updates',
@@ -361,9 +456,7 @@ class _UpdatesTabState extends ConsumerState<UpdatesTab>
                       );
                     }
 
-                    final items =
-                        shownUpdates ??
-                        applyUpdatesFilter(state.items, failedOnly: failedOnly);
+                    final items = shownUpdates ?? state.items;
                     final isEmpty = items.isEmpty;
                     final hasMore = state.nextPage != null;
 
@@ -372,9 +465,7 @@ class _UpdatesTabState extends ConsumerState<UpdatesTab>
                         trackScroll(notification);
                         if (notification.metrics.pixels >=
                             notification.metrics.maxScrollExtent - 200) {
-                          unawaited(
-                            ref.read(updatesProvider.notifier).fetchNextPage(),
-                          );
+                          unawaited(fetchMoreActive());
                         }
                         return false;
                       },
@@ -392,15 +483,14 @@ class _UpdatesTabState extends ConsumerState<UpdatesTab>
                         itemBuilder: (context, index) {
                           if (isEmpty && index == 0) {
                             return _FilteredEmptyMessage(
-                              message: 'No failed updates',
+                              message:
+                                  filters.status == UpdateStatus.failed &&
+                                      filters.targetType == null
+                                  ? 'No failed updates'
+                                  : 'No matching updates',
                               showAllLabel: 'Show all updates',
                               onShowAll: () =>
-                                  ref
-                                          .read(
-                                            updatesFailedOnlyProvider.notifier,
-                                          )
-                                          .value =
-                                      false,
+                                  updateFilters(const UpdateFilters()),
                             );
                           }
                           final isFooter = isEmpty
@@ -409,11 +499,7 @@ class _UpdatesTabState extends ConsumerState<UpdatesTab>
                           if (isFooter) {
                             return PaginationFooter(
                               isLoading: state.isLoadingMore,
-                              onLoadMore: () => unawaited(
-                                ref
-                                    .read(updatesProvider.notifier)
-                                    .fetchNextPage(),
-                              ),
+                              onLoadMore: () => unawaited(fetchMoreActive()),
                             );
                           }
 
@@ -444,6 +530,66 @@ class _UpdatesTabState extends ConsumerState<UpdatesTab>
     );
   }
 }
+
+class _TargetTypeFilterChip extends StatelessWidget {
+  const _TargetTypeFilterChip({
+    required this.selected,
+    required this.onChanged,
+    super.key,
+  });
+
+  final ResourceTargetType? selected;
+  final ValueChanged<ResourceTargetType?> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final label = selected == null ? 'Resource' : selected!.displayName;
+    return PopupMenuButton<Object?>(
+      tooltip: 'Filter by resource type',
+      onSelected: (value) =>
+          onChanged(value is ResourceTargetType ? value : null),
+      itemBuilder: (context) => [
+        PopupMenuItem<Object?>(
+          value: _clearTargetSentinel,
+          child: Row(
+            children: [
+              Icon(
+                selected == null ? AppIcons.check : AppIcons.widgets,
+                size: 16,
+              ),
+              const Gap(8),
+              const Text('All resources'),
+            ],
+          ),
+        ),
+        const PopupMenuDivider(),
+        for (final type in notificationFilterTargetTypes)
+          PopupMenuItem<Object?>(
+            value: type,
+            child: Row(
+              children: [
+                Icon(
+                  selected == type ? AppIcons.check : _iconForTargetType(type),
+                  size: 16,
+                ),
+                const Gap(8),
+                Text(type.displayName),
+              ],
+            ),
+          ),
+      ],
+      child: IgnorePointer(
+        child: AppFilterChip(
+          label: label,
+          selected: selected != null,
+          onSelected: (_) {},
+        ),
+      ),
+    );
+  }
+}
+
+const _clearTargetSentinel = Object();
 
 class AlertTile extends ConsumerWidget {
   const AlertTile({required this.alert, this.selected = false, super.key});

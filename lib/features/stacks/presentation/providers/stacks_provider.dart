@@ -208,8 +208,13 @@ class StackActions extends _$StackActions {
   @override
   AsyncValue<void> build() => const AsyncValue.data(null);
 
-  Future<bool> deploy(String stackIdOrName) =>
-      _executeAction((repo) => repo.deployStack(stackIdOrName), positive: true);
+  Future<bool> deploy(
+    String stackIdOrName, {
+    List<String> services = const [],
+  }) => _executeAction(
+    (repo) => repo.deployStack(stackIdOrName, services: services),
+    positive: true,
+  );
 
   Future<bool> deployIfChanged(String stackIdOrName) => _executeAction(
     (repo) => repo.deployStackIfChanged(stackIdOrName),
@@ -220,27 +225,77 @@ class StackActions extends _$StackActions {
     String stackIdOrName,
   ) => _executeRequest((repo) => repo.checkForUpdates(stackIdOrName));
 
-  Future<bool> pullImages(String stackIdOrName) => _executeAction(
-    (repo) => repo.pullStackImages(stackIdOrName),
+  Future<bool> pullImages(
+    String stackIdOrName, {
+    List<String> services = const [],
+  }) => _executeAction(
+    (repo) => repo.pullStackImages(stackIdOrName, services: services),
     positive: true,
   );
 
-  Future<bool> restart(String stackIdOrName) => _executeAction(
-    (repo) => repo.restartStack(stackIdOrName),
+  Future<bool> restart(
+    String stackIdOrName, {
+    List<String> services = const [],
+  }) => _executeAction(
+    (repo) => repo.restartStack(stackIdOrName, services: services),
     positive: true,
   );
 
-  Future<bool> pause(String stackIdOrName) =>
-      _executeAction((repo) => repo.pauseStack(stackIdOrName));
+  Future<bool> pause(
+    String stackIdOrName, {
+    List<String> services = const [],
+  }) => _executeAction(
+    (repo) => repo.pauseStack(stackIdOrName, services: services),
+  );
 
-  Future<bool> start(String stackIdOrName) =>
-      _executeAction((repo) => repo.startStack(stackIdOrName), positive: true);
+  Future<bool> unpause(
+    String stackIdOrName, {
+    List<String> services = const [],
+  }) => _executeAction(
+    (repo) => repo.unpauseStack(stackIdOrName, services: services),
+    positive: true,
+  );
 
-  Future<bool> stop(String stackIdOrName) =>
-      _executeAction((repo) => repo.stopStack(stackIdOrName));
+  Future<bool> start(
+    String stackIdOrName, {
+    List<String> services = const [],
+  }) => _executeAction(
+    (repo) => repo.startStack(stackIdOrName, services: services),
+    positive: true,
+  );
 
-  Future<bool> destroy(String stackIdOrName) =>
-      _executeAction((repo) => repo.destroyStack(stackIdOrName));
+  Future<bool> stop(
+    String stackIdOrName, {
+    List<String> services = const [],
+  }) => _executeAction(
+    (repo) => repo.stopStack(stackIdOrName, services: services),
+  );
+
+  Future<bool> destroy(
+    String stackIdOrName, {
+    List<String> services = const [],
+  }) => _executeAction(
+    (repo) => repo.destroyStack(stackIdOrName, services: services),
+  );
+
+  Future<bool> runService({
+    required String stackIdOrName,
+    required String service,
+    List<String>? command,
+    bool? noDeps,
+    bool? detach,
+    bool? pull,
+  }) => _executeAction(
+    (repo) => repo.runStackService(
+      stackIdOrName: stackIdOrName,
+      service: service,
+      command: command,
+      noDeps: noDeps,
+      detach: detach,
+      pull: pull,
+    ),
+    positive: true,
+  );
 
   Future<bool> writeStackFileContents({
     required String stackIdOrName,

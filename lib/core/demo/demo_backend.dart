@@ -1072,6 +1072,8 @@ class DemoBackend {
         return List<Map<String, dynamic>>.from(_variables);
       case 'ListAlerts':
         return _alertsPage(params);
+      case 'GetAlert':
+        return _alertDetail(params['id']?.toString());
       case 'ListUpdates':
         return _updatesPage(params);
       case 'GetUpdate':
@@ -1296,6 +1298,18 @@ class DemoBackend {
         }
         return <String, dynamic>{};
 
+      case 'CloseAlert':
+        final id = params['id']?.toString() ?? '';
+        final index = _alerts.indexWhere((a) => a['id'] == id);
+        if (index != -1) {
+          _alerts[index] = <String, dynamic>{
+            ..._alerts[index],
+            'resolved': true,
+            'resolved_ts': DateTime.now().millisecondsSinceEpoch,
+          };
+        }
+        return <String, dynamic>{};
+
       default:
         return <String, dynamic>{};
     }
@@ -1322,6 +1336,31 @@ class DemoBackend {
       case 'StopContainer':
       case 'RestartContainer':
         return <String, dynamic>{};
+      case 'SendAlert':
+        final level = params['level']?.toString() ?? 'WARNING';
+        final message = params['message']?.toString() ?? 'Custom alert';
+        final details = params['details']?.toString() ?? '';
+        _alerts.insert(
+          0,
+          _alertItem(
+            id: 'alert-custom-${DateTime.now().millisecondsSinceEpoch}',
+            level: level,
+            timestamp: DateTime.now().millisecondsSinceEpoch,
+            resolved: false,
+            target: _targetVariant('System', 'system'),
+            variant: 'Custom',
+            data: <String, dynamic>{
+              'message': message,
+              if (details.isNotEmpty) 'details': details,
+            },
+          ),
+        );
+        return <String, dynamic>{};
+      case 'UnpauseStack':
+      case 'RunStackService':
+      case 'CancelRepoBuild':
+      case 'CancelAction':
+      case 'CancelProcedure':
       case 'TestAlerter':
       case 'DeployStackIfChanged':
       case 'BatchDeployStackIfChanged':
@@ -1760,7 +1799,18 @@ Map<String, dynamic> _alertsPage(Map<String, dynamic> params) {
   if (page > 0) {
     return <String, dynamic>{'alerts': <Object>[], 'next_page': null};
   }
-  return <String, dynamic>{'alerts': _alerts, 'next_page': null};
+  final query = params['query'];
+  final filtered = query is Map
+      ? _alerts.where((alert) => _matchesAlertQuery(alert, query)).toList()
+      : _alerts;
+  return <String, dynamic>{'alerts': filtered, 'next_page': null};
+}
+
+Map<String, dynamic> _alertDetail(String? id) {
+  return _alerts.firstWhere(
+    (alert) => alert['id'] == id,
+    orElse: () => _alerts.first,
+  );
 }
 
 Map<String, dynamic> _updatesPage(Map<String, dynamic> params) {
@@ -1768,7 +1818,75 @@ Map<String, dynamic> _updatesPage(Map<String, dynamic> params) {
   if (page > 0) {
     return <String, dynamic>{'updates': <Object>[], 'next_page': null};
   }
-  return <String, dynamic>{'updates': _updates, 'next_page': null};
+  final query = params['query'];
+  final filtered = query is Map
+      ? _updates.where((update) => _matchesUpdateQuery(update, query)).toList()
+      : _updates;
+  return <String, dynamic>{'updates': filtered, 'next_page': null};
+}
+
+bool _matchesAlertQuery(
+  Map<String, dynamic> alert,
+  Map<dynamic, dynamic> query,
+) {
+  if (query.containsKey('resolved') && alert['resolved'] != query['resolved']) {
+    return false;
+  }
+  final level = query['level']?.toString().toUpperCase();
+  if (level != null && alert['level']?.toString().toUpperCase() != level) {
+    return false;
+  }
+  final targetType = query['target.type']?.toString();
+  if (targetType != null && !_targetMatchesType(alert['target'], targetType)) {
+    return false;
+  }
+  return true;
+}
+
+bool _matchesUpdateQuery(
+  Map<String, dynamic> update,
+  Map<dynamic, dynamic> query,
+) {
+  final status = query['status']?.toString().toLowerCase();
+  if (status != null && update['status']?.toString().toLowerCase() != status) {
+    return false;
+  }
+  if (query.containsKey('success') && update['success'] != query['success']) {
+    return false;
+  }
+  final targetType = query['target.type']?.toString();
+  if (targetType != null && !_targetMatchesType(update['target'], targetType)) {
+    return false;
+  }
+  final target = query['target'];
+  if (target is Map) {
+    final type = target['type']?.toString();
+    final id = target['id']?.toString();
+    if (type != null && !_targetMatchesType(update['target'], type)) {
+      return false;
+    }
+    if (id != null && !_targetMatchesId(update['target'], id)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+bool _targetMatchesType(Object? target, String expectedType) {
+  if (target is! Map) return false;
+  if (target.length == 1) {
+    return target.keys.first.toString().toLowerCase() ==
+        expectedType.toLowerCase();
+  }
+  return target['type']?.toString().toLowerCase() == expectedType.toLowerCase();
+}
+
+bool _targetMatchesId(Object? target, String expectedId) {
+  if (target is! Map) return false;
+  if (target.length == 1) {
+    return target.values.first?.toString() == expectedId;
+  }
+  return target['id']?.toString() == expectedId;
 }
 
 /// Detail for `GetUpdate`: the list item plus a short, successful log.

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:komodo_go/core/platform/app_version.dart';
 import 'package:komodo_go/core/providers/dio_provider.dart';
 import 'package:komodo_go/core/providers/theme_provider.dart';
 import 'package:komodo_go/core/review/app_review_provider.dart';
@@ -33,6 +34,7 @@ class SettingsView extends ConsumerWidget {
     final connection = authAsync.value?.connection;
     final coreVersion = ref.watch(komodoCoreVersionProvider);
     final capabilities = ref.watch(komodoApiCapabilitiesProvider);
+    final appVersion = ref.watch(appVersionProvider).value;
     final canRateInStore = ref
         .watch(appReviewServiceProvider)
         .isSupportedPlatform;
@@ -194,7 +196,10 @@ class SettingsView extends ConsumerWidget {
             icon: AppIcons.heart,
             accentColor: scheme.primary,
             title: 'About Komodo Go',
-            trailing: const _CardTrailing(showChevron: true),
+            trailing: _CardTrailing(
+              label: appVersion?.shortDisplay,
+              showChevron: true,
+            ),
             selected: activeRoute == AppRoutes.credits,
             onTap: () => context.openDetail(AppRoutes.credits),
           ),

@@ -3,6 +3,7 @@ import 'package:komodo_go/core/network/refresh_in_place.dart';
 import 'package:komodo_go/features/notifications/data/models/update_detail.dart';
 import 'package:komodo_go/features/notifications/data/models/update_list_item.dart';
 import 'package:komodo_go/features/notifications/data/repositories/notifications_repository.dart';
+import 'package:komodo_go/features/notifications/presentation/providers/notification_filters_provider.dart';
 import 'package:komodo_go/shared/resources/providers/resource_activity_provider.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -161,6 +162,65 @@ class Updates extends _$Updates {
           ),
         );
       },
+    );
+  }
+}
+
+/// Server-side filtered updates stream keyed by [UpdateFilters].
+@riverpod
+class FilteredUpdates extends _$FilteredUpdates {
+  @override
+  Future<UpdatesState> build(UpdateFilters filters) async {
+    final repository = ref.watch(notificationsRepositoryProvider);
+    if (repository == null) {
+      final fallback =
+          ref.read(updatesProvider).value?.items ?? const <UpdateListItem>[];
+      return UpdatesState(items: filters.apply(fallback), nextPage: null);
+    }
+
+    final result = await repository.listUpdates(
+      page: 0,
+      query: filters.toApiQuery(),
+    );
+    final page = unwrapOrThrow(result);
+    return UpdatesState(items: page.updates, nextPage: page.nextPage);
+  }
+
+  Future<void> refresh() async {
+    ref.invalidateSelf();
+    try {
+      await future;
+    } on Exception {
+      // Ignore refresh errors.
+    }
+  }
+
+  Future<void> fetchNextPage() async {
+    final current = state.value;
+    if (current == null) return;
+    final nextPage = current.nextPage;
+    if (nextPage == null) return;
+    if (current.isLoadingMore) return;
+
+    final repository = ref.read(notificationsRepositoryProvider);
+    if (repository == null) return;
+
+    state = AsyncValue.data(current.copyWith(isLoadingMore: true));
+
+    final result = await repository.listUpdates(
+      page: nextPage,
+      query: filters.toApiQuery(),
+    );
+    if (!ref.mounted) return;
+    state = result.fold(
+      (_) => AsyncValue.data(current.copyWith(isLoadingMore: false)),
+      (page) => AsyncValue.data(
+        UpdatesState(
+          items: appendDedupedById(current.items, page.updates, (i) => i.id),
+          nextPage: page.nextPage,
+          loadedPages: current.loadedPages + 1,
+        ),
+      ),
     );
   }
 }

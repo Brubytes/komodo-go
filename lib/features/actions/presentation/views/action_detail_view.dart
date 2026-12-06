@@ -1,8 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:gap/gap.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:komodo_go/core/providers/dio_provider.dart';
 import 'package:komodo_go/core/router/app_router.dart';
 import 'package:komodo_go/core/syntax_highlight/app_syntax_highlight.dart';
 import 'package:komodo_go/core/theme/app_tokens.dart';
@@ -22,6 +24,7 @@ import 'package:komodo_go/core/widgets/main_app_bar.dart';
 import 'package:komodo_go/core/widgets/menus/komodo_select_menu_field.dart';
 import 'package:komodo_go/features/actions/data/models/action.dart';
 import 'package:komodo_go/features/actions/presentation/providers/actions_provider.dart';
+import 'package:komodo_go/features/actions/presentation/utils/action_args_parser.dart';
 import 'package:komodo_go/shared/widgets/automation_toggles_block.dart';
 import 'package:syntax_highlight/syntax_highlight.dart';
 
@@ -112,6 +115,7 @@ class _ActionDetailViewState extends ConsumerState<ActionDetailView>
     final actionAsync = ref.watch(actionDetailProvider(actionId));
     final actionsListAsync = ref.watch(actionsProvider);
     final actionsState = ref.watch(actionActionsProvider);
+    final capabilities = ref.watch(komodoApiCapabilitiesProvider);
     final scheme = Theme.of(context).colorScheme;
 
     ActionListItem? listItem;
@@ -166,6 +170,8 @@ class _ActionDetailViewState extends ConsumerState<ActionDetailView>
 
                         final running =
                             listItem?.info.state == ActionState.running;
+                        final canCancel =
+                            running && capabilities.supportsActionCancellation;
                         final onRun = actionsState.isLoading || running
                             ? null
                             : () => unawaited(_runAction(context, action));
@@ -185,6 +191,17 @@ class _ActionDetailViewState extends ConsumerState<ActionDetailView>
                                 loading: running || actionsState.isLoading,
                                 onPressed: onRun,
                               ),
+                              secondary: canCancel
+                                  ? DetailActionButton(
+                                      label: 'Cancel',
+                                      icon: AppIcons.canceled,
+                                      onPressed: actionsState.isLoading
+                                          ? null
+                                          : () => unawaited(
+                                              _cancelAction(context, action),
+                                            ),
+                                    )
+                                  : null,
                               moreGroups: widget.manageGroups,
                             ),
                             if (_lastUpdateId != null &&
@@ -343,22 +360,12 @@ class _ActionDetailViewState extends ConsumerState<ActionDetailView>
   }
 
   Future<void> _runAction(BuildContext context, KomodoAction action) async {
-    final args = action.config.arguments.trim();
-    final preview = args.isEmpty
-        ? 'No arguments.'
-        : 'Arguments:\n${_previewLines(args, 6)}';
-    final confirmed = await confirmDestructive(
-      context,
-      title: 'Run ${action.name}?',
-      message: preview,
-      confirmLabel: 'Run',
-      destructive: false,
-    );
-    if (!confirmed || !mounted) return;
+    final runResult = await _showRunActionDialog(context, action);
+    if (runResult == null || !mounted) return;
 
     final updateId = await ref
         .read(actionActionsProvider.notifier)
-        .runWithUpdate(action.id);
+        .runWithUpdate(action.id, args: runResult.args);
     final success = updateId != null;
 
     if (!mounted) return;
@@ -377,6 +384,54 @@ class _ActionDetailViewState extends ConsumerState<ActionDetailView>
         tone: success ? AppSnackBarTone.success : AppSnackBarTone.error,
       );
     }
+  }
+
+  Future<void> _cancelAction(BuildContext context, KomodoAction action) async {
+    final confirmed = await confirmDestructive(
+      context,
+      title: 'Cancel ${action.name}?',
+      message: 'Stops the currently running execution of "${action.name}".',
+      confirmLabel: 'Cancel run',
+    );
+    if (!confirmed || !mounted) return;
+
+    final success = await ref
+        .read(actionActionsProvider.notifier)
+        .cancel(action.id, updateId: _lastUpdateId);
+    if (!mounted) return;
+
+    if (success) {
+      ref
+        ..invalidate(actionDetailProvider(widget.actionId))
+        ..invalidate(actionsProvider);
+    }
+
+    if (context.mounted) {
+      final err = ref.read(actionActionsProvider).asError?.error;
+      AppSnackBar.show(
+        context,
+        success
+            ? 'Cancel requested'
+            : err != null
+            ? 'Cancel failed: $err'
+            : 'Cancel failed. Please try again.',
+        tone: success ? AppSnackBarTone.success : AppSnackBarTone.error,
+      );
+    }
+  }
+
+  Future<_RunActionDialogResult?> _showRunActionDialog(
+    BuildContext context,
+    KomodoAction action,
+  ) {
+    return showDialog<_RunActionDialogResult>(
+      context: context,
+      animationStyle: AppMotion.dialogStyle(context),
+      builder: (dialogContext) => _RunActionDialog(
+        actionName: action.name,
+        defaultArgs: action.config.arguments.trim(),
+      ),
+    );
   }
 
   static String _previewLines(String text, int max) {
@@ -984,3 +1039,97 @@ class _ActionHeader extends StatelessWidget {
 }
 
 /// Timestamps from the API are unix milliseconds.
+
+class _RunActionDialogResult {
+  const _RunActionDialogResult({this.args});
+
+  final Map<String, dynamic>? args;
+}
+
+class _RunActionDialog extends StatefulWidget {
+  const _RunActionDialog({required this.actionName, required this.defaultArgs});
+
+  final String actionName;
+  final String defaultArgs;
+
+  @override
+  State<_RunActionDialog> createState() => _RunActionDialogState();
+}
+
+class _RunActionDialogState extends State<_RunActionDialog> {
+  final _controller = TextEditingController();
+  String? _errorText;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final defaultArgs = widget.defaultArgs;
+    return AlertDialog(
+      title: Text('Run ${widget.actionName}?'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (defaultArgs.isNotEmpty) ...[
+              Text(
+                'Default arguments:',
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const Gap(AppSpacing.xs),
+              Text(
+                _ActionDetailViewState._previewLines(defaultArgs, 6),
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(fontFamily: 'monospace'),
+              ),
+              const Gap(AppSpacing.md),
+            ],
+            TextField(
+              key: const ValueKey('action_run_args_input'),
+              controller: _controller,
+              maxLines: 5,
+              minLines: 2,
+              decoration: InputDecoration(
+                labelText: 'Override arguments (optional)',
+                hintText: 'KEY=value (one per line) or {"key": "value"}',
+                errorText: _errorText,
+                alignLabelWithHint: true,
+              ),
+              onChanged: (_) {
+                if (_errorText != null) {
+                  setState(() => _errorText = null);
+                }
+              },
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          key: const ValueKey('action_run_confirm'),
+          onPressed: () {
+            try {
+              final parsed = parseActionRuntimeArgs(_controller.text);
+              Navigator.of(context).pop(_RunActionDialogResult(args: parsed));
+            } on FormatException catch (error) {
+              setState(() => _errorText = error.message);
+            }
+          },
+          child: const Text('Run'),
+        ),
+      ],
+    );
+  }
+}

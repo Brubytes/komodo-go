@@ -66,7 +66,7 @@ class SyncConfigEditorContentState extends State<SyncConfigEditorContent> {
     _branch = TextEditingController(text: _initial.branch);
     _commit = TextEditingController(text: _initial.commit);
     _resourcePath = TextEditingController(
-      text: _initial.resourcePath.join('/'),
+      text: _initial.resourcePath.join('\n'),
     );
     _matchTags = TextEditingController(text: _initial.matchTags.join('\n'));
     _webhookSecret = TextEditingController(text: _initial.webhookSecret);
@@ -150,7 +150,7 @@ class SyncConfigEditorContentState extends State<SyncConfigEditorContent> {
       _repo.text = config.repo;
       _branch.text = config.branch;
       _commit.text = config.commit;
-      _resourcePath.text = config.resourcePath.join('/');
+      _resourcePath.text = config.resourcePath.join('\n');
       _matchTags.text = config.matchTags.join('\n');
       _webhookSecret.text = config.webhookSecret;
       _fileContents.text = config.fileContents;
@@ -254,7 +254,7 @@ class SyncConfigEditorContentState extends State<SyncConfigEditorContent> {
     );
     setIfChanged('pending_alert', _pendingAlert, _initial.pendingAlert);
 
-    final resourcePath = _normalizePathSegments(_resourcePath.text);
+    final resourcePath = _normalizeList(_resourcePath.text);
     if (!_listEquals(resourcePath, _initial.resourcePath)) {
       params['resource_path'] = resourcePath;
     }
@@ -279,16 +279,6 @@ class SyncConfigEditorContentState extends State<SyncConfigEditorContent> {
         .where((e) => e.isNotEmpty)
         .toList(growable: false);
     return parts;
-  }
-
-  List<String> _normalizePathSegments(String input) {
-    final trimmed = input.trim();
-    if (trimmed.isEmpty) return const [];
-    return trimmed
-        .split('/')
-        .map((e) => e.trim())
-        .where((e) => e.isNotEmpty)
-        .toList(growable: false);
   }
 
   bool _listEquals(List<String> a, List<String> b) {
@@ -701,16 +691,20 @@ class SyncConfigEditorContentState extends State<SyncConfigEditorContent> {
           icon: AppIcons.package,
           collapsible: true,
           initiallyExpanded: false,
-          summary: _resourcePath.text.trim().isEmpty
-              ? 'Default'
-              : _resourcePath.text.trim(),
+          summary: () {
+            final paths = _normalizeList(_resourcePath.text);
+            return paths.isEmpty ? 'Default' : paths.join(', ');
+          }(),
           modified: _modified(const ['resource_path']),
           child: Column(
             children: [
               TextFormField(
                 controller: _resourcePath,
+                maxLines: 3,
+                minLines: 1,
                 decoration: const InputDecoration(
-                  labelText: 'Resource path (slash separated)',
+                  labelText: 'Resource paths (one per line)',
+                  hintText: 'resources/stacks.toml',
                   prefixIcon: Icon(AppIcons.package),
                 ),
               ),

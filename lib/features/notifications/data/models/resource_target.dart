@@ -13,6 +13,39 @@ enum ResourceTargetType {
   unknown,
 }
 
+extension ResourceTargetTypeX on ResourceTargetType {
+  /// Wire variant name used in MongoDB queries (`target.type`).
+  String get apiType => switch (this) {
+    ResourceTargetType.system => 'System',
+    ResourceTargetType.server => 'Server',
+    ResourceTargetType.stack => 'Stack',
+    ResourceTargetType.deployment => 'Deployment',
+    ResourceTargetType.build => 'Build',
+    ResourceTargetType.repo => 'Repo',
+    ResourceTargetType.procedure => 'Procedure',
+    ResourceTargetType.action => 'Action',
+    ResourceTargetType.builder => 'Builder',
+    ResourceTargetType.alerter => 'Alerter',
+    ResourceTargetType.resourceSync => 'ResourceSync',
+    ResourceTargetType.unknown => 'System',
+  };
+
+  String get displayName => switch (this) {
+    ResourceTargetType.system => 'System',
+    ResourceTargetType.server => 'Server',
+    ResourceTargetType.stack => 'Stack',
+    ResourceTargetType.deployment => 'Deployment',
+    ResourceTargetType.build => 'Build',
+    ResourceTargetType.repo => 'Repo',
+    ResourceTargetType.procedure => 'Procedure',
+    ResourceTargetType.action => 'Action',
+    ResourceTargetType.builder => 'Builder',
+    ResourceTargetType.alerter => 'Alerter',
+    ResourceTargetType.resourceSync => 'Resource sync',
+    ResourceTargetType.unknown => 'Resource',
+  };
+}
+
 class ResourceTarget {
   const ResourceTarget({required this.type, required this.id});
 

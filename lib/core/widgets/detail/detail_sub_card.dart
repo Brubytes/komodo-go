@@ -15,6 +15,7 @@ class DetailSubCard extends StatefulWidget {
     this.initiallyExpanded = true,
     this.summary,
     this.modified = false,
+    this.trailing,
   });
 
   final String title;
@@ -35,6 +36,9 @@ class DetailSubCard extends StatefulWidget {
 
   /// Shows a small primary-colored dot next to the title.
   final bool modified;
+
+  /// Optional widget placed on the trailing edge of the header row.
+  final Widget? trailing;
 
   @override
   State<DetailSubCard> createState() => _DetailSubCardState();
@@ -150,6 +154,7 @@ class _DetailSubCardState extends State<DetailSubCard> {
             ],
           ),
         ),
+        ?widget.trailing,
         if (collapsible)
           AppChevron(
             expanded: expanded,
