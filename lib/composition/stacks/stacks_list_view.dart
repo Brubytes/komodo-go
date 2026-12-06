@@ -155,6 +155,7 @@ Future<void> _handleStackAction(
     StackAction.pullImages => actions.pullImages(stackId),
     StackAction.restart => actions.restart(stackId),
     StackAction.pause => actions.pause(stackId),
+    StackAction.unpause => actions.unpause(stackId),
     StackAction.start => actions.start(stackId),
     StackAction.stop => actions.stop(stackId),
     StackAction.destroy => actions.destroy(stackId),

@@ -58,12 +58,12 @@ class StackActionBar extends StatelessWidget {
         onPressed: () => onAction(StackAction.redeploy),
       );
     } else if (paused) {
-      primaryAction = StackAction.start;
+      primaryAction = StackAction.unpause;
       primary = DetailActionButton(
         label: 'Resume',
         icon: AppIcons.play,
         loading: busy,
-        onPressed: () => onAction(StackAction.start),
+        onPressed: () => onAction(StackAction.unpause),
       );
     } else {
       primaryAction = StackAction.restart;

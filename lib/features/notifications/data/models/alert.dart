@@ -2,6 +2,23 @@ import 'package:komodo_go/features/notifications/data/models/resource_target.dar
 
 enum SeverityLevel { ok, warning, critical, unknown }
 
+extension SeverityLevelX on SeverityLevel {
+  /// Wire value expected by Komodo's alert APIs (`OK`, `WARNING`, `CRITICAL`).
+  String get apiValue => switch (this) {
+    SeverityLevel.ok => 'OK',
+    SeverityLevel.warning => 'WARNING',
+    SeverityLevel.critical => 'CRITICAL',
+    SeverityLevel.unknown => 'OK',
+  };
+
+  String get displayName => switch (this) {
+    SeverityLevel.ok => 'OK',
+    SeverityLevel.warning => 'Warning',
+    SeverityLevel.critical => 'Critical',
+    SeverityLevel.unknown => 'Unknown',
+  };
+}
+
 SeverityLevel severityLevelFromJson(Object? value) {
   if (value is! String) return SeverityLevel.unknown;
   final normalized = value.trim().toLowerCase().replaceAll('_', '');

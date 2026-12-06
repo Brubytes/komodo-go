@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:komodo_go/core/providers/dio_provider.dart';
 import 'package:komodo_go/core/theme/app_tokens.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
 import 'package:komodo_go/core/ui/app_motion.dart';
@@ -86,6 +87,7 @@ class _ProcedureDetailViewState extends ConsumerState<ProcedureDetailView>
     final procedureAsync = ref.watch(procedureDetailProvider(procedureId));
     final proceduresListAsync = ref.watch(proceduresProvider);
     final actionsState = ref.watch(procedureActionsProvider);
+    final capabilities = ref.watch(komodoApiCapabilitiesProvider);
     final scheme = Theme.of(context).colorScheme;
 
     ProcedureListItem? listItem;
@@ -140,6 +142,8 @@ class _ProcedureDetailViewState extends ConsumerState<ProcedureDetailView>
 
                         final running =
                             listItem?.info.state == ProcedureState.running;
+                        final canCancel =
+                            running && capabilities.supportsActionCancellation;
                         final onRun = actionsState.isLoading || running
                             ? null
                             : () =>
@@ -160,6 +164,20 @@ class _ProcedureDetailViewState extends ConsumerState<ProcedureDetailView>
                                 loading: running || actionsState.isLoading,
                                 onPressed: onRun,
                               ),
+                              secondary: canCancel
+                                  ? DetailActionButton(
+                                      label: 'Cancel',
+                                      icon: AppIcons.canceled,
+                                      onPressed: actionsState.isLoading
+                                          ? null
+                                          : () => unawaited(
+                                              _cancelProcedure(
+                                                context,
+                                                procedure,
+                                              ),
+                                            ),
+                                    )
+                                  : null,
                               moreGroups: widget.manageGroups,
                             ),
                           ],
@@ -317,6 +335,43 @@ class _ProcedureDetailViewState extends ConsumerState<ProcedureDetailView>
       AppSnackBar.show(
         context,
         success ? 'Procedure started' : 'Action failed. Please try again.',
+        tone: success ? AppSnackBarTone.success : AppSnackBarTone.error,
+      );
+    }
+  }
+
+  Future<void> _cancelProcedure(
+    BuildContext context,
+    KomodoProcedure procedure,
+  ) async {
+    final confirmed = await confirmDestructive(
+      context,
+      title: 'Cancel ${procedure.name}?',
+      message: 'Stops the currently running execution of "${procedure.name}".',
+      confirmLabel: 'Cancel run',
+    );
+    if (!confirmed || !mounted) return;
+
+    final success = await ref
+        .read(procedureActionsProvider.notifier)
+        .cancel(procedure.id);
+    if (!mounted) return;
+
+    if (success) {
+      ref
+        ..invalidate(procedureDetailProvider(widget.procedureId))
+        ..invalidate(proceduresProvider);
+    }
+
+    if (context.mounted) {
+      final err = ref.read(procedureActionsProvider).asError?.error;
+      AppSnackBar.show(
+        context,
+        success
+            ? 'Cancel requested'
+            : err != null
+            ? 'Cancel failed: $err'
+            : 'Cancel failed. Please try again.',
         tone: success ? AppSnackBarTone.success : AppSnackBarTone.error,
       );
     }

@@ -64,6 +64,13 @@ class RepoCard extends StatelessWidget {
                     icon: AppIcons.builds,
                     onSelected: () => onAction(RepoAction.build),
                   ),
+                  if (repo.info.state == RepoState.building)
+                    DetailActionItem(
+                      label: 'Cancel build',
+                      icon: AppIcons.canceled,
+                      destructive: true,
+                      onSelected: () => onAction(RepoAction.cancelBuild),
+                    ),
                 ],
               ),
             ],
@@ -85,4 +92,4 @@ class RepoCard extends StatelessWidget {
 }
 
 /// Actions available for a repo.
-enum RepoAction { clone, pull, build }
+enum RepoAction { clone, pull, build, cancelBuild }

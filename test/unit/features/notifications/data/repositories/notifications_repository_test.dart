@@ -155,5 +155,68 @@ void main() {
       expect(request.type, 'GetUpdate');
       expect(request.params, <String, dynamic>{'id': 'update-1'});
     });
+
+    test('getAlert sends GetAlert and parses alert', () async {
+      when(() => client.read(any())).thenAnswer(
+        (_) async => <String, dynamic>{
+          'id': 'alert-42',
+          'ts': 1700000000000,
+          'resolved': false,
+          'level': 'CRITICAL',
+          'data': <String, dynamic>{
+            'type': 'ServerUnreachable',
+            'data': <String, dynamic>{'name': 'prod-1'},
+          },
+        },
+      );
+
+      final alert = _rightOrFail(await repository.getAlert('alert-42'));
+
+      expect(alert.id, 'alert-42');
+      expect(alert.level, SeverityLevel.critical);
+      final request = capturedRead();
+      expect(request.type, 'GetAlert');
+      expect(request.params, <String, dynamic>{'id': 'alert-42'});
+    });
+
+    test('closeAlert sends CloseAlert via write', () async {
+      when(
+        () => client.write(any()),
+      ).thenAnswer((_) async => <String, dynamic>{});
+
+      _rightOrFail(await repository.closeAlert('alert-42'));
+
+      final request =
+          verify(() => client.write(captureAny())).captured.single
+              as RpcRequest<dynamic>;
+      expect(request.type, 'CloseAlert');
+      expect(request.params, <String, dynamic>{'id': 'alert-42'});
+    });
+
+    test('sendAlert sends SendAlert via execute with wire level', () async {
+      when(
+        () => client.execute(any()),
+      ).thenAnswer((_) async => <String, dynamic>{});
+
+      _rightOrFail(
+        await repository.sendAlert(
+          level: SeverityLevel.warning,
+          message: 'Maintenance starting',
+          details: 'Expected 5 minutes',
+          alerters: const ['slack-ops'],
+        ),
+      );
+
+      final request =
+          verify(() => client.execute(captureAny())).captured.single
+              as RpcRequest<dynamic>;
+      expect(request.type, 'SendAlert');
+      expect(request.params, <String, dynamic>{
+        'level': 'WARNING',
+        'message': 'Maintenance starting',
+        'details': 'Expected 5 minutes',
+        'alerters': ['slack-ops'],
+      });
+    });
   });
 }

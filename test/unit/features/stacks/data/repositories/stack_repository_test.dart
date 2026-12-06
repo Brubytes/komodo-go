@@ -389,6 +389,55 @@ void main() {
         });
         verifyNever(() => client.execute(any()));
       });
+
+      test('unpauseStack sends UnpauseStack with stack and services', () async {
+        when(
+          () => client.execute(any()),
+        ).thenAnswer((_) async => <String, dynamic>{});
+
+        final result = await repository.unpauseStack(
+          'stack-1',
+          services: const ['web'],
+        );
+
+        _rightOrFail(result);
+
+        final request = capturedExecute();
+        expect(request.type, 'UnpauseStack');
+        expect(request.params, <String, dynamic>{
+          'stack': 'stack-1',
+          'services': ['web'],
+        });
+      });
+
+      test(
+        'runStackService sends RunStackService and omits null optional fields',
+        () async {
+          when(
+            () => client.execute(any()),
+          ).thenAnswer((_) async => <String, dynamic>{});
+
+          final result = await repository.runStackService(
+            stackIdOrName: 'stack-1',
+            service: 'worker',
+            command: const ['sh', '-c', 'echo hi'],
+            noDeps: true,
+            pull: false,
+          );
+
+          _rightOrFail(result);
+
+          final request = capturedExecute();
+          expect(request.type, 'RunStackService');
+          expect(request.params, <String, dynamic>{
+            'stack': 'stack-1',
+            'service': 'worker',
+            'command': ['sh', '-c', 'echo hi'],
+            'no_deps': true,
+            'pull': false,
+          });
+        },
+      );
     });
 
     group('failure mapping', () {

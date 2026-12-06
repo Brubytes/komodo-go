@@ -267,6 +267,16 @@ class StackRepository {
     });
   }
 
+  Future<Either<Failure, void>> unpauseStack(
+    String stackIdOrName, {
+    List<String> services = const [],
+  }) async {
+    return _executeAction('UnpauseStack', <String, dynamic>{
+      'stack': stackIdOrName,
+      'services': services,
+    });
+  }
+
   Future<Either<Failure, void>> startStack(
     String stackIdOrName, {
     List<String> services = const [],
@@ -296,6 +306,39 @@ class StackRepository {
     return _executeAction('DestroyStack', <String, dynamic>{
       'stack': stackIdOrName,
       'services': services,
+    });
+  }
+
+  /// Runs a one-time command against a service (`docker compose run`).
+  Future<Either<Failure, void>> runStackService({
+    required String stackIdOrName,
+    required String service,
+    List<String>? command,
+    bool? noTty,
+    bool? noDeps,
+    bool? detach,
+    bool? servicePorts,
+    Map<String, String>? env,
+    String? workdir,
+    String? user,
+    String? entrypoint,
+    bool? pull,
+  }) async {
+    return _executeAction('RunStackService', <String, dynamic>{
+      'stack': stackIdOrName,
+      'service': service,
+      if (command != null && command.isNotEmpty) 'command': command,
+      'no_tty': ?noTty,
+      'no_deps': ?noDeps,
+      'detach': ?detach,
+      'service_ports': ?servicePorts,
+      if (env != null && env.isNotEmpty) 'env': env,
+      if (workdir != null && workdir.trim().isNotEmpty)
+        'workdir': workdir.trim(),
+      if (user != null && user.trim().isNotEmpty) 'user': user.trim(),
+      if (entrypoint != null && entrypoint.trim().isNotEmpty)
+        'entrypoint': entrypoint.trim(),
+      'pull': ?pull,
     });
   }
 

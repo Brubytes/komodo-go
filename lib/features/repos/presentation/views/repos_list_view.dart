@@ -84,6 +84,7 @@ Future<void> _handleAction(
     RepoAction.clone => actions.clone(repoId),
     RepoAction.pull => actions.pull(repoId),
     RepoAction.build => actions.buildRepo(repoId),
+    RepoAction.cancelBuild => actions.cancelBuild(repoId),
   };
 
   if (context.mounted) {

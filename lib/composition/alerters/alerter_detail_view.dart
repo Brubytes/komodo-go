@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -95,7 +97,22 @@ class _AlerterDetailViewState extends ConsumerState<AlerterDetailView>
         if (didPop) hideDirtySnackBar();
       },
       child: Scaffold(
-        appBar: MainAppBar(title: title, icon: AppIcons.notifications),
+        appBar: MainAppBar(
+          title: title,
+          icon: AppIcons.notifications,
+          actions: [
+            IconButton(
+              key: const ValueKey('alerter_detail_test_button'),
+              tooltip: 'Send test alert',
+              icon: const Icon(AppIcons.send),
+              onPressed: actionsState.isLoading || alerterAsync.value == null
+                  ? null
+                  : () => unawaited(
+                      _testAlerter(context, alerterAsync.value!.id),
+                    ),
+            ),
+          ],
+        ),
         body: AsyncContent<AlerterDetail?>(
           value: alerterAsync,
           fill: true,
@@ -400,6 +417,18 @@ class _AlerterDetailViewState extends ConsumerState<AlerterDetailView>
     );
     if (!mounted) return;
     if (next != null) setState(() => _maintenanceWindows = next);
+  }
+
+  Future<void> _testAlerter(BuildContext context, String alerterId) async {
+    final ok = await ref
+        .read(alerterActionsProvider.notifier)
+        .test(idOrName: alerterId);
+    if (!context.mounted) return;
+    AppSnackBar.show(
+      context,
+      ok ? 'Test triggered' : 'Failed to trigger test',
+      tone: ok ? AppSnackBarTone.success : AppSnackBarTone.error,
+    );
   }
 
   Future<void> _save(BuildContext context) async {

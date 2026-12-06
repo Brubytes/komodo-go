@@ -326,7 +326,35 @@ class _StackDetailViewState extends PollingRouteAwareState<StackDetailView>
                             : Column(
                                 children: [
                                   for (final service in services) ...[
-                                    StackServiceCard(service: service),
+                                    () {
+                                      final serverId =
+                                          (stackAsync.value?.config.serverId ??
+                                                  listItem?.info.serverId ??
+                                                  '')
+                                              .trim();
+                                      final containerName =
+                                          service.container?.name.trim() ?? '';
+                                      return StackServiceCard(
+                                        service: service,
+                                        onAction: (action) => unawaited(
+                                          _handleServiceAction(
+                                            service.service,
+                                            action,
+                                          ),
+                                        ),
+                                        onOpenContainer:
+                                            serverId.isNotEmpty &&
+                                                containerName.isNotEmpty
+                                            ? () => unawaited(
+                                                context.push(
+                                                  '${AppRoutes.containers}/'
+                                                  '${Uri.encodeComponent(serverId)}/'
+                                                  '${Uri.encodeComponent(containerName)}',
+                                                ),
+                                              )
+                                            : null,
+                                      );
+                                    }(),
                                     const Gap(AppSpacing.md),
                                   ],
                                 ],
@@ -598,11 +626,88 @@ class _StackDetailViewState extends PollingRouteAwareState<StackDetailView>
       StackAction.pullImages => actions.pullImages(stackId),
       StackAction.restart => actions.restart(stackId),
       StackAction.pause => actions.pause(stackId),
+      StackAction.unpause => actions.unpause(stackId),
       StackAction.start => actions.start(stackId),
       StackAction.stop => actions.stop(stackId),
       StackAction.destroy => actions.destroy(stackId),
     };
     if (!mounted) return;
+    _showStackActionResult(success: success);
+  }
+
+  Future<void> _handleServiceAction(
+    String serviceName,
+    StackServiceAction action,
+  ) async {
+    final stackId = widget.stackId;
+    final actions = ref.read(stackActionsProvider.notifier);
+
+    if (action == StackServiceAction.run) {
+      final request = await _showRunServiceDialog(serviceName);
+      if (request == null || !mounted) return;
+      final success = await actions.runService(
+        stackIdOrName: stackId,
+        service: serviceName,
+        command: request.command,
+        noDeps: request.noDeps,
+        detach: request.detach,
+        pull: request.pull,
+      );
+      if (!mounted) return;
+      _showStackActionResult(success: success);
+      return;
+    }
+
+    if (action == StackServiceAction.stop) {
+      final confirmed = await confirmDestructive(
+        context,
+        title: 'Stop $serviceName?',
+        message: 'This stops the "$serviceName" service container. Continue?',
+        confirmLabel: 'Stop',
+      );
+      if (!confirmed || !mounted) return;
+    }
+    if (action == StackServiceAction.destroy) {
+      final confirmed = await confirmDestructive(
+        context,
+        title: 'Destroy $serviceName?',
+        message:
+            'This removes the container for service "$serviceName". Continue?',
+        confirmLabel: 'Destroy',
+      );
+      if (!confirmed || !mounted) return;
+    }
+
+    final services = [serviceName];
+    final success = await switch (action) {
+      StackServiceAction.deploy => actions.deploy(stackId, services: services),
+      StackServiceAction.pull => actions.pullImages(
+        stackId,
+        services: services,
+      ),
+      StackServiceAction.start => actions.start(stackId, services: services),
+      StackServiceAction.restart => actions.restart(
+        stackId,
+        services: services,
+      ),
+      StackServiceAction.pause => actions.pause(stackId, services: services),
+      StackServiceAction.unpause => actions.unpause(
+        stackId,
+        services: services,
+      ),
+      StackServiceAction.stop => actions.stop(stackId, services: services),
+      StackServiceAction.destroy => actions.destroy(
+        stackId,
+        services: services,
+      ),
+      StackServiceAction.run => Future<bool>.value(false),
+    };
+    if (!mounted) return;
+    _showStackActionResult(success: success);
+  }
+
+  void _showStackActionResult({required bool success}) {
+    final stackId = widget.stackId;
     final actionError = ref.read(stackActionsProvider).asError?.error;
     final actionErrorMessage = actionError is String
         ? actionError.trim()
@@ -625,6 +730,14 @@ class _StackDetailViewState extends PollingRouteAwareState<StackDetailView>
           ? 'Action failed: $actionErrorMessage'
           : 'Action failed. Please try again.',
       tone: success ? AppSnackBarTone.success : AppSnackBarTone.error,
+    );
+  }
+
+  Future<_RunServiceRequest?> _showRunServiceDialog(String serviceName) {
+    return showDialog<_RunServiceRequest>(
+      context: context,
+      animationStyle: AppMotion.dialogStyle(context),
+      builder: (dialogContext) => _RunServiceDialog(serviceName: serviceName),
     );
   }
 
@@ -776,4 +889,148 @@ class _StackDetailViewState extends PollingRouteAwareState<StackDetailView>
     }
     return false;
   }
+}
+
+class _RunServiceRequest {
+  const _RunServiceRequest({
+    this.command,
+    this.noDeps = true,
+    this.detach = false,
+    this.pull = false,
+  });
+
+  final List<String>? command;
+  final bool noDeps;
+  final bool detach;
+  final bool pull;
+}
+
+class _RunServiceDialog extends StatefulWidget {
+  const _RunServiceDialog({required this.serviceName});
+
+  final String serviceName;
+
+  @override
+  State<_RunServiceDialog> createState() => _RunServiceDialogState();
+}
+
+class _RunServiceDialogState extends State<_RunServiceDialog> {
+  final _commandController = TextEditingController();
+  var _noDeps = true;
+  var _detach = false;
+  var _pull = false;
+
+  @override
+  void dispose() {
+    _commandController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text('Run ${widget.serviceName}'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TextField(
+              key: const ValueKey('stack_run_service_command'),
+              controller: _commandController,
+              decoration: const InputDecoration(
+                labelText: 'Command (optional)',
+                hintText: 'e.g. sh -c "echo hello"',
+              ),
+              textInputAction: TextInputAction.done,
+            ),
+            const Gap(AppSpacing.sm),
+            SwitchListTile.adaptive(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('No dependencies (--no-deps)'),
+              value: _noDeps,
+              onChanged: (value) => setState(() => _noDeps = value),
+            ),
+            SwitchListTile.adaptive(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Pull image first'),
+              value: _pull,
+              onChanged: (value) => setState(() => _pull = value),
+            ),
+            SwitchListTile.adaptive(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Run detached'),
+              value: _detach,
+              onChanged: (value) => setState(() => _detach = value),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () {
+            final parsed = _splitCommandArgs(_commandController.text);
+            Navigator.of(context).pop(
+              _RunServiceRequest(
+                command: parsed.isEmpty ? null : parsed,
+                noDeps: _noDeps,
+                detach: _detach,
+                pull: _pull,
+              ),
+            );
+          },
+          child: const Text('Run'),
+        ),
+      ],
+    );
+  }
+}
+
+/// Splits a shell-like command string into arguments, preserving quoted spans.
+List<String> _splitCommandArgs(String input) {
+  final args = <String>[];
+  final current = StringBuffer();
+  String? quote;
+  var escaping = false;
+
+  for (var i = 0; i < input.length; i++) {
+    final ch = input[i];
+    if (escaping) {
+      current.write(ch);
+      escaping = false;
+      continue;
+    }
+    if (ch == r'\' && quote != "'") {
+      escaping = true;
+      continue;
+    }
+    if (quote != null) {
+      if (ch == quote) {
+        quote = null;
+      } else {
+        current.write(ch);
+      }
+      continue;
+    }
+    if (ch == '"' || ch == "'") {
+      quote = ch;
+      continue;
+    }
+    if (ch.trim().isEmpty) {
+      if (current.isNotEmpty) {
+        args.add(current.toString());
+        current.clear();
+      }
+      continue;
+    }
+    current.write(ch);
+  }
+  if (current.isNotEmpty) {
+    args.add(current.toString());
+  }
+  return args;
 }

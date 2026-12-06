@@ -1,18 +1,22 @@
 import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:komodo_go/core/platform/app_version.dart';
 import 'package:komodo_go/core/theme/app_tokens.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
+import 'package:komodo_go/core/widgets/detail/detail_pills.dart';
 import 'package:komodo_go/core/widgets/main_app_bar.dart';
 import 'package:komodo_go/core/widgets/surfaces/app_card_surface.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-class CreditsView extends StatelessWidget {
+class CreditsView extends ConsumerWidget {
   const CreditsView({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
+    final appVersion = ref.watch(appVersionProvider).value;
 
     return Scaffold(
       appBar: const MainAppBar(
@@ -56,12 +60,24 @@ class CreditsView extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            'Komodo Go',
-                            style: textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: -0.2,
-                            ),
+                          Row(
+                            children: [
+                              Text(
+                                'Komodo Go',
+                                style: textTheme.titleMedium?.copyWith(
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: -0.2,
+                                ),
+                              ),
+                              if (appVersion != null &&
+                                  appVersion.display.isNotEmpty) ...[
+                                const Gap(AppSpacing.sm),
+                                TextPill(
+                                  key: const ValueKey('credits_app_version'),
+                                  label: appVersion.display,
+                                ),
+                              ],
+                            ],
                           ),
                           const Gap(AppSpacing.xxs),
                           Text(

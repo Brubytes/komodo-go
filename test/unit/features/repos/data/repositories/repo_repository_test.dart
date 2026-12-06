@@ -104,6 +104,7 @@ void main() {
         'CloneRepo': () => repository.cloneRepo('repo-1'),
         'PullRepo': () => repository.pullRepo('repo-1'),
         'BuildRepo': () => repository.buildRepo('repo-1'),
+        'CancelRepoBuild': () => repository.cancelRepoBuild('repo-1'),
       };
 
       for (final entry in actions.entries) {

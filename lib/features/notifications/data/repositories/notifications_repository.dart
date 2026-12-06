@@ -58,6 +58,60 @@ class NotificationsRepository {
     });
   }
 
+  /// Fetches a single alert by id (`GetAlert`).
+  Future<Either<Failure, Alert>> getAlert(String id) async {
+    return apiCall(
+      () async {
+        final response = await _client.read(
+          RpcRequest(type: 'GetAlert', params: <String, dynamic>{'id': id}),
+        );
+        return Alert.fromJson(
+          (response as Map<dynamic, dynamic>).cast<String, dynamic>(),
+        );
+      },
+      onApiException: (e) {
+        if (e.isUnauthorized) return const Failure.auth();
+        if (e.isNotFound) {
+          return const Failure.server(message: 'Alert not found');
+        }
+        return Failure.server(message: e.message, statusCode: e.statusCode);
+      },
+    );
+  }
+
+  /// Closes / resolves an alert (`CloseAlert`, admin only).
+  Future<Either<Failure, void>> closeAlert(String id) async {
+    return apiCall(() async {
+      await _client.write(
+        RpcRequest(type: 'CloseAlert', params: <String, dynamic>{'id': id}),
+      );
+      return;
+    });
+  }
+
+  /// Sends a custom alert to configured alerters (`SendAlert`).
+  Future<Either<Failure, void>> sendAlert({
+    required SeverityLevel level,
+    required String message,
+    String details = '',
+    List<String> alerters = const <String>[],
+  }) async {
+    return apiCall(() async {
+      await _client.execute(
+        RpcRequest(
+          type: 'SendAlert',
+          params: <String, dynamic>{
+            'level': level.apiValue,
+            'message': message,
+            'details': details,
+            'alerters': alerters,
+          },
+        ),
+      );
+      return;
+    });
+  }
+
   Future<Either<Failure, UpdatesPage>> listUpdates({
     required int page,
     Map<String, dynamic>? query,

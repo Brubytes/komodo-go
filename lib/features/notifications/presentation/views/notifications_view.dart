@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -13,6 +15,7 @@ import 'package:komodo_go/features/notifications/presentation/providers/alerts_p
 import 'package:komodo_go/features/notifications/presentation/providers/notifications_tab_provider.dart';
 import 'package:komodo_go/features/notifications/presentation/providers/updates_provider.dart';
 import 'package:komodo_go/features/notifications/presentation/views/notifications/notifications_sections.dart';
+import 'package:komodo_go/features/notifications/presentation/views/notifications/send_alert_sheet.dart';
 
 class NotificationsView extends ConsumerStatefulWidget {
   const NotificationsView({
@@ -146,6 +149,14 @@ class _NotificationsViewState extends ConsumerState<NotificationsView>
         title: 'Notifications',
         icon: AppIcons.notifications,
         showBottomBorder: false,
+        actions: [
+          IconButton(
+            key: const ValueKey('notifications_send_alert_button'),
+            tooltip: 'Send custom alert',
+            icon: const Icon(AppIcons.send),
+            onPressed: () => unawaited(SendAlertSheet.show(context)),
+          ),
+        ],
         bottom: AppSegmentedTabBar(
           controller: _tabController,
           segments: [
