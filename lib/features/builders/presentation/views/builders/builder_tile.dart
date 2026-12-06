@@ -3,11 +3,13 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:komodo_go/core/providers/dio_provider.dart';
+import 'package:komodo_go/core/router/app_router.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
 import 'package:komodo_go/core/ui/app_snack_bar.dart';
 import 'package:komodo_go/core/widgets/detail/detail_action_bar.dart';
 import 'package:komodo_go/core/widgets/detail/detail_pills.dart';
 import 'package:komodo_go/core/widgets/dialogs/confirm_destructive_dialog.dart';
+import 'package:komodo_go/core/widgets/layout/list_detail_layout.dart';
 import 'package:komodo_go/core/widgets/resource_list/resource_card.dart';
 import 'package:komodo_go/core/widgets/resource_list/resource_card_support.dart';
 import 'package:komodo_go/features/builders/data/models/builder_list_item.dart';
@@ -47,7 +49,12 @@ class BuilderTile extends ConsumerWidget {
         DetailActionGroup(
           items: [
             DetailActionItem(
-              label: 'Edit',
+              label: 'Open details',
+              icon: AppIcons.factory,
+              onSelected: () => _openDetail(context),
+            ),
+            DetailActionItem(
+              label: 'Quick edit',
               icon: AppIcons.edit,
               onSelected: () => unawaited(_editConfig(context, ref)),
             ),
@@ -60,7 +67,13 @@ class BuilderTile extends ConsumerWidget {
           ],
         ),
       ],
-      onTap: () => unawaited(_editConfig(context, ref)),
+      onTap: () => _openDetail(context),
+    );
+  }
+
+  void _openDetail(BuildContext context) {
+    context.openDetail(
+      '${AppRoutes.komodoBuilders}/${Uri.encodeComponent(item.id)}',
     );
   }
 

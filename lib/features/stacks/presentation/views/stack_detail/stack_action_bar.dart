@@ -96,6 +96,11 @@ class StackActionBar extends StatelessWidget {
           maintenance: [
             ResourceMenuItems.pullImages(call(StackAction.pullImages)),
             ResourceMenuItems.checkUpdates(call(StackAction.checkUpdates)),
+            DetailActionItem(
+              label: 'Refresh cache',
+              icon: AppIcons.refresh,
+              onSelected: call(StackAction.refreshCache),
+            ),
             ResourceMenuItems.deployIfChanged(
               call(StackAction.deployIfChanged),
             ),

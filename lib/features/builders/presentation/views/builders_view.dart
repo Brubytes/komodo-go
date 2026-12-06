@@ -7,6 +7,7 @@ import 'package:komodo_go/core/ui/app_motion.dart';
 import 'package:komodo_go/core/widgets/async/action_busy_overlay.dart';
 import 'package:komodo_go/core/widgets/async/async_content.dart';
 import 'package:komodo_go/core/widgets/async/refresh_helpers.dart';
+import 'package:komodo_go/core/widgets/layout/list_detail_layout.dart';
 import 'package:komodo_go/core/widgets/main_app_bar.dart';
 import 'package:komodo_go/core/widgets/resource_list/resource_card_support.dart';
 import 'package:komodo_go/features/builders/data/models/builder_list_item.dart';
@@ -15,7 +16,10 @@ import 'package:komodo_go/features/builders/presentation/views/builders/builder_
 import 'package:komodo_go/features/builders/presentation/views/builders/builders_view_states.dart';
 
 class BuildersView extends ConsumerStatefulWidget {
-  const BuildersView({super.key});
+  const BuildersView({this.selectedId, super.key});
+
+  /// Id of the builder open in the detail pane, highlighted in the list.
+  final String? selectedId;
 
   @override
   ConsumerState<BuildersView> createState() => _BuildersViewState();
@@ -58,7 +62,10 @@ class _BuildersViewState extends ConsumerState<BuildersView> {
                   separatorBuilder: (_, _) => const Gap(12),
                   itemBuilder: (context, index) => _intro.wrap(
                     index,
-                    BuilderTile(item: items[index]),
+                    SelectionHighlight(
+                      selected: items[index].id == widget.selectedId,
+                      child: BuilderTile(item: items[index]),
+                    ),
                     id: items[index].id,
                   ),
                 );

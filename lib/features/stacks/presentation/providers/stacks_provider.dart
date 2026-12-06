@@ -297,6 +297,11 @@ class StackActions extends _$StackActions {
     positive: true,
   );
 
+  Future<bool> refreshCache(String stackIdOrName) => _executeAction(
+    (repo) => repo.refreshStackCache(stackIdOrName),
+    positive: true,
+  );
+
   Future<bool> writeStackFileContents({
     required String stackIdOrName,
     required String filePath,

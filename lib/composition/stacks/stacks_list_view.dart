@@ -150,6 +150,7 @@ Future<void> _handleStackAction(
 
   final success = await switch (action) {
     StackAction.checkUpdates => Future<bool>.value(false),
+    StackAction.refreshCache => actions.refreshCache(stackId),
     StackAction.deployIfChanged => actions.deployIfChanged(stackId),
     StackAction.redeploy => actions.deploy(stackId),
     StackAction.pullImages => actions.pullImages(stackId),

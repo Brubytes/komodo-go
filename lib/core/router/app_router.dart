@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:komodo_go/composition/alerters/alerter_detail_view.dart';
+import 'package:komodo_go/composition/builders/builder_detail_view.dart';
 import 'package:komodo_go/composition/builds/build_detail_view.dart';
 import 'package:komodo_go/composition/containers/containers_provider.dart';
 import 'package:komodo_go/composition/containers/containers_view.dart';
@@ -606,6 +607,21 @@ GoRouter appRouter(Ref ref) {
                     path: 'komodo/builders',
                     location: AppRoutes.komodoBuilders,
                     page: const BuildersView(),
+                    routes: [
+                      GoRoute(
+                        path: ':id',
+                        pageBuilder: (context, state) {
+                          final id = state.pathParameters['id']!;
+                          return _splitPage(
+                            state,
+                            list: BuildersView(selectedId: id),
+                            detail: BuilderDetailView(builderIdOrName: id),
+                            icon: AppIcons.factory,
+                            label: 'Select a builder',
+                          );
+                        },
+                      ),
+                    ],
                   ),
                   _settingsRoute(
                     path: 'komodo/alerters',

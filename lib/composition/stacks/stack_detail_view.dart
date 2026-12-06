@@ -598,6 +598,22 @@ class _StackDetailViewState extends PollingRouteAwareState<StackDetailView>
       );
       return;
     }
+    if (action == StackAction.refreshCache) {
+      final ok = await actions.refreshCache(stackId);
+      if (!mounted) return;
+      if (ok) {
+        ref
+          ..invalidate(stackDetailProvider(stackId))
+          ..invalidate(stackServicesProvider(stackId))
+          ..invalidate(stacksProvider);
+      }
+      AppSnackBar.show(
+        context,
+        ok ? 'Stack cache refreshed.' : 'Failed to refresh stack cache.',
+        tone: ok ? AppSnackBarTone.success : AppSnackBarTone.error,
+      );
+      return;
+    }
     if (action == StackAction.stop) {
       final confirmed = await confirmDestructive(
         context,
@@ -621,6 +637,7 @@ class _StackDetailViewState extends PollingRouteAwareState<StackDetailView>
 
     final success = await switch (action) {
       StackAction.checkUpdates => Future<bool>.value(false),
+      StackAction.refreshCache => Future<bool>.value(false),
       StackAction.deployIfChanged => actions.deployIfChanged(stackId),
       StackAction.redeploy => actions.deploy(stackId),
       StackAction.pullImages => actions.pullImages(stackId),

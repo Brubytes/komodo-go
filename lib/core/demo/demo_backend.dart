@@ -567,9 +567,12 @@ final List<Map<String, dynamic>> _builders = [
     instanceType: null,
     tags: ['Production'],
     config: <String, dynamic>{
-      'Url': <String, dynamic>{
-        'address': 'https://builders.example.com',
+      'type': 'Url',
+      'params': <String, dynamic>{
+        'address': 'https://builders.example.com:8120',
         'passkey': 'demo-passkey',
+        'periphery_public_key': 'ed25519-demo-pub-key',
+        'insecure_tls': false,
       },
     },
   ),
@@ -580,24 +583,54 @@ final List<Map<String, dynamic>> _builders = [
     instanceType: null,
     tags: ['Staging'],
     config: <String, dynamic>{
-      'Server': <String, dynamic>{'server_id': 'server-3'},
+      'type': 'Server',
+      'params': <String, dynamic>{
+        'server_ids': ['server-3'],
+      },
     },
   ),
   _builderListItem(
     id: 'builder-3',
     name: 'AWS Build Pool',
     builderType: 'Aws',
-    instanceType: 't3.medium',
-    tags: ['Experimental'],
+    instanceType: 'c6i.large',
+    tags: ['Production'],
     config: <String, dynamic>{
-      'Aws': <String, dynamic>{
-        'region': 'us-east-1',
-        'instance_type': 't3.medium',
+      'type': 'Aws',
+      'params': <String, dynamic>{
+        'region': 'eu-central-1',
+        'instance_type': 'c6i.large',
         'volume_gb': 50,
-        'port': 2376,
+        'ami_id': 'ami-0a1b2c3d4e5f60708',
+        'subnet_id': 'subnet-09f8e7d6c5b4a3210',
+        'security_group_ids': ['sg-0123456789abcdef0', 'sg-0fedcba9876543210'],
+        'key_pair_name': 'komodo-builders-eu',
+        'user_data': '#!/bin/bash\nset -euo pipefail\ndocker info',
+        'port': 8120,
         'use_https': true,
         'assign_public_ip': true,
         'use_public_ip': false,
+        'periphery_public_key': 'ed25519-aws-builder-pub',
+        'insecure_tls': false,
+        'secrets': ['NPM_TOKEN', 'GHCR_PAT'],
+        'git_providers': [
+          {
+            'domain': 'github.com',
+            'https': true,
+            'accounts': [
+              {'username': 'komodo-bot'},
+            ],
+          },
+        ],
+        'image_registries': [
+          {
+            'domain': 'ghcr.io',
+            'accounts': [
+              {'username': 'komodo-bot'},
+            ],
+            'organizations': ['brubytes'],
+          },
+        ],
       },
     },
   ),
@@ -1484,17 +1517,34 @@ class DemoBackend {
         final id = params['id']?.toString() ?? '';
         _builders.removeWhere((b) => b['id'] == id);
         return <String, dynamic>{};
+      case 'RefreshStackCache':
+        return <String, dynamic>{};
+
       case 'UpdateBuilder':
         final id = params['id']?.toString() ?? '';
         final config = params['config'];
         final index = _builders.indexWhere((b) => b['id'] == id);
         if (index != -1 && config is Map) {
+          final cfgMap = config.map((k, v) => MapEntry(k.toString(), v));
+          final existingInfo = _builders[index]['info'];
+          final infoMap = existingInfo is Map
+              ? existingInfo.map((k, v) => MapEntry(k.toString(), v))
+              : <String, dynamic>{};
+          final nextType = cfgMap['type']?.toString();
+          final nextParams = cfgMap['params'];
+          if (nextType != null && nextType.isNotEmpty) {
+            infoMap['builder_type'] = nextType;
+            infoMap['instance_type'] = nextParams is Map
+                ? nextParams['instance_type']
+                : null;
+          }
           _builders[index] = {
             ..._builders[index],
-            'config': config.map((k, v) => MapEntry(k.toString(), v)),
+            'info': infoMap,
+            'config': cfgMap,
           };
         }
-        return <String, dynamic>{};
+        return _builderDetail(id: id);
 
       case 'RenameAlerter':
         final id = params['id']?.toString() ?? '';
@@ -1958,6 +2008,15 @@ Map<String, dynamic> _stackDetail({required String? id}) {
       'git_https': true,
       'git_account': 'demo',
       'skip_secret_interp': false,
+      'build_extra_args': <String>['--pull'],
+      'pre_deploy': <String, dynamic>{
+        'path': '.',
+        'command': './scripts/pre-deploy.sh',
+      },
+      'post_deploy': <String, dynamic>{
+        'path': '.',
+        'command': './scripts/verify-health.sh',
+      },
     },
     'info': <String, dynamic>{
       'missing_files': <String>[],
@@ -2637,13 +2696,16 @@ Map<String, dynamic> _syncDetail({required String? id}) {
       'webhook_enabled': false,
       'webhook_secret': '',
       'files_on_host': false,
-      'resource_path': <String>['resources'],
+      'resource_path': <String>[
+        'resources/stacks.toml',
+        'resources/variables.toml',
+      ],
       'managed': true,
       'delete': false,
       'include_resources': true,
       'match_tags': <String>[],
       'include_variables': true,
-      'include_user_groups': false,
+      'include_user_groups': true,
       'pending_alert': false,
       'file_contents': '',
     },
@@ -2652,8 +2714,61 @@ Map<String, dynamic> _syncDetail({required String? id}) {
       'last_sync_hash': 'abc123',
       'last_sync_message': 'Demo sync',
       'pending_error': null,
-      'pending_hash': null,
-      'pending_message': null,
+      'pending_hash': 'f4a9c21',
+      'pending_message': 'Update production variables and ops group',
+      'resource_updates': <Map<String, dynamic>>[
+        {
+          'target': {'type': 'Stack', 'id': 'stack-1'},
+          'data': {
+            'type': 'Update',
+            'data': {
+              'name': 'Core Platform',
+              'current': 'auto_pull = false\nrun_build = false',
+              'proposed': 'auto_pull = true\nrun_build = true',
+            },
+          },
+        },
+      ],
+      'variable_updates': <Map<String, dynamic>>[
+        {
+          'type': 'Update',
+          'data': {
+            'name': 'API_LOG_LEVEL',
+            'current': '[[variable]]\nname = "API_LOG_LEVEL"\nvalue = "info"',
+            'proposed': '[[variable]]\nname = "API_LOG_LEVEL"\nvalue = "warn"',
+          },
+        },
+        {
+          'type': 'Create',
+          'data': {
+            'name': 'OTEL_ENDPOINT',
+            'proposed': '[[variable]]\nname = "OTEL_ENDPOINT"\nvalue = "https://otel.internal:4317"',
+          },
+        },
+      ],
+      'user_group_updates': <Map<String, dynamic>>[
+        {
+          'type': 'Update',
+          'data': {
+            'name': 'platform-ops',
+            'current':
+                '[[user_group]]\nname = "platform-ops"\nusers = ["alice"]',
+            'proposed': '[[user_group]]\nname = "platform-ops"\nusers = ["alice", "bob"]',
+          },
+        },
+      ],
+      'remote_contents': <Map<String, dynamic>>[
+        {
+          'resource_path': 'resources/stacks.toml',
+          'path': 'stacks.toml',
+          'contents': '[[stack]]\nname = "Core Platform"\n[stack.config]\nauto_pull = true\nrun_build = true\n',
+        },
+        {
+          'resource_path': 'resources/variables.toml',
+          'path': 'variables.toml',
+          'contents': '[[variable]]\nname = "API_LOG_LEVEL"\nvalue = "warn"\n\n[[variable]]\nname = "OTEL_ENDPOINT"\nvalue = "https://otel.internal:4317"\n',
+        },
+      ],
     },
   };
 }
