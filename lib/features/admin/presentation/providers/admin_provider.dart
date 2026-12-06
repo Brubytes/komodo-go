@@ -3,7 +3,6 @@ import 'package:komodo_go/core/error/failures.dart';
 import 'package:komodo_go/core/error/provider_error.dart';
 import 'package:komodo_go/features/admin/data/models/admin_models.dart';
 import 'package:komodo_go/features/admin/data/repositories/admin_repository.dart';
-import 'package:komodo_go/shared/resources/providers/resource_action_executor.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'admin_provider.g.dart';
@@ -176,15 +175,14 @@ class AdminActions extends _$AdminActions {
     return result.fold(
       (failure) {
         state = AsyncValue.error(failure.displayMessage, StackTrace.current);
-        ref.recordReviewOutcome(succeeded: false, positive: true);
         return null;
       },
       (value) {
         state = const AsyncValue.data(null);
         onSuccess?.call();
-        ref
-          ..markResourceActivity()
-          ..recordReviewOutcome(succeeded: true, positive: true);
+        // Admin and maintenance actions deliberately do not record
+        // store-review outcomes or mark resource activity: they are not
+        // user-facing resource operations.
         return value;
       },
     );

@@ -17,6 +17,7 @@ import 'package:komodo_go/core/widgets/main_app_bar.dart';
 import 'package:komodo_go/core/widgets/surfaces/app_card_surface.dart';
 import 'package:komodo_go/features/admin/data/models/admin_models.dart';
 import 'package:komodo_go/features/admin/presentation/providers/admin_provider.dart';
+import 'package:komodo_go/features/admin/presentation/widgets/admin_access.dart';
 
 class OnboardingKeysView extends ConsumerWidget {
   const OnboardingKeysView({super.key});
@@ -121,54 +122,50 @@ class OnboardingKeysView extends ConsumerWidget {
               ),
             ),
             const Gap(AppSpacing.sm),
-            AsyncContent<List<OnboardingKey>>(
-              value: keysAsync,
-              errorTitle: 'Could not load onboarding keys',
-              onRetry: () => ref.invalidate(onboardingKeysProvider),
-              skeletonBuilder: (_) => const DetailTabSkeleton(count: 2),
-              builder: (context, keys) {
-                if (keys.isEmpty) {
-                  return AppCardSurface(
-                    child: Row(
+            adminRequiredNoticeFor(keysAsync) ??
+                AsyncContent<List<OnboardingKey>>(
+                  value: keysAsync,
+                  errorTitle: 'Could not load onboarding keys',
+                  onRetry: () => ref.invalidate(onboardingKeysProvider),
+                  skeletonBuilder: (_) => const DetailTabSkeleton(count: 2),
+                  builder: (context, keys) {
+                    if (keys.isEmpty) {
+                      return AppCardSurface(
+                        child: Row(
+                          children: [
+                            Icon(AppIcons.key, color: scheme.onSurfaceVariant),
+                            const Gap(AppSpacing.sm),
+                            Expanded(
+                              child: Text(
+                                'No onboarding keys yet. Tap + to create a Periphery onboarding key.',
+                                style: textTheme.bodyMedium?.copyWith(
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    }
+                    return Column(
                       children: [
-                        Icon(AppIcons.key, color: scheme.onSurfaceVariant),
-                        const Gap(AppSpacing.sm),
-                        Expanded(
-                          child: Text(
-                            'No onboarding keys yet. Tap + to create a Periphery onboarding key.',
-                            style: textTheme.bodyMedium?.copyWith(
-                              color: scheme.onSurfaceVariant,
+                        for (final key in keys) ...[
+                          _OnboardingKeyCard(
+                            item: key,
+                            busy: busy,
+                            onToggle: (enabled) => unawaited(
+                              _toggleKey(context, ref, key, enabled),
+                            ),
+                            onDelete: () => unawaited(
+                              _deleteKey(context, ref, key),
                             ),
                           ),
-                        ),
+                          const Gap(AppSpacing.sm),
+                        ],
                       ],
-                    ),
-                  );
-                }
-                return Column(
-                  children: [
-                    for (final key in keys) ...[
-                      _OnboardingKeyCard(
-                        item: key,
-                        busy: busy,
-                        onToggle: (enabled) => unawaited(
-                          ref
-                              .read(adminActionsProvider.notifier)
-                              .toggleOnboardingKey(
-                                publicKey: key.publicKey,
-                                enabled: enabled,
-                              ),
-                        ),
-                        onDelete: () => unawaited(
-                          _deleteKey(context, ref, key),
-                        ),
-                      ),
-                      const Gap(AppSpacing.sm),
-                    ],
-                  ],
-                );
-              },
-            ),
+                    );
+                  },
+                ),
           ],
         ),
       ),
@@ -201,6 +198,7 @@ class OnboardingKeysView extends ConsumerWidget {
 
     await showDialog<void>(
       context: context,
+      barrierDismissible: false,
       animationStyle: AppMotion.dialogStyle(context),
       builder: (dialogContext) => AlertDialog(
         title: const Text('Onboarding key created'),
@@ -239,6 +237,27 @@ class OnboardingKeysView extends ConsumerWidget {
     );
   }
 
+  Future<void> _toggleKey(
+    BuildContext context,
+    WidgetRef ref,
+    OnboardingKey key,
+    bool enabled,
+  ) async {
+    final ok = await ref
+        .read(adminActionsProvider.notifier)
+        .toggleOnboardingKey(publicKey: key.publicKey, enabled: enabled);
+    if (ok || !context.mounted) return;
+    final err = ref.read(adminActionsProvider).asError?.error;
+    final fallback = enabled
+        ? 'Failed to enable onboarding key'
+        : 'Failed to disable onboarding key';
+    AppSnackBar.show(
+      context,
+      err != null ? 'Failed: $err' : fallback,
+      tone: AppSnackBarTone.error,
+    );
+  }
+
   Future<void> _deleteKey(
     BuildContext context,
     WidgetRef ref,
@@ -269,7 +288,6 @@ class OnboardingKeysView extends ConsumerWidget {
       title: 'Rotate all server keys?',
       message: 'Rotate private/public key pairs for every connected server on this Komodo Core instance?',
       confirmLabel: 'Rotate all',
-      destructive: false,
     );
     if (!confirmed || !context.mounted) return;
     final ok = await ref

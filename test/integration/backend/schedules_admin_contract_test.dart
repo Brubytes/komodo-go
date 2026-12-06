@@ -99,6 +99,19 @@ void main() {
           ),
         );
         try {
+          _expectRight(
+            await adminRepository.updateUserBasePermissions(
+              userId: user.id,
+              createServerPermissions: true,
+              createBuildPermissions: true,
+            ),
+          );
+          final updated = _expectRight(
+            await adminRepository.listUsers(),
+          ).firstWhere((u) => u.id == user.id);
+          expect(updated.createServerPermissions, isTrue);
+          expect(updated.createBuildPermissions, isTrue);
+
           final secret = _expectRight(
             await adminRepository.createApiKeyForServiceUser(
               userId: user.id,

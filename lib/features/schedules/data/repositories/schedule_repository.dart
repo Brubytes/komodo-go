@@ -1,6 +1,7 @@
 import 'package:fpdart/fpdart.dart';
 import 'package:komodo_go/core/api/api_call.dart';
 import 'package:komodo_go/core/api/api_client.dart';
+import 'package:komodo_go/core/api/paginated_read.dart';
 import 'package:komodo_go/core/api/parse_list_lenient.dart';
 import 'package:komodo_go/core/error/failures.dart';
 import 'package:komodo_go/core/providers/dio_provider.dart';
@@ -18,14 +19,15 @@ class ScheduleRepository {
     List<String> tags = const [],
   }) async {
     return apiCall(() async {
-      final response = await _client.read(
-        RpcRequest(
-          type: 'ListSchedules',
-          params: <String, dynamic>{if (tags.isNotEmpty) 'tags': tags},
-        ),
+      // Core 2.3+ paginates ListSchedules (default limit 30), so read every
+      // page; Core 2.2 returns the whole list in one request.
+      final items = await readAllPages(
+        _client,
+        type: 'ListSchedules',
+        params: <String, dynamic>{if (tags.isNotEmpty) 'tags': tags},
       );
       return parseListLenient(
-        response as List<dynamic>? ?? const [],
+        items,
         ScheduleItem.fromJson,
         label: 'ScheduleItem',
       );

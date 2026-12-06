@@ -22,6 +22,12 @@ class LoggingInterceptor extends Interceptor {
     'x-auth-token',
   };
 
+  /// RPC request types whose `params.data` field carries secret material.
+  ///
+  /// Redacted by request type rather than redacting every `data` key, because
+  /// `data` is a common, non-sensitive field name in Komodo payloads.
+  static const _secretDataRequestTypes = <String>{'CreateSwarmSecret'};
+
   @override
   void onRequest(RequestOptions options, RequestInterceptorHandler handler) {
     if (enabled) {
@@ -100,8 +106,30 @@ class LoggingInterceptor extends Interceptor {
     return result;
   }
 
+  /// Returns a copy of [value] with secret fields replaced by `***`.
+  @visibleForTesting
+  Object? sanitizeForLog(Object? value) => _sanitize(value);
+
   Object? _sanitize(Object? value) {
     if (value is Map) {
+      final type = value['type'];
+      final params = value['params'];
+      if (type is String &&
+          _secretDataRequestTypes.contains(type) &&
+          params is Map &&
+          params.containsKey('data')) {
+        return {
+          for (final entry in value.entries)
+            entry.key: entry.key == 'params'
+                ? {
+                    for (final param in params.entries)
+                      param.key: param.key == 'data'
+                          ? '***'
+                          : _sanitizeEntry(param.key, param.value),
+                  }
+                : _sanitizeEntry(entry.key, entry.value),
+        };
+      }
       return {
         for (final entry in value.entries)
           entry.key: _sanitizeEntry(entry.key, entry.value),
@@ -139,6 +167,7 @@ class LoggingInterceptor extends Interceptor {
         lower.contains('api-secret') ||
         lower.contains('api_secret') ||
         lower.contains('credential') ||
+        lower.contains('private') ||
         lower == 'key' ||
         lower == 'value';
   }

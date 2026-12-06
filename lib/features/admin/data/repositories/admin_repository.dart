@@ -111,8 +111,10 @@ class AdminRepository {
           params: <String, dynamic>{
             'user_id': userId,
             'enabled': ?enabled,
-            'create_server_permissions': ?createServerPermissions,
-            'create_build_permissions': ?createBuildPermissions,
+            // The request uses `create_servers` / `create_builds`, unlike
+            // the User document's `create_*_permissions` fields.
+            'create_servers': ?createServerPermissions,
+            'create_builds': ?createBuildPermissions,
           },
         ),
       );

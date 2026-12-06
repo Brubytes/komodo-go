@@ -1208,10 +1208,10 @@ class DemoBackend {
           _demoUsers[idx] = {
             ..._demoUsers[idx],
             if (params.containsKey('enabled')) 'enabled': params['enabled'],
-            if (params.containsKey('create_server_permissions'))
-              'create_server_permissions': params['create_server_permissions'],
-            if (params.containsKey('create_build_permissions'))
-              'create_build_permissions': params['create_build_permissions'],
+            if (params.containsKey('create_servers'))
+              'create_server_permissions': params['create_servers'],
+            if (params.containsKey('create_builds'))
+              'create_build_permissions': params['create_builds'],
           };
         }
         return <String, dynamic>{};

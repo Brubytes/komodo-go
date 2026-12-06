@@ -18,6 +18,7 @@ import 'package:komodo_go/core/widgets/segmented/app_segmented_control.dart';
 import 'package:komodo_go/core/widgets/surfaces/app_card_surface.dart';
 import 'package:komodo_go/features/admin/data/models/admin_models.dart';
 import 'package:komodo_go/features/admin/presentation/providers/admin_provider.dart';
+import 'package:komodo_go/features/admin/presentation/widgets/admin_access.dart';
 
 enum _UsersGroupsTab { users, groups }
 
@@ -96,57 +97,61 @@ class _UsersGroupsViewState extends ConsumerState<UsersGroupsView> {
             ),
             const Gap(AppSpacing.md),
             if (_tab == _UsersGroupsTab.users)
-              AsyncContent<List<KomodoUser>>(
-                value: usersAsync,
-                errorTitle: 'Could not load users',
-                onRetry: () => ref.invalidate(adminUsersProvider),
-                skeletonBuilder: (_) => const DetailTabSkeleton(count: 2),
-                builder: (context, users) {
-                  if (users.isEmpty) {
-                    return const _AdminEmptyNotice(
-                      icon: AppIcons.users,
-                      message: 'No users found.',
-                    );
-                  }
-                  return Column(
-                    children: [
-                      for (final user in users) ...[
-                        _UserCard(
-                          user: user,
-                          onTap: () => _openUserSheet(user),
-                        ),
-                        const Gap(AppSpacing.sm),
-                      ],
-                    ],
-                  );
-                },
-              )
+              adminRequiredNoticeFor(usersAsync) ??
+                  AsyncContent<List<KomodoUser>>(
+                    value: usersAsync,
+                    errorTitle: 'Could not load users',
+                    onRetry: () => ref.invalidate(adminUsersProvider),
+                    skeletonBuilder: (_) => const DetailTabSkeleton(count: 2),
+                    builder: (context, users) {
+                      if (users.isEmpty) {
+                        return const _AdminEmptyNotice(
+                          icon: AppIcons.users,
+                          message: 'No users found.',
+                        );
+                      }
+                      return Column(
+                        children: [
+                          for (final user in users) ...[
+                            _UserCard(
+                              user: user,
+                              onTap: () => _openUserSheet(user),
+                            ),
+                            const Gap(AppSpacing.sm),
+                          ],
+                        ],
+                      );
+                    },
+                  )
             else
-              AsyncContent<List<KomodoUserGroup>>(
-                value: groupsAsync,
-                errorTitle: 'Could not load user groups',
-                onRetry: () => ref.invalidate(adminUserGroupsProvider),
-                skeletonBuilder: (_) => const DetailTabSkeleton(count: 2),
-                builder: (context, groups) {
-                  if (groups.isEmpty) {
-                    return const _AdminEmptyNotice(
-                      icon: AppIcons.users,
-                      message: 'No user groups yet. Tap + to create a permission group.',
-                    );
-                  }
-                  return Column(
-                    children: [
-                      for (final group in groups) ...[
-                        _GroupCard(
-                          group: group,
-                          onDelete: () => unawaited(_deleteGroup(group)),
-                        ),
-                        const Gap(AppSpacing.sm),
-                      ],
-                    ],
-                  );
-                },
-              ),
+              adminRequiredNoticeFor(groupsAsync) ??
+                  AsyncContent<List<KomodoUserGroup>>(
+                    value: groupsAsync,
+                    errorTitle: 'Could not load user groups',
+                    onRetry: () => ref.invalidate(adminUserGroupsProvider),
+                    skeletonBuilder: (_) => const DetailTabSkeleton(count: 2),
+                    builder: (context, groups) {
+                      if (groups.isEmpty) {
+                        return const _AdminEmptyNotice(
+                          icon: AppIcons.users,
+                          message: 'No user groups yet. Tap + to create a permission group.',
+                        );
+                      }
+                      return Column(
+                        children: [
+                          for (final group in groups) ...[
+                            _GroupCard(
+                              group: group,
+                              onDelete: busy
+                                  ? null
+                                  : () => unawaited(_deleteGroup(group)),
+                            ),
+                            const Gap(AppSpacing.sm),
+                          ],
+                        ],
+                      );
+                    },
+                  ),
           ],
         ),
       ),
@@ -338,7 +343,7 @@ class _GroupCard extends StatelessWidget {
   const _GroupCard({required this.group, required this.onDelete});
 
   final KomodoUserGroup group;
-  final VoidCallback onDelete;
+  final VoidCallback? onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -488,14 +493,7 @@ class _UserDetailSheet extends ConsumerWidget {
                     value: user.enabled,
                     onChanged: user.superAdmin || busy
                         ? null
-                        : (v) => unawaited(
-                            ref
-                                .read(adminActionsProvider.notifier)
-                                .updateUserBasePermissions(
-                                  userId: user.id,
-                                  enabled: v,
-                                ),
-                          ),
+                        : (v) => unawaited(_setEnabled(context, ref, user, v)),
                   ),
                   SwitchListTile.adaptive(
                     contentPadding: EdgeInsets.zero,
@@ -506,11 +504,7 @@ class _UserDetailSheet extends ConsumerWidget {
                     value: user.admin,
                     onChanged: user.superAdmin || busy
                         ? null
-                        : (v) => unawaited(
-                            ref
-                                .read(adminActionsProvider.notifier)
-                                .updateUserAdmin(userId: user.id, admin: v),
-                          ),
+                        : (v) => unawaited(_setAdmin(context, ref, user, v)),
                   ),
                   SwitchListTile.adaptive(
                     contentPadding: EdgeInsets.zero,
@@ -519,12 +513,17 @@ class _UserDetailSheet extends ConsumerWidget {
                     onChanged: user.superAdmin || busy
                         ? null
                         : (v) => unawaited(
-                            ref
-                                .read(adminActionsProvider.notifier)
-                                .updateUserBasePermissions(
-                                  userId: user.id,
-                                  createServerPermissions: v,
-                                ),
+                            _applyChange(
+                              context,
+                              ref,
+                              ref
+                                  .read(adminActionsProvider.notifier)
+                                  .updateUserBasePermissions(
+                                    userId: user.id,
+                                    createServerPermissions: v,
+                                  ),
+                              'Failed to update server permission',
+                            ),
                           ),
                   ),
                   SwitchListTile.adaptive(
@@ -534,12 +533,17 @@ class _UserDetailSheet extends ConsumerWidget {
                     onChanged: user.superAdmin || busy
                         ? null
                         : (v) => unawaited(
-                            ref
-                                .read(adminActionsProvider.notifier)
-                                .updateUserBasePermissions(
-                                  userId: user.id,
-                                  createBuildPermissions: v,
-                                ),
+                            _applyChange(
+                              context,
+                              ref,
+                              ref
+                                  .read(adminActionsProvider.notifier)
+                                  .updateUserBasePermissions(
+                                    userId: user.id,
+                                    createBuildPermissions: v,
+                                  ),
+                              'Failed to update build permission',
+                            ),
                           ),
                   ),
                 ],
@@ -553,6 +557,70 @@ class _UserDetailSheet extends ConsumerWidget {
         );
       },
     );
+  }
+
+  Future<void> _setEnabled(
+    BuildContext context,
+    WidgetRef ref,
+    KomodoUser user,
+    bool enabled,
+  ) async {
+    if (!enabled) {
+      final confirmed = await confirmDestructive(
+        context,
+        title: 'Disable user?',
+        message:
+            '"${user.username}" will no longer be able to sign in or use API keys.',
+        confirmLabel: 'Disable',
+      );
+      if (!confirmed || !context.mounted) return;
+    }
+    await _applyChange(
+      context,
+      ref,
+      ref
+          .read(adminActionsProvider.notifier)
+          .updateUserBasePermissions(userId: user.id, enabled: enabled),
+      enabled ? 'Failed to enable user' : 'Failed to disable user',
+    );
+  }
+
+  Future<void> _setAdmin(
+    BuildContext context,
+    WidgetRef ref,
+    KomodoUser user,
+    bool admin,
+  ) async {
+    if (!admin) {
+      final confirmed = await confirmDestructive(
+        context,
+        title: 'Remove admin?',
+        message:
+            '"${user.username}" will lose administrative access across all resources.',
+        confirmLabel: 'Remove admin',
+      );
+      if (!confirmed || !context.mounted) return;
+    }
+    await _applyChange(
+      context,
+      ref,
+      ref
+          .read(adminActionsProvider.notifier)
+          .updateUserAdmin(userId: user.id, admin: admin),
+      admin ? 'Failed to grant admin' : 'Failed to remove admin',
+    );
+  }
+
+  /// Awaits [request] and shows an error snackbar when it fails.
+  Future<void> _applyChange(
+    BuildContext context,
+    WidgetRef ref,
+    Future<bool> request,
+    String fallbackError,
+  ) async {
+    final ok = await request;
+    if (ok || !context.mounted) return;
+    _showActionError(context, ref, fallbackError);
   }
 
   Future<void> _deleteUser(
@@ -663,9 +731,14 @@ class _ServiceUserApiKeysCard extends ConsumerWidget {
     final secret = await ref
         .read(adminActionsProvider.notifier)
         .createApiKeyForServiceUser(userId: userId, name: name);
-    if (!context.mounted || secret == null) return;
+    if (!context.mounted) return;
+    if (secret == null) {
+      _showActionError(context, ref, 'Failed to create API key');
+      return;
+    }
     await showDialog<void>(
       context: context,
+      barrierDismissible: false,
       animationStyle: AppMotion.dialogStyle(context),
       builder: (dialogContext) => AlertDialog(
         title: const Text('API key created'),
@@ -723,10 +796,30 @@ class _ServiceUserApiKeysCard extends ConsumerWidget {
       confirmLabel: 'Revoke',
     );
     if (!confirmed || !context.mounted) return;
-    await ref
+    final ok = await ref
         .read(adminActionsProvider.notifier)
         .deleteApiKeyForServiceUser(userId: userId, key: apiKey.key);
+    if (!context.mounted) return;
+    if (ok) {
+      AppSnackBar.show(
+        context,
+        'Revoked API key "${apiKey.name}"',
+        tone: AppSnackBarTone.success,
+      );
+    } else {
+      _showActionError(context, ref, 'Failed to revoke API key');
+    }
   }
+}
+
+/// Shows the last admin action error, or [fallback] when none is recorded.
+void _showActionError(BuildContext context, WidgetRef ref, String fallback) {
+  final err = ref.read(adminActionsProvider).asError?.error;
+  AppSnackBar.show(
+    context,
+    err != null ? 'Failed: $err' : fallback,
+    tone: AppSnackBarTone.error,
+  );
 }
 
 class _AdminEmptyNotice extends StatelessWidget {

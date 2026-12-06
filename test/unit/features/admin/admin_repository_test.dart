@@ -36,6 +36,29 @@ void main() {
         verify(() => client.execute(captureAny())).captured.single
             as RpcRequest<dynamic>;
 
+    test(
+      'updateUserBasePermissions sends create_servers / create_builds',
+      () async {
+        when(() => client.write(any())).thenAnswer((_) async => null);
+
+        _right(
+          await repository.updateUserBasePermissions(
+            userId: 'u-1',
+            createServerPermissions: true,
+            createBuildPermissions: false,
+          ),
+        );
+
+        final req = capWrite();
+        expect(req.type, 'UpdateUserBasePermissions');
+        expect(req.params, {
+          'user_id': 'u-1',
+          'create_servers': true,
+          'create_builds': false,
+        });
+      },
+    );
+
     test(r'parses users (with $oid) and user groups', () async {
       when(() => client.read(any())).thenAnswer(
         (_) async => [
