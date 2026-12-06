@@ -69,6 +69,21 @@ sealed class Deployment with _$Deployment {
 
     return '';
   }
+
+  /// Linked Komodo Build ID when this deployment sources its image from a Build.
+  String? get linkedBuildId {
+    final fromInfo = info?.buildId?.trim();
+    if (fromInfo != null && fromInfo.isNotEmpty) return fromInfo;
+    final configImage = config?.image;
+    if (configImage is Map && configImage['type'] == 'Build') {
+      final params = configImage['params'];
+      if (params is Map) {
+        final id = (params['build_id'] ?? params['id'] ?? '').toString().trim();
+        if (id.isNotEmpty) return id;
+      }
+    }
+    return null;
+  }
 }
 
 /// Reads the id from either 'id' or '_id.$oid' format.

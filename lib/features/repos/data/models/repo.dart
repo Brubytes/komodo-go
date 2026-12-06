@@ -75,6 +75,18 @@ Object? _readId(Map<dynamic, dynamic> json, String key) {
   return null;
 }
 
+/// Shell command hook used by Repo `on_clone` and `on_pull`.
+@freezed
+sealed class RepoCommand with _$RepoCommand {
+  const factory RepoCommand({
+    @Default('') String path,
+    @Default('') String command,
+  }) = _RepoCommand;
+
+  factory RepoCommand.fromJson(Map<String, dynamic> json) =>
+      _$RepoCommandFromJson(json);
+}
+
 /// Repo configuration (`RepoConfig` in `komodo_client`).
 @freezed
 sealed class RepoConfig with _$RepoConfig {
@@ -90,6 +102,10 @@ sealed class RepoConfig with _$RepoConfig {
     @Default('') String path,
     @JsonKey(name: 'webhook_enabled') @Default(false) bool webhookEnabled,
     @JsonKey(name: 'skip_secret_interp') @Default(false) bool skipSecretInterp,
+    @JsonKey(name: 'on_clone') @Default(RepoCommand()) RepoCommand onClone,
+    @JsonKey(name: 'on_pull') @Default(RepoCommand()) RepoCommand onPull,
+    @Default('') String environment,
+    @JsonKey(name: 'env_file_path') @Default('.env') String envFilePath,
   }) = _RepoConfig;
 
   factory RepoConfig.fromJson(Map<String, dynamic> json) =>

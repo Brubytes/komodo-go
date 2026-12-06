@@ -136,6 +136,69 @@ class BuildRepository {
     );
   }
 
+  /// Lists historical built versions for [buildIdOrName].
+  Future<Either<Failure, List<BuildVersionEntry>>> listBuildVersions(
+    String buildIdOrName,
+  ) async {
+    return apiCall(
+      () async {
+        final response = await _client.read(
+          RpcRequest(
+            type: 'ListBuildVersions',
+            params: <String, dynamic>{'build': buildIdOrName},
+          ),
+        );
+        if (response is! List) return const <BuildVersionEntry>[];
+        return parseListLenient(
+          response,
+          BuildVersionEntry.fromJson,
+          label: 'BuildVersionEntry',
+        );
+      },
+    );
+  }
+
+  /// Gets global monthly build stats (`GetBuildMonthlyStats`).
+  Future<Either<Failure, BuildMonthlyStats>> getBuildMonthlyStats({
+    int page = 0,
+  }) async {
+    return apiCall(
+      () async {
+        final response = await _client.read(
+          RpcRequest(
+            type: 'GetBuildMonthlyStats',
+            params: <String, dynamic>{'page': page},
+          ),
+        );
+        return BuildMonthlyStats.fromJson(
+          response is Map
+              ? Map<String, dynamic>.from(response)
+              : const <String, dynamic>{},
+        );
+      },
+    );
+  }
+
+  /// Writes remote Dockerfile contents for a Files-on-Host or Git-backed build.
+  Future<Either<Failure, void>> writeBuildFileContents({
+    required String buildIdOrName,
+    required String contents,
+  }) async {
+    return apiCall(
+      () async {
+        await _client.write(
+          RpcRequest(
+            type: 'WriteBuildFileContents',
+            params: <String, dynamic>{
+              'build': buildIdOrName,
+              'contents': contents,
+            },
+          ),
+        );
+      },
+    );
+  }
+
   Future<Either<Failure, void>> _executeAction(
     String actionType,
     Map<String, dynamic> params,

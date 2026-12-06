@@ -104,6 +104,38 @@ class BuildActions extends _$BuildActions
         repo.updateBuildConfig(buildId: buildId, partialConfig: partialConfig),
     positive: true,
   );
+
+  Future<bool> writeBuildFileContents({
+    required String buildIdOrName,
+    required String contents,
+  }) => executeAction(
+    (repo) => repo.writeBuildFileContents(
+      buildIdOrName: buildIdOrName,
+      contents: contents,
+    ),
+    positive: true,
+  );
+}
+
+@riverpod
+Future<List<BuildVersionEntry>> buildVersions(
+  Ref ref,
+  String buildIdOrName,
+) async {
+  final target = buildIdOrName.trim();
+  if (target.isEmpty) return const [];
+  final repository = ref.watch(buildRepositoryProvider);
+  if (repository == null) return const [];
+  final result = await repository.listBuildVersions(target);
+  return unwrapOrThrow(result);
+}
+
+@riverpod
+Future<BuildMonthlyStats?> buildMonthlyStats(Ref ref) async {
+  final repository = ref.watch(buildRepositoryProvider);
+  if (repository == null) return null;
+  final result = await repository.getBuildMonthlyStats();
+  return unwrapOrThrow(result);
 }
 
 @riverpod

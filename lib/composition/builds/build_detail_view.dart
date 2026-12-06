@@ -3,6 +3,9 @@ import 'package:gap/gap.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:komodo_go/composition/builds/build_detail_sections.dart';
+import 'package:komodo_go/composition/builds/build_dockerfile_editor_sheet.dart';
+import 'package:komodo_go/composition/builds/build_observability_section.dart';
+import 'package:komodo_go/composition/builds/build_updates_provider.dart';
 import 'package:komodo_go/composition/resources/resource_manage_actions.dart';
 import 'package:komodo_go/core/router/app_router.dart';
 import 'package:komodo_go/core/router/resource_routes.dart';
@@ -22,6 +25,8 @@ import 'package:komodo_go/features/builders/presentation/providers/builders_prov
 import 'package:komodo_go/features/builds/data/models/build.dart';
 import 'package:komodo_go/features/builds/presentation/providers/builds_provider.dart';
 import 'package:komodo_go/features/builds/presentation/widgets/build_card.dart';
+import 'package:komodo_go/features/providers/presentation/providers/docker_registry_provider.dart';
+import 'package:komodo_go/features/providers/presentation/providers/git_providers_provider.dart';
 import 'package:komodo_go/features/repos/presentation/providers/repos_provider.dart';
 import 'package:komodo_go/shared/resources/models/resource_kind.dart';
 import 'package:komodo_go/shared/resources/models/resource_metadata.dart';
@@ -102,6 +107,8 @@ class _BuildDetailViewState extends ConsumerState<BuildDetailView>
     final actionsState = ref.watch(buildActionsProvider);
     final buildersAsync = ref.watch(buildersProvider);
     final reposAsync = ref.watch(reposProvider);
+    final gitProvidersAsync = ref.watch(gitProvidersProvider);
+    final registriesAsync = ref.watch(dockerRegistryAccountsProvider);
     final build = buildAsync.value;
     final builderId = build?.config.builderId ?? '';
     final builderNameAsync = builderId.isEmpty
@@ -264,6 +271,9 @@ class _BuildDetailViewState extends ConsumerState<BuildDetailView>
                         builder: (context, build) {
                           final builders = buildersAsync.value ?? const [];
                           final repos = reposAsync.value ?? const [];
+                          final gitProviders =
+                              gitProvidersAsync.value ?? const [];
+                          final registries = registriesAsync.value ?? const [];
                           return Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
@@ -272,9 +282,13 @@ class _BuildDetailViewState extends ConsumerState<BuildDetailView>
                                 initialConfig: build.config,
                                 builders: builders,
                                 repos: repos,
+                                gitProviders: gitProviders,
+                                registryAccounts: registries,
                                 onDirtyChanged: (dirty) =>
                                     _onDirtyChanged(dirty, build),
                               ),
+                              const Gap(AppSpacing.md),
+                              BuildObservabilityCard(buildId: build.id),
                               AppExpand(
                                 expanded:
                                     build.info.latestHash != null ||
@@ -319,24 +333,17 @@ class _BuildDetailViewState extends ConsumerState<BuildDetailView>
                             );
                           }
 
-                          final hasAnyLogs =
-                              (build.info.remoteError != null &&
-                                  build.info.remoteError!.trim().isNotEmpty) ||
-                              (build.info.remoteContents != null &&
-                                  build.info.remoteContents!
-                                      .trim()
-                                      .isNotEmpty) ||
-                              (build.info.builtContents != null &&
-                                  build.info.builtContents!.trim().isNotEmpty);
-
-                          if (!hasAnyLogs) {
-                            return const BuildMessageSurface(
-                              message: 'No log output',
-                              icon: AppIcons.logs,
-                            );
-                          }
-
-                          return BuildLogsContent(buildResource: build);
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              BuildExecutionLogsSection(buildId: build.id),
+                              const Gap(AppSpacing.md),
+                              BuildLogsContent(
+                                buildResource: build,
+                                onEditDockerfile: () => _editDockerfile(build),
+                              ),
+                            ],
+                          );
                         },
                       ),
                     ),
@@ -348,6 +355,49 @@ class _BuildDetailViewState extends ConsumerState<BuildDetailView>
           ],
         ),
       ),
+    );
+  }
+
+  Future<void> _editDockerfile(KomodoBuild build) async {
+    final isRemote =
+        build.config.filesOnHost ||
+        build.config.repo.trim().isNotEmpty ||
+        build.config.linkedRepo.trim().isNotEmpty;
+    final initial = isRemote
+        ? (build.info.remoteContents ?? build.config.dockerfile)
+        : build.config.dockerfile;
+    final updatedContents = await BuildDockerfileEditorSheet.show(
+      context,
+      initialContents: initial,
+      isRemoteFile: isRemote,
+      remotePath: build.info.remotePath,
+    );
+    if (updatedContents == null || !mounted) return;
+
+    final actions = ref.read(buildActionsProvider.notifier);
+    bool ok;
+    if (isRemote) {
+      ok = await actions.writeBuildFileContents(
+        buildIdOrName: build.id,
+        contents: updatedContents,
+      );
+    } else {
+      final res = await actions.updateBuildConfig(
+        buildId: build.id,
+        partialConfig: <String, dynamic>{'dockerfile': updatedContents},
+      );
+      ok = res != null;
+    }
+    if (!mounted) return;
+    if (ok) {
+      ref
+        ..invalidate(buildDetailProvider(build.id))
+        ..invalidate(buildUpdatesProvider(build.id));
+    }
+    AppSnackBar.show(
+      context,
+      ok ? 'Dockerfile saved' : 'Failed to save Dockerfile',
+      tone: ok ? AppSnackBarTone.success : AppSnackBarTone.error,
     );
   }
 
