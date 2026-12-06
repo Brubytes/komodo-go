@@ -143,6 +143,19 @@ class _ContainerDetailViewState
         title: item?.container.name ?? container,
         icon: AppIcons.containers,
         status: item == null ? null : _appBarStatus(item.container.state),
+        actions: [
+          if (item?.container.state == ContainerState.running)
+            IconButton(
+              tooltip: 'Open container shell',
+              icon: const Icon(AppIcons.terminal),
+              onPressed: () => context.push(
+                AppRoutes.containerTerminal(
+                  serverId,
+                  item?.container.name ?? container,
+                ),
+              ),
+            ),
+        ],
       ),
       body: DetailTabScaffold(
         key: _tabsKey,

@@ -1089,6 +1089,8 @@ class DemoBackend {
         return List<Map<String, dynamic>>.from(_alerters);
       case 'GetAlerter':
         return _alerterDetail(id: params['alerter']?.toString());
+      case 'ListTerminals':
+        return List<Map<String, dynamic>>.from(_demoTerminals);
 
       default:
         if (type.startsWith('List')) {
@@ -1127,6 +1129,30 @@ class DemoBackend {
               'services': stack['info']?['services'] ?? _stackServices(),
             },
         ];
+      case 'CreateTerminal':
+        final name = (params['name'] as String?)?.trim() ?? 'main';
+        final command = (params['command'] as String?)?.trim() ?? 'bash';
+        final existing = _demoTerminals.indexWhere((t) => t['name'] == name);
+        final created = <String, dynamic>{
+          'name': name,
+          'target': params['target'] ?? const <String, dynamic>{},
+          'command': command,
+          'stored_size_kb': 0.0,
+          'created_at': DateTime.now().millisecondsSinceEpoch,
+        };
+        if (existing == -1) {
+          _demoTerminals.add(created);
+        } else {
+          _demoTerminals[existing] = created;
+        }
+        return created;
+      case 'DeleteTerminal':
+        final termName = params['terminal']?.toString() ?? '';
+        _demoTerminals.removeWhere((t) => t['name'] == termName);
+        return <String, dynamic>{};
+      case 'DeleteAllTerminals':
+        _demoTerminals.clear();
+        return <String, dynamic>{};
       case 'CreateTag':
         final name = (params['name'] as String?)?.trim() ?? '';
         if (name.isEmpty) return <String, dynamic>{};
@@ -3032,3 +3058,30 @@ void _jsonError(HttpRequest request, int statusCode, String message) {
   );
   request.response.close();
 }
+
+final List<Map<String, dynamic>> _demoTerminals = [
+  <String, dynamic>{
+    'name': 'main',
+    'target': <String, dynamic>{
+      'type': 'Server',
+      'params': <String, dynamic>{'server': 'server-1'},
+    },
+    'command': 'bash',
+    'stored_size_kb': 4.2,
+    'created_at': DateTime.now()
+        .subtract(const Duration(minutes: 18))
+        .millisecondsSinceEpoch,
+  },
+  <String, dynamic>{
+    'name': 'logs',
+    'target': <String, dynamic>{
+      'type': 'Server',
+      'params': <String, dynamic>{'server': 'server-1'},
+    },
+    'command': 'sh',
+    'stored_size_kb': 1.1,
+    'created_at': DateTime.now()
+        .subtract(const Duration(minutes: 5))
+        .millisecondsSinceEpoch,
+  },
+];

@@ -2,8 +2,10 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
+import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:komodo_go/core/async/async_value_x.dart';
+import 'package:komodo_go/core/router/app_router.dart';
 import 'package:komodo_go/core/router/polling_route_aware_state.dart';
 import 'package:komodo_go/core/router/shell_state_provider.dart';
 import 'package:komodo_go/core/theme/app_tokens.dart';
@@ -235,6 +237,21 @@ class _ServerDetailViewState extends PollingRouteAwareState<ServerDetailView>
             server: server,
             listServer: listServer,
           ),
+          actions: [
+            if (listServer?.info?.terminalsDisabled != true)
+              IconButton(
+                tooltip: 'Open terminal',
+                icon: const Icon(AppIcons.terminal),
+                onPressed: () => unawaited(
+                  context.push(
+                    AppRoutes.serverTerminal(
+                      widget.serverId,
+                      name: widget.serverName,
+                    ),
+                  ),
+                ),
+              ),
+          ],
         ),
         body: DetailTabScaffold(
           initialTabId: _tabStats,
