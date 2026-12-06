@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:komodo_go/core/api/update_tracking.dart';
 import 'package:komodo_go/core/async/async_value_x.dart';
 import 'package:komodo_go/core/router/polling_route_aware_state.dart';
 import 'package:komodo_go/core/router/shell_state_provider.dart';
@@ -550,13 +551,14 @@ class _ServerDetailViewState extends PollingRouteAwareState<ServerDetailView>
     );
     if (!confirmed || !mounted) return;
 
-    final ok = await ref
+    final outcome = await ref
         .read(serverActionsProvider.notifier)
         .prune(serverId: widget.serverId, kind: kind);
     if (!mounted) return;
     _showActionFeedback(
-      ok: ok,
+      outcome: outcome,
       successMessage: kind.successMessage,
+      startedMessage: '${kind.label} started',
       fallbackError: 'Failed to ${kind.label.toLowerCase()}',
     );
   }
@@ -571,13 +573,14 @@ class _ServerDetailViewState extends PollingRouteAwareState<ServerDetailView>
     );
     if (!confirmed || !mounted) return;
 
-    final ok = await ref
+    final outcome = await ref
         .read(serverActionsProvider.notifier)
         .bulkContainerAction(serverId: widget.serverId, action: action);
     if (!mounted) return;
     _showActionFeedback(
-      ok: ok,
+      outcome: outcome,
       successMessage: action.successMessage,
+      startedMessage: '${action.label} started',
       fallbackError: 'Failed to ${action.label.toLowerCase()}',
     );
   }
@@ -589,13 +592,14 @@ class _ServerDetailViewState extends PollingRouteAwareState<ServerDetailView>
     );
     if (name == null || !mounted) return;
 
-    final ok = await ref
+    final outcome = await ref
         .read(serverActionsProvider.notifier)
         .createNetwork(serverId: widget.serverId, name: name);
     if (!mounted) return;
     _showActionFeedback(
-      ok: ok,
+      outcome: outcome,
       successMessage: 'Created network "$name"',
+      startedMessage: 'Creating network "$name"',
       fallbackError: 'Failed to create network',
     );
   }
@@ -611,13 +615,14 @@ class _ServerDetailViewState extends PollingRouteAwareState<ServerDetailView>
     );
     if (!confirmed || !mounted) return;
 
-    final ok = await ref
+    final outcome = await ref
         .read(serverActionsProvider.notifier)
-        .deleteImage(serverId: widget.serverId, name: image.apiIdentifier);
+        .deleteImage(serverId: widget.serverId, name: image.deleteIdentifier);
     if (!mounted) return;
     _showActionFeedback(
-      ok: ok,
+      outcome: outcome,
       successMessage: 'Deleted image "${image.displayName}"',
+      startedMessage: 'Deleting image "${image.displayName}"',
       fallbackError: 'Failed to delete image',
     );
   }
@@ -632,13 +637,14 @@ class _ServerDetailViewState extends PollingRouteAwareState<ServerDetailView>
     );
     if (!confirmed || !mounted) return;
 
-    final ok = await ref
+    final outcome = await ref
         .read(serverActionsProvider.notifier)
         .deleteVolume(serverId: widget.serverId, name: volume.name);
     if (!mounted) return;
     _showActionFeedback(
-      ok: ok,
+      outcome: outcome,
       successMessage: 'Deleted volume "${volume.name}"',
+      startedMessage: 'Deleting volume "${volume.name}"',
       fallbackError: 'Failed to delete volume',
     );
   }
@@ -653,25 +659,40 @@ class _ServerDetailViewState extends PollingRouteAwareState<ServerDetailView>
     );
     if (!confirmed || !mounted) return;
 
-    final ok = await ref
+    final outcome = await ref
         .read(serverActionsProvider.notifier)
         .deleteNetwork(serverId: widget.serverId, name: network.name);
     if (!mounted) return;
     _showActionFeedback(
-      ok: ok,
+      outcome: outcome,
       successMessage: 'Deleted network "${network.name}"',
+      startedMessage: 'Deleting network "${network.name}"',
       fallbackError: 'Failed to delete network',
     );
   }
 
   void _showActionFeedback({
-    required bool ok,
+    required UpdateOutcome? outcome,
     required String successMessage,
+    required String startedMessage,
     required String fallbackError,
   }) {
-    if (ok) {
-      AppSnackBar.show(context, successMessage, tone: AppSnackBarTone.success);
-      return;
+    switch (outcome) {
+      case UpdateOutcome.completed:
+        AppSnackBar.show(
+          context,
+          successMessage,
+          tone: AppSnackBarTone.success,
+        );
+        return;
+      case UpdateOutcome.started:
+        AppSnackBar.show(
+          context,
+          '$startedMessage. Still running on the server.',
+        );
+        return;
+      case null:
+        break;
     }
     final err = ref.read(serverActionsProvider).asError?.error;
     AppSnackBar.show(

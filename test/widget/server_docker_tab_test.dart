@@ -11,14 +11,12 @@ void main() {
     const DockerImageListItem(
       id: 'sha256:ed2dcc5679354d1c17b64f71343e311652c575a6',
       name: 'alpine:3.21',
-      tags: ['alpine:3.21'],
       size: 8130729,
       inUse: true,
     ),
     const DockerImageListItem(
       id: 'sha256:b7c873bd97bdc9046fc894e0b216c8aef31e0db4',
       name: 'busybox:1.36',
-      tags: ['busybox:1.36'],
       size: 4105262,
     ),
   ];

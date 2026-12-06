@@ -3,6 +3,7 @@ import 'package:fpdart/fpdart.dart';
 import 'package:komodo_go/core/api/api_client.dart';
 import 'package:komodo_go/core/api/api_exception.dart';
 import 'package:komodo_go/core/api/komodo_api_capabilities.dart';
+import 'package:komodo_go/core/api/update_tracking.dart';
 import 'package:komodo_go/core/error/failures.dart';
 import 'package:komodo_go/features/servers/data/models/server_docker.dart';
 import 'package:komodo_go/features/servers/data/models/system_stats.dart';
@@ -34,7 +35,11 @@ void main() {
 
     setUp(() {
       client = _MockApiClient();
-      repository = ServerRepository(client);
+      repository = ServerRepository(
+        client,
+        updateWaitTimeout: const Duration(milliseconds: 50),
+        updatePollInterval: const Duration(milliseconds: 5),
+      );
     });
 
     RpcRequest<dynamic> capturedRead() =>
@@ -523,5 +528,133 @@ void main() {
         expect(req.params, {'server': 'server-1'});
       }
     });
+
+    test('createNetwork maps a failed Update to a Failure', () async {
+      when(() => client.write(any())).thenAnswer(
+        (_) async => <String, dynamic>{
+          'id': 'u1',
+          'status': 'Complete',
+          'success': false,
+          'logs': [
+            {
+              'stage': 'Create Network',
+              'stderr': 'network with name edge-net already exists',
+              'success': false,
+            },
+          ],
+        },
+      );
+
+      final result = await repository.createNetwork(
+        serverIdOrName: 'server-1',
+        name: 'edge-net',
+      );
+
+      expect(
+        result.getLeft().toNullable(),
+        const Failure.server(
+          message: 'network with name edge-net already exists',
+        ),
+      );
+    });
+
+    test('createNetwork waits for an in-progress Update', () async {
+      when(() => client.write(any())).thenAnswer(
+        (_) async => <String, dynamic>{'id': 'u1', 'status': 'InProgress'},
+      );
+      when(() => client.read(any())).thenAnswer(
+        (_) async => <String, dynamic>{
+          'id': 'u1',
+          'status': 'Complete',
+          'success': false,
+        },
+      );
+
+      final result = await repository.createNetwork(
+        serverIdOrName: 'server-1',
+        name: 'edge-net',
+      );
+
+      expect(result.isLeft(), isTrue);
+      expect(capturedRead().type, 'GetUpdate');
+    });
+
+    test('execute actions wait for completion before succeeding', () async {
+      when(() => client.execute(any())).thenAnswer(
+        (_) async => <String, dynamic>{'id': 'u2', 'status': 'InProgress'},
+      );
+      when(() => client.read(any())).thenAnswer(
+        (_) async => <String, dynamic>{
+          'id': 'u2',
+          'status': 'Complete',
+          'success': true,
+        },
+      );
+
+      final outcome = _rightOrFail(
+        await repository.prune(
+          serverIdOrName: 'server-1',
+          kind: ServerPruneKind.images,
+        ),
+      );
+
+      expect(outcome, UpdateOutcome.completed);
+      final poll = capturedRead();
+      expect(poll.type, 'GetUpdate');
+      expect(poll.params, {'id': 'u2'});
+    });
+
+    test('execute actions surface a late failure', () async {
+      when(() => client.execute(any())).thenAnswer(
+        (_) async => <String, dynamic>{'id': 'u3', 'status': 'InProgress'},
+      );
+      when(() => client.read(any())).thenAnswer(
+        (_) async => <String, dynamic>{
+          'id': 'u3',
+          'status': 'Complete',
+          'success': false,
+          'logs': [
+            {
+              'stage': 'Delete Image',
+              'stderr': 'image is referenced in multiple repositories',
+              'success': false,
+            },
+          ],
+        },
+      );
+
+      final result = await repository.deleteImage(
+        serverIdOrName: 'server-1',
+        name: 'alpine:3.21',
+      );
+
+      expect(
+        result.getLeft().toNullable(),
+        const Failure.server(
+          message: 'image is referenced in multiple repositories',
+        ),
+      );
+    });
+
+    test(
+      'execute actions still running after the timeout report started',
+      () async {
+        when(() => client.execute(any())).thenAnswer(
+          (_) async => <String, dynamic>{'id': 'u4', 'status': 'InProgress'},
+        );
+        when(() => client.read(any())).thenAnswer(
+          (_) async => <String, dynamic>{'id': 'u4', 'status': 'InProgress'},
+        );
+
+        final outcome = _rightOrFail(
+          await repository.deleteVolume(
+            serverIdOrName: 'server-1',
+            name: 'pg-data',
+          ),
+        );
+
+        expect(outcome, UpdateOutcome.started);
+      },
+    );
   });
 }

@@ -6,24 +6,15 @@ class DockerImageListItem {
   const DockerImageListItem({
     required this.id,
     required this.name,
-    this.parentId = '',
-    this.tags = const [],
-    this.digests = const [],
     this.created,
     this.size,
     this.inUse = false,
   });
 
   factory DockerImageListItem.fromJson(Map<String, dynamic> json) {
-    final id = _readString(json, 'id');
-    final name = _readString(json, 'name');
-    final tags = _readStringList(json['tags']);
     return DockerImageListItem(
-      id: id,
-      parentId: _readString(json, 'parent_id'),
-      name: name,
-      tags: tags,
-      digests: _readStringList(json['digests']),
+      id: _readString(json, 'id'),
+      name: _readString(json, 'name'),
       created: _readInt(json['created']),
       size: _readInt(json['size']),
       inUse: json['in_use'] == true,
@@ -31,17 +22,22 @@ class DockerImageListItem {
   }
 
   final String id;
-  final String parentId;
   final String name;
-  final List<String> tags;
-  final List<String> digests;
   final int? created;
   final int? size;
   final bool inUse;
 
+  /// The repo:tag name, or empty when the image has no usable tag
+  /// (`<none>`, `<none>:<none>`, or the image ID itself).
+  String get usableName {
+    final trimmed = name.trim();
+    if (trimmed.isEmpty || trimmed.startsWith('<none>')) return '';
+    if (trimmed == id.trim() || trimmed.startsWith('sha256:')) return '';
+    return trimmed;
+  }
+
   String get displayName {
-    if (name.trim().isNotEmpty) return name.trim();
-    if (tags.isNotEmpty) return tags.first;
+    if (usableName.isNotEmpty) return usableName;
     return shortId.isNotEmpty ? shortId : 'Unnamed image';
   }
 
@@ -51,15 +47,20 @@ class DockerImageListItem {
     return clean.substring(0, 12);
   }
 
-  /// Identifier to pass to `InspectImage`, `ListImageHistory`, and `DeleteImage`.
+  /// Identifier to pass to `InspectImage` and `ListImageHistory`.
   String get apiIdentifier {
     if (id.trim().isNotEmpty) return id.trim();
-    if (name.trim().isNotEmpty) return name.trim();
-    return tags.isNotEmpty ? tags.first : '';
+    return name.trim();
   }
 
-  bool get isDangling =>
-      tags.isEmpty || (tags.length == 1 && tags.first == '<none>:<none>');
+  /// Identifier to pass to `DeleteImage`: the repo:tag name, so removing one
+  /// tag of a multi-tagged image works, falling back to the image ID when the
+  /// image has no usable name.
+  String get deleteIdentifier =>
+      usableName.isNotEmpty ? usableName : apiIdentifier;
+
+  /// Untagged image (no usable repo:tag name).
+  bool get isDangling => usableName.isEmpty;
 }
 
 /// Detailed image inspection returned by `InspectImage` / `InspectDockerImage`.
@@ -318,7 +319,13 @@ class DockerNetworkListItem {
   final bool ingress;
   final bool inUse;
 
-  bool get isBuiltIn => name == 'bridge' || name == 'host' || name == 'none';
+  bool get isBuiltIn => const {
+    'bridge',
+    'host',
+    'none',
+    'docker_gwbridge',
+    'ingress',
+  }.contains(name);
 
   String get shortId => id.length <= 12 ? id : id.substring(0, 12);
 }

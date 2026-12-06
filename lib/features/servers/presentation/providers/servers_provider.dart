@@ -1,4 +1,5 @@
 import 'package:fpdart/fpdart.dart';
+import 'package:komodo_go/core/api/update_tracking.dart';
 import 'package:komodo_go/core/error/failures.dart';
 import 'package:komodo_go/core/error/provider_error.dart';
 import 'package:komodo_go/core/network/refresh_in_place.dart';
@@ -258,26 +259,26 @@ class ServerActions extends _$ServerActions {
     ),
   );
 
-  Future<bool> deleteImage({
+  Future<UpdateOutcome?> deleteImage({
     required String serverId,
     required String name,
-  }) => _executeVoidAction(
+  }) => _executeUpdateAction(
     (repo) => repo.deleteImage(serverIdOrName: serverId, name: name),
     onSuccess: () => ref.invalidate(serverImagesProvider(serverId)),
   );
 
-  Future<bool> deleteVolume({
+  Future<UpdateOutcome?> deleteVolume({
     required String serverId,
     required String name,
-  }) => _executeVoidAction(
+  }) => _executeUpdateAction(
     (repo) => repo.deleteVolume(serverIdOrName: serverId, name: name),
     onSuccess: () => ref.invalidate(serverVolumesProvider(serverId)),
   );
 
-  Future<bool> createNetwork({
+  Future<UpdateOutcome?> createNetwork({
     required String serverId,
     required String name,
-  }) => _executeVoidAction(
+  }) => _executeUpdateAction(
     (repo) => repo.createNetwork(serverIdOrName: serverId, name: name),
     onSuccess: () {
       ref
@@ -286,10 +287,10 @@ class ServerActions extends _$ServerActions {
     },
   );
 
-  Future<bool> deleteNetwork({
+  Future<UpdateOutcome?> deleteNetwork({
     required String serverId,
     required String name,
-  }) => _executeVoidAction(
+  }) => _executeUpdateAction(
     (repo) => repo.deleteNetwork(serverIdOrName: serverId, name: name),
     onSuccess: () {
       ref
@@ -298,18 +299,18 @@ class ServerActions extends _$ServerActions {
     },
   );
 
-  Future<bool> prune({
+  Future<UpdateOutcome?> prune({
     required String serverId,
     required ServerPruneKind kind,
-  }) => _executeVoidAction(
+  }) => _executeUpdateAction(
     (repo) => repo.prune(serverIdOrName: serverId, kind: kind),
     onSuccess: () => _invalidateDockerResources(serverId),
   );
 
-  Future<bool> bulkContainerAction({
+  Future<UpdateOutcome?> bulkContainerAction({
     required String serverId,
     required ServerContainerBulkAction action,
-  }) => _executeVoidAction(
+  }) => _executeUpdateAction(
     (repo) =>
         repo.bulkContainerAction(serverIdOrName: serverId, action: action),
     onSuccess: () => _invalidateDockerResources(serverId),
@@ -323,36 +324,42 @@ class ServerActions extends _$ServerActions {
       ..invalidate(dockerNetworksProvider(serverId));
   }
 
-  Future<bool> _executeVoidAction(
-    Future<Either<Failure, void>> Function(ServerRepository repo) request, {
+  /// Runs a Docker maintenance action and waits for its Komodo update.
+  ///
+  /// Returns the outcome, or `null` when the action failed (the error is in
+  /// [state]). Lists are invalidated only after the update has finished, or
+  /// when it is still running after the wait timed out.
+  Future<UpdateOutcome?> _executeUpdateAction(
+    Future<Either<Failure, UpdateOutcome>> Function(ServerRepository repo)
+    request, {
     void Function()? onSuccess,
   }) async {
     final repository = ref.read(serverRepositoryProvider);
     if (repository == null) {
       state = AsyncValue.error('Not authenticated', StackTrace.current);
-      return false;
+      return null;
     }
 
     state = const AsyncValue.loading();
 
     final result = await request(repository);
 
-    if (!ref.mounted) return false;
+    if (!ref.mounted) return null;
 
-    return result.fold(
+    return result.fold<UpdateOutcome?>(
       (failure) {
         state = AsyncValue.error(failure.displayMessage, StackTrace.current);
         ref.recordReviewOutcome(succeeded: false, positive: true);
-        return false;
+        return null;
       },
-      (_) {
+      (outcome) {
         state = const AsyncValue.data(null);
         onSuccess?.call();
         ref
           ..invalidate(serversProvider)
           ..markResourceActivity()
           ..recordReviewOutcome(succeeded: true, positive: true);
-        return true;
+        return outcome;
       },
     );
   }

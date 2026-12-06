@@ -3,6 +3,7 @@ import 'package:komodo_go/core/api/api_call.dart';
 import 'package:komodo_go/core/api/api_client.dart';
 import 'package:komodo_go/core/api/paginated_read.dart';
 import 'package:komodo_go/core/api/parse_list_lenient.dart';
+import 'package:komodo_go/core/api/update_tracking.dart';
 import 'package:komodo_go/core/error/failures.dart';
 import 'package:komodo_go/core/providers/dio_provider.dart';
 import 'package:komodo_go/core/utils/debug_log.dart';
@@ -16,9 +17,20 @@ part 'server_repository.g.dart';
 
 /// Repository for server-related operations.
 class ServerRepository {
-  ServerRepository(this._client);
+  ServerRepository(
+    this._client, {
+    this.updateWaitTimeout = defaultUpdateWaitTimeout,
+    this.updatePollInterval = defaultUpdatePollInterval,
+  });
 
   final KomodoApiClient _client;
+
+  /// How long Docker maintenance actions wait for their Komodo update to
+  /// finish before being reported as started.
+  final Duration updateWaitTimeout;
+
+  /// Delay between update status polls.
+  final Duration updatePollInterval;
 
   /// Lists all servers.
   Future<Either<Failure, List<Server>>> listServers([
@@ -250,16 +262,22 @@ class ServerRepository {
   }
 
   /// Deletes a Docker image by name or ID on a server.
-  Future<Either<Failure, void>> deleteImage({
+  Future<Either<Failure, UpdateOutcome>> deleteImage({
     required String serverIdOrName,
     required String name,
   }) async {
     return apiCall(() async {
-      await _client.execute(
+      final response = await _client.execute(
         RpcRequest(
           type: 'DeleteImage',
           params: {'server': serverIdOrName, 'name': name},
         ),
+      );
+      return resolveUpdateOutcome(
+        _client,
+        response,
+        timeout: updateWaitTimeout,
+        pollInterval: updatePollInterval,
       );
     });
   }
@@ -300,16 +318,22 @@ class ServerRepository {
   }
 
   /// Deletes a Docker volume on a server.
-  Future<Either<Failure, void>> deleteVolume({
+  Future<Either<Failure, UpdateOutcome>> deleteVolume({
     required String serverIdOrName,
     required String name,
   }) async {
     return apiCall(() async {
-      await _client.execute(
+      final response = await _client.execute(
         RpcRequest(
           type: 'DeleteVolume',
           params: {'server': serverIdOrName, 'name': name},
         ),
+      );
+      return resolveUpdateOutcome(
+        _client,
+        response,
+        timeout: updateWaitTimeout,
+        pollInterval: updatePollInterval,
       );
     });
   }
@@ -350,55 +374,79 @@ class ServerRepository {
   }
 
   /// Creates a Docker network on a server (`/write` `CreateNetwork`).
-  Future<Either<Failure, void>> createNetwork({
+  Future<Either<Failure, UpdateOutcome>> createNetwork({
     required String serverIdOrName,
     required String name,
   }) async {
     return apiCall(() async {
-      await _client.write(
+      final response = await _client.write(
         RpcRequest(
           type: 'CreateNetwork',
           params: {'server': serverIdOrName, 'name': name},
         ),
       );
+      return resolveUpdateOutcome(
+        _client,
+        response,
+        timeout: updateWaitTimeout,
+        pollInterval: updatePollInterval,
+      );
     });
   }
 
   /// Deletes a Docker network on a server (`/execute` `DeleteNetwork`).
-  Future<Either<Failure, void>> deleteNetwork({
+  Future<Either<Failure, UpdateOutcome>> deleteNetwork({
     required String serverIdOrName,
     required String name,
   }) async {
     return apiCall(() async {
-      await _client.execute(
+      final response = await _client.execute(
         RpcRequest(
           type: 'DeleteNetwork',
           params: {'server': serverIdOrName, 'name': name},
         ),
       );
+      return resolveUpdateOutcome(
+        _client,
+        response,
+        timeout: updateWaitTimeout,
+        pollInterval: updatePollInterval,
+      );
     });
   }
 
   /// Runs a server-wide Docker prune operation (`/execute` `Prune*`).
-  Future<Either<Failure, void>> prune({
+  Future<Either<Failure, UpdateOutcome>> prune({
     required String serverIdOrName,
     required ServerPruneKind kind,
   }) async {
     return apiCall(() async {
-      await _client.execute(
+      final response = await _client.execute(
         RpcRequest(type: kind.rpcType, params: {'server': serverIdOrName}),
+      );
+      return resolveUpdateOutcome(
+        _client,
+        response,
+        timeout: updateWaitTimeout,
+        pollInterval: updatePollInterval,
       );
     });
   }
 
   /// Runs a bulk container lifecycle operation on a server (`/execute`).
-  Future<Either<Failure, void>> bulkContainerAction({
+  Future<Either<Failure, UpdateOutcome>> bulkContainerAction({
     required String serverIdOrName,
     required ServerContainerBulkAction action,
   }) async {
     return apiCall(() async {
-      await _client.execute(
+      final response = await _client.execute(
         RpcRequest(type: action.rpcType, params: {'server': serverIdOrName}),
+      );
+      return resolveUpdateOutcome(
+        _client,
+        response,
+        timeout: updateWaitTimeout,
+        pollInterval: updatePollInterval,
       );
     });
   }

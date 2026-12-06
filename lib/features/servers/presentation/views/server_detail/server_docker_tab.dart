@@ -56,6 +56,7 @@ class _ServerDockerTabState extends ConsumerState<ServerDockerTab> {
     final imagesAsync = ref.watch(serverImagesProvider(widget.serverId));
     final volumesAsync = ref.watch(serverVolumesProvider(widget.serverId));
     final networksAsync = ref.watch(serverNetworksProvider(widget.serverId));
+    final actionBusy = ref.watch(serverActionsProvider).isLoading;
 
     String segmentLabel(String title, int? count) =>
         count == null ? title : '$title ($count)';
@@ -86,6 +87,7 @@ class _ServerDockerTabState extends ConsumerState<ServerDockerTab> {
           switch (_section) {
             ServerDockerSection.images => _ImagesSection(
               serverId: widget.serverId,
+              actionBusy: actionBusy,
               imagesAsync: imagesAsync,
               showProgress: widget.showProgress,
               onRetry: () =>
@@ -95,6 +97,7 @@ class _ServerDockerTabState extends ConsumerState<ServerDockerTab> {
             ),
             ServerDockerSection.volumes => _VolumesSection(
               serverId: widget.serverId,
+              actionBusy: actionBusy,
               volumesAsync: volumesAsync,
               showProgress: widget.showProgress,
               onRetry: () =>
@@ -104,6 +107,7 @@ class _ServerDockerTabState extends ConsumerState<ServerDockerTab> {
             ),
             ServerDockerSection.networks => _NetworksSection(
               serverId: widget.serverId,
+              actionBusy: actionBusy,
               networksAsync: networksAsync,
               showProgress: widget.showProgress,
               onRetry: () =>
@@ -122,6 +126,7 @@ class _ServerDockerTabState extends ConsumerState<ServerDockerTab> {
 class _ImagesSection extends StatelessWidget {
   const _ImagesSection({
     required this.serverId,
+    required this.actionBusy,
     required this.imagesAsync,
     required this.showProgress,
     required this.onRetry,
@@ -130,6 +135,7 @@ class _ImagesSection extends StatelessWidget {
   });
 
   final String serverId;
+  final bool actionBusy;
   final AsyncValue<List<DockerImageListItem>> imagesAsync;
   final bool showProgress;
   final VoidCallback onRetry;
@@ -168,7 +174,7 @@ class _ImagesSection extends StatelessWidget {
               actions: [
                 OutlinedButton.icon(
                   style: _compactToolbarButtonStyle(),
-                  onPressed: () => unawaited(onPrune()),
+                  onPressed: actionBusy ? null : () => unawaited(onPrune()),
                   icon: const Icon(AppIcons.maintenance, size: 15),
                   label: const Text('Prune'),
                 ),
@@ -190,7 +196,9 @@ class _ImagesSection extends StatelessWidget {
                     image: image,
                     onDelete: onDelete,
                   ),
-                  onDelete: () => unawaited(onDelete(image)),
+                  onDelete: actionBusy
+                      ? null
+                      : () => unawaited(onDelete(image)),
                 ),
                 const Gap(AppSpacing.sm),
               ],
@@ -204,6 +212,7 @@ class _ImagesSection extends StatelessWidget {
 class _VolumesSection extends StatelessWidget {
   const _VolumesSection({
     required this.serverId,
+    required this.actionBusy,
     required this.volumesAsync,
     required this.showProgress,
     required this.onRetry,
@@ -212,6 +221,7 @@ class _VolumesSection extends StatelessWidget {
   });
 
   final String serverId;
+  final bool actionBusy;
   final AsyncValue<List<DockerVolumeListItem>> volumesAsync;
   final bool showProgress;
   final VoidCallback onRetry;
@@ -248,7 +258,7 @@ class _VolumesSection extends StatelessWidget {
               actions: [
                 OutlinedButton.icon(
                   style: _compactToolbarButtonStyle(),
-                  onPressed: () => unawaited(onPrune()),
+                  onPressed: actionBusy ? null : () => unawaited(onPrune()),
                   icon: const Icon(AppIcons.maintenance, size: 15),
                   label: const Text('Prune'),
                 ),
@@ -270,7 +280,9 @@ class _VolumesSection extends StatelessWidget {
                     volume: volume,
                     onDelete: onDelete,
                   ),
-                  onDelete: () => unawaited(onDelete(volume)),
+                  onDelete: actionBusy
+                      ? null
+                      : () => unawaited(onDelete(volume)),
                 ),
                 const Gap(AppSpacing.sm),
               ],
@@ -284,6 +296,7 @@ class _VolumesSection extends StatelessWidget {
 class _NetworksSection extends StatelessWidget {
   const _NetworksSection({
     required this.serverId,
+    required this.actionBusy,
     required this.networksAsync,
     required this.showProgress,
     required this.onRetry,
@@ -293,6 +306,7 @@ class _NetworksSection extends StatelessWidget {
   });
 
   final String serverId;
+  final bool actionBusy;
   final AsyncValue<List<DockerNetworkListItem>> networksAsync;
   final bool showProgress;
   final VoidCallback onRetry;
@@ -326,13 +340,15 @@ class _NetworksSection extends StatelessWidget {
               actions: [
                 FilledButton.tonalIcon(
                   style: _compactToolbarButtonStyle(),
-                  onPressed: () => unawaited(onCreateNetwork()),
+                  onPressed: actionBusy
+                      ? null
+                      : () => unawaited(onCreateNetwork()),
                   icon: const Icon(AppIcons.add, size: 15),
                   label: const Text('New'),
                 ),
                 OutlinedButton.icon(
                   style: _compactToolbarButtonStyle(),
-                  onPressed: () => unawaited(onPrune()),
+                  onPressed: actionBusy ? null : () => unawaited(onPrune()),
                   icon: const Icon(AppIcons.maintenance, size: 15),
                   label: const Text('Prune'),
                 ),
@@ -354,6 +370,7 @@ class _NetworksSection extends StatelessWidget {
                     network: network,
                     onDelete: onDelete,
                   ),
+                  deleteEnabled: !actionBusy,
                   onDelete: network.isBuiltIn
                       ? null
                       : () => unawaited(onDelete(network)),
@@ -433,7 +450,7 @@ class _ImageTile extends StatelessWidget {
 
   final DockerImageListItem image;
   final VoidCallback onInspect;
-  final VoidCallback onDelete;
+  final VoidCallback? onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -516,7 +533,7 @@ class _ImageTile extends StatelessWidget {
                 icon: Icon(
                   AppIcons.delete,
                   size: 18,
-                  color: image.inUse
+                  color: image.inUse || onDelete == null
                       ? scheme.onSurfaceVariant.withValues(alpha: 0.45)
                       : scheme.error,
                 ),
@@ -539,7 +556,7 @@ class _VolumeTile extends StatelessWidget {
 
   final DockerVolumeListItem volume;
   final VoidCallback onInspect;
-  final VoidCallback onDelete;
+  final VoidCallback? onDelete;
 
   @override
   Widget build(BuildContext context) {
@@ -633,7 +650,7 @@ class _VolumeTile extends StatelessWidget {
                 icon: Icon(
                   AppIcons.delete,
                   size: 18,
-                  color: volume.inUse
+                  color: volume.inUse || onDelete == null
                       ? scheme.onSurfaceVariant.withValues(alpha: 0.45)
                       : scheme.error,
                 ),
@@ -652,11 +669,13 @@ class _NetworkTile extends StatelessWidget {
     required this.network,
     required this.onInspect,
     required this.onDelete,
+    this.deleteEnabled = true,
   });
 
   final DockerNetworkListItem network;
   final VoidCallback onInspect;
   final VoidCallback? onDelete;
+  final bool deleteEnabled;
 
   @override
   Widget build(BuildContext context) {
@@ -749,11 +768,11 @@ class _NetworkTile extends StatelessWidget {
                   icon: Icon(
                     AppIcons.delete,
                     size: 18,
-                    color: network.inUse
+                    color: network.inUse || !deleteEnabled
                         ? scheme.onSurfaceVariant.withValues(alpha: 0.45)
                         : scheme.error,
                   ),
-                  onPressed: onDelete,
+                  onPressed: deleteEnabled ? onDelete : null,
                 )
               else
                 Padding(
@@ -835,6 +854,7 @@ class _ImageInspectSheet extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final actionBusy = ref.watch(serverActionsProvider).isLoading;
     final identifier = image.apiIdentifier;
     final inspectionAsync = ref.watch(
       serverImageInspectionProvider(serverId: serverId, image: identifier),
@@ -844,6 +864,7 @@ class _ImageInspectSheet extends ConsumerWidget {
     );
 
     return _InspectSheetScaffold(
+      deleteEnabled: !actionBusy,
       icon: AppIcons.package,
       title: image.displayName,
       subtitle: image.shortId.isNotEmpty ? 'sha256:${image.shortId}' : null,
@@ -1102,11 +1123,13 @@ class _VolumeInspectSheet extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final actionBusy = ref.watch(serverActionsProvider).isLoading;
     final inspectionAsync = ref.watch(
       serverVolumeInspectionProvider(serverId: serverId, volume: volume.name),
     );
 
     return _InspectSheetScaffold(
+      deleteEnabled: !actionBusy,
       icon: AppIcons.hardDrive,
       title: volume.name,
       subtitle: volume.driver.isNotEmpty ? '${volume.driver} driver' : null,
@@ -1253,6 +1276,7 @@ class _NetworkInspectSheet extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final actionBusy = ref.watch(serverActionsProvider).isLoading;
     final inspectionAsync = ref.watch(
       serverNetworkInspectionProvider(
         serverId: serverId,
@@ -1261,6 +1285,7 @@ class _NetworkInspectSheet extends ConsumerWidget {
     );
 
     return _InspectSheetScaffold(
+      deleteEnabled: !actionBusy,
       icon: AppIcons.network,
       title: network.name,
       subtitle: network.shortId.isNotEmpty ? network.shortId : null,
@@ -1429,12 +1454,14 @@ class _InspectSheetScaffold extends StatelessWidget {
     required this.child,
     this.subtitle,
     this.onDelete,
+    this.deleteEnabled = true,
   });
 
   final IconData icon;
   final String title;
   final String? subtitle;
   final VoidCallback? onDelete;
+  final bool deleteEnabled;
   final Widget child;
 
   @override
@@ -1496,8 +1523,13 @@ class _InspectSheetScaffold extends StatelessWidget {
                   if (onDelete != null)
                     IconButton(
                       tooltip: 'Delete',
-                      icon: Icon(AppIcons.delete, color: scheme.error),
-                      onPressed: onDelete,
+                      icon: Icon(
+                        AppIcons.delete,
+                        color: deleteEnabled
+                            ? scheme.error
+                            : scheme.onSurface.withValues(alpha: 0.38),
+                      ),
+                      onPressed: deleteEnabled ? onDelete : null,
                     ),
                 ],
               ),
