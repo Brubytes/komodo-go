@@ -287,9 +287,7 @@ class ResourceActiveFilterChips extends ConsumerWidget {
             label: 'State: $state',
             onRemove: () => ref
                 .read(resourceStateFilterProvider(listId).notifier)
-                .toggle(
-                  state,
-                ),
+                .toggle(state),
           ),
       if (includeQuickFilters)
         for (final server in servers)
@@ -297,9 +295,7 @@ class ResourceActiveFilterChips extends ConsumerWidget {
             label: 'Server: $server',
             onRemove: () => ref
                 .read(resourceServerFilterProvider(listId).notifier)
-                .toggle(
-                  server,
-                ),
+                .toggle(server),
           ),
     ];
     if (chips.isEmpty) return const SizedBox.shrink();
@@ -314,10 +310,7 @@ class ResourceActiveFilterChips extends ConsumerWidget {
             _ActiveFilterPill(chip: chip),
             const Gap(8),
           ],
-          TextButton(
-            onPressed: onClearAll,
-            child: const Text('Clear all'),
-          ),
+          TextButton(onPressed: onClearAll, child: const Text('Clear all')),
         ],
       ),
     );

@@ -76,11 +76,7 @@ class Alerts extends _$Alerts {
       (page) {
         return AsyncValue.data(
           AlertsState(
-            items: appendDedupedById(
-              current.items,
-              page.alerts,
-              (a) => a.id,
-            ),
+            items: appendDedupedById(current.items, page.alerts, (a) => a.id),
             nextPage: page.nextPage,
           ),
         );

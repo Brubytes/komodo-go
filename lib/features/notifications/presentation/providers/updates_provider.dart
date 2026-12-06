@@ -152,11 +152,7 @@ class Updates extends _$Updates {
       (page) {
         return AsyncValue.data(
           UpdatesState(
-            items: appendDedupedById(
-              current.items,
-              page.updates,
-              (i) => i.id,
-            ),
+            items: appendDedupedById(current.items, page.updates, (i) => i.id),
             nextPage: page.nextPage,
             loadedPages: current.loadedPages + 1,
           ),

@@ -23,11 +23,7 @@ class DetailActionItem {
 
 /// A labelled group of [DetailActionItem]s.
 class DetailActionGroup {
-  const DetailActionGroup({
-    required this.items,
-    this.label,
-    this.sheetLabel,
-  });
+  const DetailActionGroup({required this.items, this.label, this.sheetLabel});
 
   final String? label;
   final List<DetailActionItem> items;
@@ -158,10 +154,8 @@ Future<void> showDetailActionSheet(
             padding: const EdgeInsets.only(bottom: AppSpacing.xs),
             child: Text(
               title,
-              style: Theme.of(sheetContext).textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w900,
-                letterSpacing: -0.2,
-              ),
+              style: Theme.of(sheetContext).textTheme.titleMedium
+                  ?.copyWith(fontWeight: FontWeight.w900, letterSpacing: -0.2),
             ),
           ),
           for (final item in group.items)

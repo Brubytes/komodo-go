@@ -105,9 +105,7 @@ void main() {
     expect(find.byTooltip('Filters'), findsNothing);
     expect(find.byTooltip('More actions'), findsOneWidget);
 
-    await tester.tap(
-      find.byKey(const ValueKey('resource_filter_disclosure')),
-    );
+    await tester.tap(find.byKey(const ValueKey('resource_filter_disclosure')));
     await tester.pumpAndSettle();
     expect(find.text('Templates'), findsOneWidget);
     expect(find.text('Tags'), findsOneWidget);
@@ -136,11 +134,7 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(
-      _app(
-        _config(
-          watchList: (ref) => const AsyncValue.data(<_FakeItem>[]),
-        ),
-      ),
+      _app(_config(watchList: (ref) => const AsyncValue.data(<_FakeItem>[]))),
     );
     await tester.pumpAndSettle();
 

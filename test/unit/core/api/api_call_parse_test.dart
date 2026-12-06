@@ -14,10 +14,7 @@ void main() {
       );
       final failure = result.fold((f) => f, (_) => fail('expected Left'));
       expect(failure, isA<ParseFailure>());
-      expect(
-        (failure as ParseFailure).path,
-        'KomodoStack.name',
-      );
+      expect((failure as ParseFailure).path, 'KomodoStack.name');
       expect(
         failure.displayMessage,
         "Komodo returned data this app version can't read "
@@ -69,10 +66,7 @@ void main() {
       );
       expect(custom.fold((f) => f.displayMessage, (_) => ''), 'custom');
       final plain = await apiCall<void>(() async => throw StateError('x'));
-      expect(
-        plain.fold((f) => f, (_) => null),
-        isA<UnknownFailure>(),
-      );
+      expect(plain.fold((f) => f, (_) => null), isA<UnknownFailure>());
     });
 
     test('ApiException mapping is unchanged', () async {

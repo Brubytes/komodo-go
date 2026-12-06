@@ -71,11 +71,7 @@ Future<List<dynamic>> readAllPages(
     final response = await client.read(
       RpcRequest(
         type: type,
-        params: <String, dynamic>{
-          ...params,
-          'page': page,
-          'limit': pageSize,
-        },
+        params: <String, dynamic>{...params, 'page': page, 'limit': pageSize},
       ),
     );
     final items = response as List<dynamic>? ?? const <dynamic>[];

@@ -132,9 +132,8 @@ void main() {
 
     test('throws when repository returns failure', () async {
       final repository = _MockStackRepository();
-      when(repository.listStacks).thenAnswer(
-        (_) async => const Left(Failure.server(message: 'boom')),
-      );
+      when(repository.listStacks)
+          .thenAnswer((_) async => const Left(Failure.server(message: 'boom')));
 
       final container = createProviderContainer(
         overrides: [stackRepositoryProvider.overrideWithValue(repository)],
@@ -157,14 +156,12 @@ void main() {
       final repository = _MockStackRepository();
       when(() => repository.getStack('s1')).thenAnswer(
         (_) async => Right(
-          KomodoStack.fromJson(
-            {
-              'id': 's1',
-              'name': 'Stack A',
-              'config': <String, dynamic>{},
-              'info': <String, dynamic>{},
-            },
-          ),
+          KomodoStack.fromJson({
+            'id': 's1',
+            'name': 'Stack A',
+            'config': <String, dynamic>{},
+            'info': <String, dynamic>{},
+          }),
         ),
       );
 
@@ -197,18 +194,14 @@ void main() {
 
     test('throws when repository returns failure', () async {
       final repository = _MockStackRepository();
-      when(() => repository.getStack('s1')).thenAnswer(
-        (_) async => const Left(Failure.server(message: 'nope')),
-      );
+      when(() => repository.getStack('s1'))
+          .thenAnswer((_) async => const Left(Failure.server(message: 'nope')));
 
       final container = createProviderContainer(
         overrides: [stackRepositoryProvider.overrideWithValue(repository)],
       );
       addTearDown(container.dispose);
-      final subscription = listenProvider(
-        container,
-        stackDetailProvider('s1'),
-      );
+      final subscription = listenProvider(container, stackDetailProvider('s1'));
       addTearDown(subscription.close);
 
       await expectLater(
@@ -257,9 +250,7 @@ void main() {
 
     test('returns log when repository succeeds', () async {
       final repository = _MockStackRepository();
-      when(
-        () => repository.getStackLog(stackIdOrName: 's1'),
-      ).thenAnswer(
+      when(() => repository.getStackLog(stackIdOrName: 's1')).thenAnswer(
         (_) async =>
             Right(StackLog.fromJson(<String, dynamic>{'stdout': 'ok'})),
       );
@@ -308,9 +299,8 @@ void main() {
 
     test('deploy returns false on failure', () async {
       final repository = _MockStackRepository();
-      when(() => repository.deployStack('s1')).thenAnswer(
-        (_) async => const Left(Failure.server(message: 'nope')),
-      );
+      when(() => repository.deployStack('s1'))
+          .thenAnswer((_) async => const Left(Failure.server(message: 'nope')));
 
       final container = createProviderContainer(
         overrides: [stackRepositoryProvider.overrideWithValue(repository)],
@@ -326,9 +316,8 @@ void main() {
 
     test('deploy returns true on success', () async {
       final repository = _MockStackRepository();
-      when(
-        () => repository.deployStack('s1'),
-      ).thenAnswer((_) async => const Right(null));
+      when(() => repository.deployStack('s1'))
+          .thenAnswer((_) async => const Right(null));
 
       final container = createProviderContainer(
         overrides: [stackRepositoryProvider.overrideWithValue(repository)],
@@ -351,14 +340,12 @@ void main() {
         ),
       ).thenAnswer(
         (_) async => Right(
-          KomodoStack.fromJson(
-            {
-              'id': 's1',
-              'name': 'Stack A',
-              'config': <String, dynamic>{},
-              'info': <String, dynamic>{},
-            },
-          ),
+          KomodoStack.fromJson({
+            'id': 's1',
+            'name': 'Stack A',
+            'config': <String, dynamic>{},
+            'info': <String, dynamic>{},
+          }),
         ),
       );
 

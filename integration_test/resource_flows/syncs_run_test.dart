@@ -26,15 +26,13 @@ void registerSyncsRunTests() {
         );
 
         // Navigate to Resources
-        await $(
-          find.byKey(const ValueKey('bottom_nav_resources')),
-        ).waitUntilVisible();
+        await $(find.byKey(const ValueKey('bottom_nav_resources')))
+            .waitUntilVisible();
         await $(find.byKey(const ValueKey('bottom_nav_resources'))).tap();
 
         // Open Syncs list
-        await $(
-          find.byKey(const ValueKey('resources_stat_syncs')),
-        ).waitUntilVisible();
+        await $(find.byKey(const ValueKey('resources_stat_syncs')))
+            .waitUntilVisible();
         await $(find.byKey(const ValueKey('resources_stat_syncs'))).tap();
 
         // Wait for sync card

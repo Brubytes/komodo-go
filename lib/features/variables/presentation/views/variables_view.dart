@@ -240,19 +240,14 @@ class _VariableTileState extends State<_VariableTile> {
           ),
           title: Text(
             variable.name,
-            style: Theme.of(
-              context,
-            ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
+            style: Theme.of(context).textTheme.titleSmall
+                ?.copyWith(fontWeight: FontWeight.w800),
           ),
           subtitle: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               if (subtitle != null)
-                Text(
-                  subtitle,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
+                Text(subtitle, maxLines: 2, overflow: TextOverflow.ellipsis),
               if (variable.isSecret) _secretValueRow(context),
             ],
           ),
@@ -378,9 +373,8 @@ class _EmptyState extends StatelessWidget {
         const Gap(AppSpacing.sm),
         Text(
           'Create global variables for interpolation in deployments/builds.',
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-            color: scheme.onSurface.withValues(alpha: 0.7),
-          ),
+          style: Theme.of(context).textTheme.bodyMedium
+              ?.copyWith(color: scheme.onSurface.withValues(alpha: 0.7)),
           textAlign: TextAlign.center,
         ),
       ],

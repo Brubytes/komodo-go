@@ -82,10 +82,7 @@ class DetailCodeEditor extends StatelessWidget {
                       height: 24,
                     ),
                     onPressed: () =>
-                        Navigator.of(
-                          context,
-                          rootNavigator: true,
-                        ).push(
+                        Navigator.of(context, rootNavigator: true).push(
                           MaterialPageRoute<void>(
                             fullscreenDialog: true,
                             builder: (context) => _DetailCodeEditorFullscreen(

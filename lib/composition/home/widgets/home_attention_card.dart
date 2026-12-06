@@ -195,11 +195,7 @@ class _AttentionRow extends ConsumerWidget {
               ),
             ),
             if (route != null)
-              Icon(
-                AppIcons.chevron,
-                size: 18,
-                color: scheme.onSurfaceVariant,
-              ),
+              Icon(AppIcons.chevron, size: 18, color: scheme.onSurfaceVariant),
           ],
         ),
       ),

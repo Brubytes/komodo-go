@@ -95,16 +95,13 @@ Deployment _deployment(String id, DeploymentState state) => Deployment(
   info: DeploymentListInfo(state: state),
 );
 
-StackListItem _stack(
-  String id,
-  StackState state, {
-  bool template = false,
-}) => StackListItem(
-  id: id,
-  name: id,
-  info: StackListItemInfo(state: state),
-  template: template,
-);
+StackListItem _stack(String id, StackState state, {bool template = false}) =>
+    StackListItem(
+      id: id,
+      name: id,
+      info: StackListItemInfo(state: state),
+      template: template,
+    );
 
 BuildListItem _build(String id, BuildState state) => BuildListItem(
   id: id,

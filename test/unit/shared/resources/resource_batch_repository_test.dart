@@ -110,9 +110,7 @@ void main() {
         expect(values.last.error, 'permission denied');
 
         final request =
-            verify(
-                  () => client.execute(captureAny()),
-                ).captured.single
+            verify(() => client.execute(captureAny())).captured.single
                 as RpcRequest<dynamic>;
         expect(request.type, 'BatchDeployStack');
         expect(request.params, <String, dynamic>{'pattern': 'one, two'});
@@ -141,9 +139,8 @@ void main() {
         final values = _rightOrFail(result);
         expect(values.map((item) => item.success), [true, false]);
         expect(values.last.error, contains('offline'));
-        final requests = verify(
-          () => client.execute(captureAny()),
-        ).captured.cast<RpcRequest<dynamic>>();
+        final requests = verify(() => client.execute(captureAny())).captured
+            .cast<RpcRequest<dynamic>>();
         expect(requests.map((request) => request.type), [
           'StartStack',
           'StartStack',
@@ -165,9 +162,7 @@ void main() {
       );
 
       final request =
-          verify(
-                () => client.execute(captureAny()),
-              ).captured.single
+          verify(() => client.execute(captureAny())).captured.single
               as RpcRequest<dynamic>;
       expect(request.type, 'BatchRunAction');
       expect(request.params, <String, dynamic>{'pattern': 'action'});

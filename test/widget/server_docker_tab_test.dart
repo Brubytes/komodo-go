@@ -62,9 +62,8 @@ void main() {
       overrides: [
         serverImagesProvider('srv-1').overrideWith((_) async => sampleImages),
         serverVolumesProvider('srv-1').overrideWith((_) async => sampleVolumes),
-        serverNetworksProvider(
-          'srv-1',
-        ).overrideWith((_) async => sampleNetworks),
+        serverNetworksProvider('srv-1')
+            .overrideWith((_) async => sampleNetworks),
         serverImageInspectionProvider(
           serverId: 'srv-1',
           image: sampleImages.first.apiIdentifier,
@@ -201,9 +200,7 @@ void main() {
 
   testWidgets(
     'tapping a network opens inspection sheet with IPAM & containers',
-    (
-      tester,
-    ) async {
+    (tester) async {
       await tester.pumpWidget(buildHarness());
       await tester.pumpAndSettle();
 

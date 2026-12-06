@@ -198,9 +198,8 @@ class _BuilderConfigEditorSheetState extends State<BuilderConfigEditorSheet> {
           if (!supported)
             Text(
               'Builder config format not supported yet.',
-              style: Theme.of(
-                context,
-              ).textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+              style: Theme.of(context).textTheme.bodyMedium
+                  ?.copyWith(color: scheme.onSurfaceVariant),
             )
           else
             _buildConfigForm(context),

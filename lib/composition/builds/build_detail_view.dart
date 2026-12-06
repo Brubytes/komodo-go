@@ -177,9 +177,8 @@ class _BuildDetailViewState extends ConsumerState<BuildDetailView>
                               builderLabel: builderLabel,
                               onBuilderTap: builderId.isEmpty
                                   ? null
-                                  : () => context.push(
-                                      AppRoutes.komodoBuilders,
-                                    ),
+                                  : () =>
+                                        context.push(AppRoutes.komodoBuilders),
                               onRepoTap: linkedRepo.isEmpty
                                   ? null
                                   : () => context.push(
@@ -190,10 +189,8 @@ class _BuildDetailViewState extends ConsumerState<BuildDetailView>
                                     ),
                               onRunBuild: isBuilding
                                   ? null
-                                  : () => _handleAction(
-                                      buildId,
-                                      BuildAction.run,
-                                    ),
+                                  : () =>
+                                        _handleAction(buildId, BuildAction.run),
                             );
                           },
                         ),

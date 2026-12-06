@@ -30,18 +30,9 @@ class TextPill extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     final (Color bg, Color fg) = switch (tone) {
-      PillTone.success => (
-        scheme.statusSuccessContainer,
-        scheme.statusSuccess,
-      ),
-      PillTone.warning => (
-        scheme.statusWarningContainer,
-        scheme.statusWarning,
-      ),
-      PillTone.alert => (
-        scheme.errorContainer,
-        scheme.onErrorContainer,
-      ),
+      PillTone.success => (scheme.statusSuccessContainer, scheme.statusSuccess),
+      PillTone.warning => (scheme.statusWarningContainer, scheme.statusWarning),
+      PillTone.alert => (scheme.errorContainer, scheme.onErrorContainer),
       PillTone.neutral => (
         isDark ? scheme.surfaceContainerHighest : scheme.surfaceContainerHigh,
         scheme.onSurface,
@@ -57,10 +48,8 @@ class TextPill extends StatelessWidget {
       child: icon == null
           ? Text(
               label,
-              style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                color: fg,
-                fontWeight: FontWeight.w700,
-              ),
+              style: Theme.of(context).textTheme.labelMedium
+                  ?.copyWith(color: fg, fontWeight: FontWeight.w700),
             )
           : Row(
               mainAxisSize: MainAxisSize.min,
@@ -69,10 +58,8 @@ class TextPill extends StatelessWidget {
                 const Gap(6),
                 Text(
                   label,
-                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                    color: fg,
-                    fontWeight: FontWeight.w700,
-                  ),
+                  style: Theme.of(context).textTheme.labelMedium
+                      ?.copyWith(color: fg, fontWeight: FontWeight.w700),
                 ),
               ],
             ),
@@ -149,10 +136,8 @@ class StatusPill extends StatelessWidget {
           const Gap(6),
           Text(
             label,
-            style: Theme.of(context).textTheme.labelMedium?.copyWith(
-              color: fg,
-              fontWeight: FontWeight.w700,
-            ),
+            style: Theme.of(context).textTheme.labelMedium
+                ?.copyWith(color: fg, fontWeight: FontWeight.w700),
           ),
         ],
       ),

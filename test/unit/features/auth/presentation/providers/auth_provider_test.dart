@@ -65,11 +65,10 @@ void main() {
         secureValues[invocation.namedArguments[#key] as String],
       );
     });
-    when(() => storage.delete(key: any(named: 'key'))).thenAnswer(
-      (invocation) async {
-        secureValues.remove(invocation.namedArguments[#key] as String);
-      },
-    );
+    when(() => storage.delete(key: any(named: 'key')))
+        .thenAnswer((invocation) async {
+          secureValues.remove(invocation.namedArguments[#key] as String);
+        });
 
     return ProviderContainer(
       overrides: [
@@ -104,9 +103,8 @@ void main() {
 
   group('Auth', () {
     test('restores and validates stored credentials on startup', () async {
-      when(
-        () => authRepository.validateCredentials(any()),
-      ).thenAnswer((_) async => Right(_coreVersion));
+      when(() => authRepository.validateCredentials(any()))
+          .thenAnswer((_) async => Right(_coreVersion));
       final connectionId = await seedConnection();
 
       final state = await container.read(authProvider.future);
@@ -120,9 +118,8 @@ void main() {
     test(
       'failed validation surfaces an error state, not authenticated',
       () async {
-        when(
-          () => authRepository.validateCredentials(any()),
-        ).thenAnswer((_) async => const Left(Failure.auth()));
+        when(() => authRepository.validateCredentials(any()))
+            .thenAnswer((_) async => const Left(Failure.auth()));
         await seedConnection();
 
         final state = await container.read(authProvider.future);
@@ -158,9 +155,8 @@ void main() {
     test(
       'selecting a connection with missing credentials surfaces feedback',
       () async {
-        when(
-          () => authRepository.validateCredentials(any()),
-        ).thenAnswer((_) async => Right(_coreVersion));
+        when(() => authRepository.validateCredentials(any()))
+            .thenAnswer((_) async => Right(_coreVersion));
         await seedConnection();
         await container.read(authProvider.future);
 
@@ -211,9 +207,8 @@ void main() {
     });
 
     test('login persists the connection and credentials', () async {
-      when(
-        () => authRepository.validateCredentials(any()),
-      ).thenAnswer((_) async => Right(_coreVersion));
+      when(() => authRepository.validateCredentials(any()))
+          .thenAnswer((_) async => Right(_coreVersion));
       when(
         () => authRepository.authenticate(
           baseUrl: any(named: 'baseUrl'),
@@ -300,9 +295,8 @@ void main() {
     );
 
     test('logout clears the active connection and authentication', () async {
-      when(
-        () => authRepository.validateCredentials(any()),
-      ).thenAnswer((_) async => Right(_coreVersion));
+      when(() => authRepository.validateCredentials(any()))
+          .thenAnswer((_) async => Right(_coreVersion));
       await seedConnection();
       await container.read(authProvider.future);
 
@@ -318,9 +312,8 @@ void main() {
     });
 
     test('selectConnection validates the credentials exactly once', () async {
-      when(
-        () => authRepository.validateCredentials(any()),
-      ).thenAnswer((_) async => Right(_coreVersion));
+      when(() => authRepository.validateCredentials(any()))
+          .thenAnswer((_) async => Right(_coreVersion));
       await seedConnection();
       await container.read(authProvider.future);
 

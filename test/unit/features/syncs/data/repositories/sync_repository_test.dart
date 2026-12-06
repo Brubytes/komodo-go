@@ -100,9 +100,8 @@ void main() {
     test(
       'runSync sends RunSync via execute with null optionals by default',
       () async {
-        when(
-          () => client.execute(any()),
-        ).thenAnswer((_) async => <String, dynamic>{});
+        when(() => client.execute(any()))
+            .thenAnswer((_) async => <String, dynamic>{});
 
         final result = await repository.runSync('sync-1');
 
@@ -120,9 +119,8 @@ void main() {
     );
 
     test('runSync forwards resource_type and resources', () async {
-      when(
-        () => client.execute(any()),
-      ).thenAnswer((_) async => <String, dynamic>{});
+      when(() => client.execute(any()))
+          .thenAnswer((_) async => <String, dynamic>{});
 
       final result = await repository.runSync(
         'sync-1',
@@ -180,9 +178,8 @@ void main() {
     );
 
     test('commitSync sends CommitSync through write', () async {
-      when(
-        () => client.write(any()),
-      ).thenAnswer((_) async => <String, dynamic>{'id': 'update-1'});
+      when(() => client.write(any()))
+          .thenAnswer((_) async => <String, dynamic>{'id': 'update-1'});
 
       final result = await repository.commitSync('sync-1');
 
@@ -194,9 +191,8 @@ void main() {
     });
 
     test('writeFileContents forwards both paths and contents', () async {
-      when(
-        () => client.write(any()),
-      ).thenAnswer((_) async => <String, dynamic>{'id': 'update-2'});
+      when(() => client.write(any()))
+          .thenAnswer((_) async => <String, dynamic>{'id': 'update-2'});
 
       await repository.writeFileContents(
         syncIdOrName: 'sync-1',
@@ -216,9 +212,8 @@ void main() {
     });
 
     test('exports explicitly selected resource targets to TOML', () async {
-      when(
-        () => client.read(any()),
-      ).thenAnswer((_) async => <String, dynamic>{'toml': '[[stack]]'});
+      when(() => client.read(any()))
+          .thenAnswer((_) async => <String, dynamic>{'toml': '[[stack]]'});
 
       final result = await repository.exportResourcesToToml(const [
         SyncResourceTarget(type: 'Stack', id: 'stack-1'),
@@ -239,9 +234,8 @@ void main() {
     });
 
     test('runSelected groups changes by resource type', () async {
-      when(
-        () => client.execute(any()),
-      ).thenAnswer((_) async => <String, dynamic>{});
+      when(() => client.execute(any()))
+          .thenAnswer((_) async => <String, dynamic>{});
 
       await repository.runSelected('sync-1', [
         const ResourceSyncDiff(
@@ -262,9 +256,8 @@ void main() {
         ),
       ]);
 
-      final requests = verify(
-        () => client.execute(captureAny()),
-      ).captured.cast<RpcRequest<dynamic>>();
+      final requests = verify(() => client.execute(captureAny())).captured
+          .cast<RpcRequest<dynamic>>();
       expect(requests, hasLength(2));
       expect(requests[0].params, <String, dynamic>{
         'sync': 'sync-1',
@@ -306,9 +299,9 @@ void main() {
     });
 
     test('runSync maps 401 to auth failure', () async {
-      when(() => client.execute(any())).thenThrow(
-        const ApiException(message: 'Unauthorized', statusCode: 401),
-      );
+      when(
+        () => client.execute(any()),
+      ).thenThrow(const ApiException(message: 'Unauthorized', statusCode: 401));
 
       final result = await repository.runSync('sync-1');
 
@@ -319,9 +312,8 @@ void main() {
     });
 
     test('runSync maps generic ApiException to server failure', () async {
-      when(() => client.execute(any())).thenThrow(
-        const ApiException(message: 'boom', statusCode: 500),
-      );
+      when(() => client.execute(any()))
+          .thenThrow(const ApiException(message: 'boom', statusCode: 500));
 
       final result = await repository.runSync('sync-1');
 

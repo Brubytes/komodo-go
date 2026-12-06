@@ -143,6 +143,19 @@ class _ContainerDetailViewState
         title: item?.container.name ?? container,
         icon: AppIcons.containers,
         status: item == null ? null : _appBarStatus(item.container.state),
+        actions: [
+          if (item?.container.state == ContainerState.running)
+            IconButton(
+              tooltip: 'Open container shell',
+              icon: const Icon(AppIcons.terminal),
+              onPressed: () => context.push(
+                AppRoutes.containerTerminal(
+                  serverId,
+                  item?.container.name ?? container,
+                ),
+              ),
+            ),
+        ],
       ),
       body: DetailTabScaffold(
         key: _tabsKey,
@@ -615,9 +628,8 @@ class _ContainerInspectionPanel extends StatelessWidget {
                 title: const Text('Raw Docker inspection'),
                 children: [
                   DetailCodeBlock(
-                    code: const JsonEncoder.withIndent('  ').convert(
-                      inspection.raw,
-                    ),
+                    code: const JsonEncoder.withIndent('  ')
+                        .convert(inspection.raw),
                     tabletMaxHeight: 520,
                   ),
                 ],
@@ -635,8 +647,6 @@ class _NotFound extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const AppCardSurface(
-      child: Text('Container not found.'),
-    );
+    return const AppCardSurface(child: Text('Container not found.'));
   }
 }

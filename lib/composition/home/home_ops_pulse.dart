@@ -145,9 +145,7 @@ HomeOpsSnapshot buildHomeOpsSnapshot({
         _status('Building', HomeOpsTone.active, buildStates, {
           BuildState.building,
         }),
-        _status('Failed', HomeOpsTone.failed, buildStates, {
-          BuildState.failed,
-        }),
+        _status('Failed', HomeOpsTone.failed, buildStates, {BuildState.failed}),
         _status('Unknown', HomeOpsTone.unknown, buildStates, {
           BuildState.unknown,
         }),
@@ -207,9 +205,7 @@ HomeOpsSnapshot buildHomeOpsSnapshot({
       title: 'Syncs',
       type: ResourceType.syncs,
       statuses: [
-        _status('Ok', HomeOpsTone.healthy, syncStates, {
-          ResourceSyncState.ok,
-        }),
+        _status('Ok', HomeOpsTone.healthy, syncStates, {ResourceSyncState.ok}),
         _status('Syncing', HomeOpsTone.active, syncStates, {
           ResourceSyncState.syncing,
         }),

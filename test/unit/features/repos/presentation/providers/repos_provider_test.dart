@@ -58,9 +58,8 @@ void main() {
 
     test('throws when repository returns failure', () async {
       final repository = _MockRepoRepository();
-      when(repository.listRepos).thenAnswer(
-        (_) async => const Left(Failure.server(message: 'boom')),
-      );
+      when(repository.listRepos)
+          .thenAnswer((_) async => const Left(Failure.server(message: 'boom')));
 
       final container = createProviderContainer(
         overrides: [repoRepositoryProvider.overrideWithValue(repository)],

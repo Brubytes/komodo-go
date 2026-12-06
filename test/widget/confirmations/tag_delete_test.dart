@@ -34,9 +34,8 @@ void main() {
       'owner': 'test',
       'color': 'Slate',
     });
-    when(
-      () => repository.deleteTag(id: 't1'),
-    ).thenAnswer((_) async => Right(tag));
+    when(() => repository.deleteTag(id: 't1'))
+        .thenAnswer((_) async => Right(tag));
 
     await tester.pumpWidget(
       ProviderScope(

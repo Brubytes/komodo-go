@@ -117,10 +117,7 @@ void main() {
       }),
     ];
     final servers = [
-      Server.fromJson(<String, dynamic>{
-        'id': 'srv-1',
-        'name': 'Server One',
-      }),
+      Server.fromJson(<String, dynamic>{'id': 'srv-1', 'name': 'Server One'}),
     ];
 
     await tester.pumpWidget(
@@ -159,10 +156,7 @@ void main() {
       }),
     ];
     final servers = [
-      Server.fromJson(<String, dynamic>{
-        'id': 'srv-1',
-        'name': 'Server One',
-      }),
+      Server.fromJson(<String, dynamic>{'id': 'srv-1', 'name': 'Server One'}),
     ];
 
     await tester.pumpWidget(
@@ -173,12 +167,8 @@ void main() {
             (ref) async => const CoreInfo(webhookBaseUrl: ''),
           ),
           stacksProvider.overrideWith(() => _TestStacks(stacks)),
-          stackDetailProvider.overrideWith2(
-            (id) => _TestStackDetail(stack),
-          ),
-          stackServicesProvider.overrideWith2(
-            (id) => _TestStackServices(),
-          ),
+          stackDetailProvider.overrideWith2((id) => _TestStackDetail(stack)),
+          stackServicesProvider.overrideWith2((id) => _TestStackServices()),
           stackLogProvider.overrideWith((ref, id) async => null),
           stackUpdatesProvider.overrideWith2(
             (stackId) => _TestStackUpdates(

@@ -158,10 +158,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
                 attention: staggeredSection(
                   const Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      HomeAttentionCard(),
-                      Gap(20),
-                    ],
+                    children: [HomeAttentionCard(), Gap(20)],
                   ),
                 ),
                 serverOverview: staggeredSection(
@@ -226,10 +223,7 @@ class HomeServerOverviewSection extends ConsumerWidget {
 }
 
 class _ServerMetricGrid extends StatelessWidget {
-  const _ServerMetricGrid({
-    required this.overview,
-    required this.onServersTap,
-  });
+  const _ServerMetricGrid({required this.overview, required this.onServersTap});
 
   final HomeServerOverview overview;
   final VoidCallback onServersTap;
@@ -308,10 +302,7 @@ class _ServerMetricGrid extends StatelessWidget {
                       var i = start;
                       i < math.min(start + columns, cards.length);
                       i++
-                    ) ...[
-                      if (i > start) const Gap(_spacing),
-                      cards[i],
-                    ],
+                    ) ...[if (i > start) const Gap(_spacing), cards[i]],
                   ],
                 ),
               ),
@@ -566,10 +557,7 @@ Widget _buildOpsPulseCard({
         message: errorValue.error.toString(),
       );
     }
-    return const HomeLoadingTile(
-      key: ValueKey('home_loading'),
-      minHeight: 260,
-    );
+    return const HomeLoadingTile(key: ValueKey('home_loading'), minHeight: 260);
   }
 
   final deployments = deploymentsAsync.value ?? <Deployment>[];
@@ -687,10 +675,8 @@ class _OpsSummaryChip extends StatelessWidget {
       ),
       child: Text(
         label,
-        style: Theme.of(context).textTheme.labelMedium?.copyWith(
-          color: color,
-          fontWeight: FontWeight.w700,
-        ),
+        style: Theme.of(context).textTheme.labelMedium
+            ?.copyWith(color: color, fontWeight: FontWeight.w700),
       ),
     );
   }

@@ -77,10 +77,8 @@ class _RefreshProgressBarState extends State<RefreshProgressBar> {
       height: 2,
       child: AnimatedSwitcher(
         duration: AppMotion.fast,
-        layoutBuilder: (current, previous) => Stack(
-          fit: StackFit.expand,
-          children: [...previous, ?current],
-        ),
+        layoutBuilder: (current, previous) =>
+            Stack(fit: StackFit.expand, children: [...previous, ?current]),
         child: _visible
             ? const LinearProgressIndicator(
                 key: ValueKey('refresh_progress_bar'),

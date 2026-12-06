@@ -41,9 +41,8 @@ void main() {
             child: MaterialApp(
               theme: AppTheme.lightTheme,
               builder: (context, child) => MediaQuery(
-                data: MediaQuery.of(
-                  context,
-                ).copyWith(textScaler: TextScaler.linear(scale)),
+                data: MediaQuery.of(context)
+                    .copyWith(textScaler: TextScaler.linear(scale)),
                 child: child!,
               ),
               // A 80pt "rail" beside the content, like the tablet shell.

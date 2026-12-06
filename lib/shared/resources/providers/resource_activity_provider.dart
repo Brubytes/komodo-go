@@ -58,9 +58,8 @@ final Provider<int> Function(ActivityScope) resourceScopeActivityProvider =
 
 /// Counter that changes on every pulse (activity feeds).
 final Provider<int> resourceAnyActivityProvider = Provider<int>(
-  (ref) => ref.watch(
-    resourceActivityProvider.select((activity) => activity.total),
-  ),
+  (ref) =>
+      ref.watch(resourceActivityProvider.select((activity) => activity.total)),
 );
 
 /// Wires a provider to activity pulses as a *refresh*, not a *reload*.

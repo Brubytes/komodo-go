@@ -95,9 +95,8 @@ void main() {
 
     group('execute payloads', () {
       setUp(() {
-        when(
-          () => client.execute(any()),
-        ).thenAnswer((_) async => <String, dynamic>{});
+        when(() => client.execute(any()))
+            .thenAnswer((_) async => <String, dynamic>{});
       });
 
       final actions = <String, Future<Either<Failure, void>> Function()>{
@@ -151,9 +150,9 @@ void main() {
     );
 
     test('pullRepo maps 401 to auth failure', () async {
-      when(() => client.execute(any())).thenThrow(
-        const ApiException(message: 'Unauthorized', statusCode: 401),
-      );
+      when(
+        () => client.execute(any()),
+      ).thenThrow(const ApiException(message: 'Unauthorized', statusCode: 401));
 
       final result = await repository.pullRepo('repo-1');
 

@@ -18,11 +18,8 @@ Future<void> showResourceBatchSheet(
     sheetAnimationStyle: AppMotion.sheetStyle(context),
     isScrollControlled: true,
     useSafeArea: true,
-    builder: (_) => _ResourceBatchSheet(
-      kind: kind,
-      items: items,
-      onCompleted: onCompleted,
-    ),
+    builder: (_) =>
+        _ResourceBatchSheet(kind: kind, items: items, onCompleted: onCompleted),
   );
 }
 

@@ -369,10 +369,8 @@ class _IoStat extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final style = Theme.of(context).textTheme.bodySmall?.copyWith(
-      color: scheme.onSurfaceVariant,
-      fontWeight: FontWeight.w600,
-    );
+    final style = Theme.of(context).textTheme.bodySmall
+        ?.copyWith(color: scheme.onSurfaceVariant, fontWeight: FontWeight.w600);
     final parts = raw.split('/').map((s) => s.trim()).toList();
     final a = parts.isNotEmpty && parts[0].isNotEmpty ? parts[0] : '-';
     final b = parts.length > 1 && parts[1].isNotEmpty ? parts[1] : '-';

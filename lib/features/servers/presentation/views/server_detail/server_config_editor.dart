@@ -777,11 +777,7 @@ class ServerConfigEditorContentState extends State<ServerConfigEditorContent> {
           icon: AppIcons.maintenance,
           collapsible: true,
           initiallyExpanded: false,
-          summary: _countLabel(
-            _maintenanceWindows.length,
-            'window',
-            'windows',
-          ),
+          summary: _countLabel(_maintenanceWindows.length, 'window', 'windows'),
           modified: _modified(const ['maintenance_windows']),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,

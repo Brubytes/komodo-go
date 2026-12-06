@@ -104,9 +104,8 @@ class _ResourceCreationViewState extends ConsumerState<ResourceCreationView> {
           const SizedBox(height: AppSpacing.lg),
           Text(
             'Start from',
-            style: Theme.of(context).textTheme.labelLarge?.copyWith(
-              color: scheme.onSurfaceVariant,
-            ),
+            style: Theme.of(context).textTheme.labelLarge
+                ?.copyWith(color: scheme.onSurfaceVariant),
           ),
           const SizedBox(height: AppSpacing.sm),
           AppSegmentedControl<ResourceCreationMode>(
@@ -162,9 +161,8 @@ class _ResourceCreationViewState extends ConsumerState<ResourceCreationView> {
             )
           else if (_hasFullForm)
             Theme(
-              data: Theme.of(
-                context,
-              ).copyWith(dividerColor: Colors.transparent),
+              data: Theme.of(context)
+                  .copyWith(dividerColor: Colors.transparent),
               child: ExpansionTile(
                 key: const ValueKey('configure_now'),
                 tilePadding: EdgeInsets.zero,

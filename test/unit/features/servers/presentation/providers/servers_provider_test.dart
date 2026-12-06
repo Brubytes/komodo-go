@@ -106,9 +106,8 @@ void main() {
     test('returns system stats when repository succeeds', () async {
       final repository = _MockServerRepository();
       when(() => repository.getSystemStats('srv1')).thenAnswer(
-        (_) async => Right(
-          SystemStats.fromJson(<String, dynamic>{'cpu_perc': 12}),
-        ),
+        (_) async =>
+            Right(SystemStats.fromJson(<String, dynamic>{'cpu_perc': 12})),
       );
 
       final container = createProviderContainer(
@@ -127,9 +126,8 @@ void main() {
     test('returns system information when repository succeeds', () async {
       final repository = _MockServerRepository();
       when(() => repository.getSystemInformation('srv1')).thenAnswer(
-        (_) async => Right(
-          SystemInformation.fromJson(<String, dynamic>{'name': 'box'}),
-        ),
+        (_) async =>
+            Right(SystemInformation.fromJson(<String, dynamic>{'name': 'box'})),
       );
 
       final container = createProviderContainer(

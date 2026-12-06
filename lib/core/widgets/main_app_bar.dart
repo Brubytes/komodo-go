@@ -131,14 +131,10 @@ class MainAppBarTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final titleStyle = Theme.of(context).textTheme.titleLarge?.copyWith(
-      fontWeight: FontWeight.w800,
-      letterSpacing: -0.2,
-    );
-    final subtitleStyle = Theme.of(context).textTheme.labelMedium?.copyWith(
-      color: scheme.onSurfaceVariant,
-      letterSpacing: 0.1,
-    );
+    final titleStyle = Theme.of(context).textTheme.titleLarge
+        ?.copyWith(fontWeight: FontWeight.w800, letterSpacing: -0.2);
+    final subtitleStyle = Theme.of(context).textTheme.labelMedium
+        ?.copyWith(color: scheme.onSurfaceVariant, letterSpacing: 0.1);
 
     final titleBlock = Column(
       mainAxisSize: MainAxisSize.min,
@@ -291,10 +287,8 @@ class _Mark extends StatelessWidget {
       child: icon == null
           ? Text(
               title.trim().isEmpty ? 'K' : title.trim().characters.first,
-              style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                color: foreground,
-                fontWeight: FontWeight.w900,
-              ),
+              style: Theme.of(context).textTheme.titleSmall
+                  ?.copyWith(color: foreground, fontWeight: FontWeight.w900),
             )
           : Icon(icon, size: 18, color: foreground),
     );

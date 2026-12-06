@@ -238,10 +238,9 @@ class _VolumesSection extends StatelessWidget {
       skeletonBuilder: (_) => const DetailTabSkeleton(count: 2),
       builder: (context, volumes) {
         final unusedCount = volumes.where((v) => !v.inUse).length;
-        final sorted = [...volumes]
-          ..sort(
-            (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
-          );
+        final sorted = [
+          ...volumes,
+        ]..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -334,9 +333,7 @@ class _NetworksSection extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _SectionToolbar(
-              pills: [
-                ValuePill(label: 'Custom', value: '$customCount'),
-              ],
+              pills: [ValuePill(label: 'Custom', value: '$customCount')],
               actions: [
                 FilledButton.tonalIcon(
                   style: _compactToolbarButtonStyle(),
@@ -430,9 +427,8 @@ class _EmptyDockerNotice extends StatelessWidget {
           Expanded(
             child: Text(
               message,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: scheme.onSurfaceVariant,
-              ),
+              style: Theme.of(context).textTheme.bodyMedium
+                  ?.copyWith(color: scheme.onSurfaceVariant),
             ),
           ),
         ],
@@ -811,10 +807,8 @@ class _MiniBadge extends StatelessWidget {
       ),
       child: Text(
         label,
-        style: Theme.of(context).textTheme.labelSmall?.copyWith(
-          color: fg,
-          fontWeight: FontWeight.w700,
-        ),
+        style: Theme.of(context).textTheme.labelSmall
+            ?.copyWith(color: fg, fontWeight: FontWeight.w700),
       ),
     );
   }
@@ -1206,10 +1200,7 @@ class _VolumeInspectSheet extends ConsumerWidget {
                   child: Column(
                     children: [
                       for (final entry in inspection.options.entries)
-                        DetailKeyValueRow(
-                          label: entry.key,
-                          value: entry.value,
-                        ),
+                        DetailKeyValueRow(label: entry.key, value: entry.value),
                     ],
                   ),
                 ),
@@ -1224,10 +1215,7 @@ class _VolumeInspectSheet extends ConsumerWidget {
                   child: Column(
                     children: [
                       for (final entry in inspection.labels.entries)
-                        DetailKeyValueRow(
-                          label: entry.key,
-                          value: entry.value,
-                        ),
+                        DetailKeyValueRow(label: entry.key, value: entry.value),
                     ],
                   ),
                 ),
@@ -1411,10 +1399,7 @@ class _NetworkInspectSheet extends ConsumerWidget {
                   child: Column(
                     children: [
                       for (final entry in inspection.options.entries)
-                        DetailKeyValueRow(
-                          label: entry.key,
-                          value: entry.value,
-                        ),
+                        DetailKeyValueRow(label: entry.key, value: entry.value),
                     ],
                   ),
                 ),
@@ -1429,10 +1414,7 @@ class _NetworkInspectSheet extends ConsumerWidget {
                   child: Column(
                     children: [
                       for (final entry in inspection.labels.entries)
-                        DetailKeyValueRow(
-                          label: entry.key,
-                          value: entry.value,
-                        ),
+                        DetailKeyValueRow(label: entry.key, value: entry.value),
                     ],
                   ),
                 ),

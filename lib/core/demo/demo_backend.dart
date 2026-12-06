@@ -619,9 +619,7 @@ final List<Map<String, dynamic>> _alerters = [
         },
       },
       'alert_types': <String>['ServerUnreachable', 'BuildFailed'],
-      'resources': <Map<String, dynamic>>[
-        _targetVariant('Server', 'server-2'),
-      ],
+      'resources': <Map<String, dynamic>>[_targetVariant('Server', 'server-2')],
       'except_resources': <Map<String, dynamic>>[],
       'maintenance_windows': <Map<String, dynamic>>[],
     },
@@ -1110,6 +1108,8 @@ class DemoBackend {
         return List<Map<String, dynamic>>.from(_alerters);
       case 'GetAlerter':
         return _alerterDetail(id: params['alerter']?.toString());
+      case 'ListTerminals':
+        return List<Map<String, dynamic>>.from(_demoTerminals);
 
       default:
         if (type.startsWith('List')) {
@@ -1168,6 +1168,30 @@ class DemoBackend {
             'in_use': false,
           });
         }
+        return <String, dynamic>{};
+      case 'CreateTerminal':
+        final name = (params['name'] as String?)?.trim() ?? 'main';
+        final command = (params['command'] as String?)?.trim() ?? 'bash';
+        final existing = _demoTerminals.indexWhere((t) => t['name'] == name);
+        final created = <String, dynamic>{
+          'name': name,
+          'target': params['target'] ?? const <String, dynamic>{},
+          'command': command,
+          'stored_size_kb': 0.0,
+          'created_at': DateTime.now().millisecondsSinceEpoch,
+        };
+        if (existing == -1) {
+          _demoTerminals.add(created);
+        } else {
+          _demoTerminals[existing] = created;
+        }
+        return created;
+      case 'DeleteTerminal':
+        final termName = params['terminal']?.toString() ?? '';
+        _demoTerminals.removeWhere((t) => t['name'] == termName);
+        return <String, dynamic>{};
+      case 'DeleteAllTerminals':
+        _demoTerminals.clear();
         return <String, dynamic>{};
       case 'CreateTag':
         final name = (params['name'] as String?)?.trim() ?? '';
@@ -1330,10 +1354,7 @@ class DemoBackend {
           _alerters[index] = {
             ..._alerters[index],
             if (enabled is bool)
-              'info': <String, dynamic>{
-                ...infoMap,
-                'enabled': enabled,
-              },
+              'info': <String, dynamic>{...infoMap, 'enabled': enabled},
             'config': config.map((k, v) => MapEntry(k.toString(), v)),
             'updated_at': DateTime.now().toUtc().toIso8601String(),
           };
@@ -1781,11 +1802,7 @@ Map<String, dynamic> _stackLog() {
     'worker-1    | ${ts(116)} INFO  Subscribed to queues: default, mailers',
     'web-1       | /docker-entrypoint.sh: Configuration complete; ready for start up',
     for (var i = 0; i < 6; i++)
-      'api-1       | ${ts(112 - i * 2)} INFO  GET ${const [
-        '/healthz',
-        '/v1/servers',
-        '/v1/stacks',
-      ][i % 3]} 200 ${2 + i * 3}ms',
+      'api-1       | ${ts(112 - i * 2)} INFO  GET ${const ['/healthz', '/v1/servers', '/v1/stacks'][i % 3]} 200 ${2 + i * 3}ms',
     'worker-1    | ${ts(108)} INFO  job=PruneImages id=19ae done in 1.1s',
     'worker-1    | ${ts(104)} INFO  job=SyncMetrics id=77c1 done in 204ms',
     'web-1       | 172.18.0.1 "GET /servers HTTP/1.1" 200 4377',
@@ -2472,9 +2489,7 @@ List<Map<String, dynamic>> _procedureStagesFor({
       return [
         _procedureStage(
           name: 'Preflight checks',
-          executions: [
-            _execution(command: 'komodo health --format=json'),
-          ],
+          executions: [_execution(command: 'komodo health --format=json')],
         ),
         _procedureStage(
           name: 'Cleanup resources',
@@ -2497,19 +2512,14 @@ List<Map<String, dynamic>> _procedureStagesFor({
       return [
         _procedureStage(
           name: 'Freeze writes',
-          executions: [
-            _execution(command: 'komodo maintenance enable'),
-          ],
+          executions: [_execution(command: 'komodo maintenance enable')],
         ),
         _procedureStage(
           name: 'Rotate database',
           executions: [
             _typedExecution(
               'RotateSecret',
-              params: {
-                'target': 'postgres',
-                'path': 'secret/prod/db',
-              },
+              params: {'target': 'postgres', 'path': 'secret/prod/db'},
             ),
           ],
         ),
@@ -2518,17 +2528,11 @@ List<Map<String, dynamic>> _procedureStagesFor({
           executions: [
             _typedExecution(
               'RotateSecret',
-              params: {
-                'target': 'api',
-                'path': 'secret/prod/api',
-              },
+              params: {'target': 'api', 'path': 'secret/prod/api'},
             ),
             _typedExecution(
               'RotateSecret',
-              params: {
-                'target': 'worker',
-                'path': 'secret/prod/worker',
-              },
+              params: {'target': 'worker', 'path': 'secret/prod/worker'},
               enabled: false,
             ),
           ],
@@ -2536,14 +2540,8 @@ List<Map<String, dynamic>> _procedureStagesFor({
         _procedureStage(
           name: 'Restart services',
           executions: [
-            _typedExecution(
-              'RestartService',
-              params: {'service': 'api'},
-            ),
-            _typedExecution(
-              'RestartService',
-              params: {'service': 'worker'},
-            ),
+            _typedExecution('RestartService', params: {'service': 'api'}),
+            _typedExecution('RestartService', params: {'service': 'worker'}),
           ],
         ),
         _procedureStage(
@@ -2578,9 +2576,7 @@ List<Map<String, dynamic>> _procedureStagesFor({
       return [
         _procedureStage(
           name: 'Default stage',
-          executions: [
-            _typedExecution('RunBuild'),
-          ],
+          executions: [_typedExecution('RunBuild')],
         ),
       ];
   }
@@ -2724,12 +2720,7 @@ Map<String, dynamic> _containerLog() {
     '${ts(240)} INFO  Connected to database',
     '${ts(239)} INFO  Listening on 0.0.0.0:3000',
     for (var i = 0; i < 24; i++)
-      '${ts(220 - i * 9)} INFO  GET ${const [
-        '/healthz',
-        '/v1/servers',
-        '/v1/stacks',
-        '/v1/alerts',
-      ][i % 4]} 200 ${3 + (i * 7) % 19}ms',
+      '${ts(220 - i * 9)} INFO  GET ${const ['/healthz', '/v1/servers', '/v1/stacks', '/v1/alerts'][i % 4]} 200 ${3 + (i * 7) % 19}ms',
     '${ts(12)} INFO  Ready to accept connections',
   ];
   return <String, dynamic>{
@@ -3426,3 +3417,30 @@ Map<String, dynamic> _demoInspectNetwork(String? name) {
     'Labels': <String, dynamic>{},
   };
 }
+
+final List<Map<String, dynamic>> _demoTerminals = [
+  <String, dynamic>{
+    'name': 'main',
+    'target': <String, dynamic>{
+      'type': 'Server',
+      'params': <String, dynamic>{'server': 'server-1'},
+    },
+    'command': 'bash',
+    'stored_size_kb': 4.2,
+    'created_at': DateTime.now()
+        .subtract(const Duration(minutes: 18))
+        .millisecondsSinceEpoch,
+  },
+  <String, dynamic>{
+    'name': 'logs',
+    'target': <String, dynamic>{
+      'type': 'Server',
+      'params': <String, dynamic>{'server': 'server-1'},
+    },
+    'command': 'sh',
+    'stored_size_kb': 1.1,
+    'created_at': DateTime.now()
+        .subtract(const Duration(minutes: 5))
+        .millisecondsSinceEpoch,
+  },
+];

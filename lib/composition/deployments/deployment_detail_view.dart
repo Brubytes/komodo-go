@@ -305,10 +305,8 @@ class _DeploymentDetailViewState
                                   servers: serversListAsync.value ?? const [],
                                   registryAccounts:
                                       registryAccountsAsync.value ?? const [],
-                                  onDirtyChanged: (dirty) => _onDirtyChanged(
-                                    deployment,
-                                    dirty: dirty,
-                                  ),
+                                  onDirtyChanged: (dirty) =>
+                                      _onDirtyChanged(deployment, dirty: dirty),
                                 )
                               : DeploymentConfigContent(
                                   deployment: deployment,

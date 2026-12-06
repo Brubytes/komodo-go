@@ -117,9 +117,7 @@ class _LiteralCodeEditorState extends State<LiteralCodeEditor> {
           margin: const EdgeInsets.only(right: _gutterMargin),
           decoration: BoxDecoration(
             border: Border(
-              right: BorderSide(
-                color: Theme.of(context).dividerColor,
-              ),
+              right: BorderSide(color: Theme.of(context).dividerColor),
             ),
           ),
           child: IgnorePointer(
@@ -196,10 +194,7 @@ class _LiteralCodeEditorState extends State<LiteralCodeEditor> {
     final text = widget.controller.text;
     final textPainter = TextPainter(
       textDirection: TextDirection.ltr,
-      text: TextSpan(
-        text: text,
-        style: widget.textStyle,
-      ),
+      text: TextSpan(text: text, style: widget.textStyle),
     )..layout(maxWidth: _codeFieldWidth!);
 
     var lineNumberText = '';
@@ -248,9 +243,7 @@ class _HiddenHandleScrollBehavior extends ScrollBehavior {
 }
 
 class _TabAction extends Action<_TabIntent> {
-  _TabAction(
-    this._textEditingController,
-  );
+  _TabAction(this._textEditingController);
 
   final TextEditingController _textEditingController;
 
@@ -314,9 +307,7 @@ class _TabIntent extends Intent {
 }
 
 class _ShiftTabAction extends Action<_ShiftTabIntent> {
-  _ShiftTabAction(
-    this._textEditingController,
-  );
+  _ShiftTabAction(this._textEditingController);
 
   final TextEditingController _textEditingController;
 

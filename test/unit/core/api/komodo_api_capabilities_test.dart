@@ -18,10 +18,7 @@ void main() {
       final version = KomodoCoreVersion.parse('development');
 
       expect(version.isParsed, isFalse);
-      expect(
-        KomodoApiCapabilities.fromVersion(version).isLegacyV22,
-        isTrue,
-      );
+      expect(KomodoApiCapabilities.fromVersion(version).isLegacyV22, isTrue);
     });
   });
 
@@ -78,10 +75,7 @@ void main() {
       expect(capabilities.listContainersRpc, 'ListContainers');
       expect(capabilities.inspectContainerRpc, 'InspectContainer');
       expect(capabilities.listNetworksRpc, 'ListNetworks');
-      expect(
-        capabilities.listRegistryAccountsRpc,
-        'ListImageRegistryAccounts',
-      );
+      expect(capabilities.listRegistryAccountsRpc, 'ListImageRegistryAccounts');
     });
   });
 }

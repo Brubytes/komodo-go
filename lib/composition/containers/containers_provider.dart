@@ -344,9 +344,7 @@ class ContainerActions extends _$ContainerActions {
         ref.invalidate(containersProvider);
         ref
             .read(resourceActivityProvider.notifier)
-            .markChanged(
-              scopes: {ActivityScope.containers},
-            );
+            .markChanged(scopes: {ActivityScope.containers});
         ref.recordReviewOutcome(succeeded: true, positive: positive);
         return true;
       },

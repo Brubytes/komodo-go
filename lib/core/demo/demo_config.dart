@@ -30,9 +30,7 @@ bool isLegacyDemoConnection(ConnectionProfile connection) {
   return host == 'localhost' || host == '::1' || host.startsWith('127.');
 }
 
-const bool demoAutoConnect = bool.fromEnvironment(
-  'KOMODO_DEMO_MODE',
-);
+const bool demoAutoConnect = bool.fromEnvironment('KOMODO_DEMO_MODE');
 
 const String demoConnectionName = String.fromEnvironment(
   'KOMODO_DEMO_NAME',

@@ -125,10 +125,7 @@ class NotificationsRepository {
       );
 
       if (response is! Map) {
-        return const UpdatesPage(
-          updates: <UpdateListItem>[],
-          nextPage: null,
-        );
+        return const UpdatesPage(updates: <UpdateListItem>[], nextPage: null);
       }
 
       final map = response.cast<String, dynamic>();
@@ -146,10 +143,7 @@ class NotificationsRepository {
   Future<Either<Failure, UpdateDetail>> getUpdate(String id) async {
     return apiCall(() async {
       final response = await _client.read(
-        RpcRequest(
-          type: 'GetUpdate',
-          params: <String, dynamic>{'id': id},
-        ),
+        RpcRequest(type: 'GetUpdate', params: <String, dynamic>{'id': id}),
       );
       return UpdateDetail.fromJson(
         (response as Map<dynamic, dynamic>).cast<String, dynamic>(),

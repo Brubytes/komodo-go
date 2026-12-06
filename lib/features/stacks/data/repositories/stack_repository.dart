@@ -96,23 +96,18 @@ class StackRepository {
   Future<Either<Failure, List<StackService>>> listStackServices(
     String stackIdOrName,
   ) async {
-    return apiCall(
-      () async {
-        final response = await _client.read(
-          RpcRequest(
-            type: 'ListStackServices',
-            params: {'stack': stackIdOrName},
-          ),
-        );
+    return apiCall(() async {
+      final response = await _client.read(
+        RpcRequest(type: 'ListStackServices', params: {'stack': stackIdOrName}),
+      );
 
-        final servicesJson = response as List<dynamic>? ?? [];
-        return parseListLenient(
-          servicesJson,
-          StackService.fromJson,
-          label: 'StackService',
-        );
-      },
-    );
+      final servicesJson = response as List<dynamic>? ?? [];
+      return parseListLenient(
+        servicesJson,
+        StackService.fromJson,
+        label: 'StackService',
+      );
+    });
   }
 
   /// Retrieves recent logs for a stack.
@@ -122,23 +117,21 @@ class StackRepository {
     int tail = 200,
     bool timestamps = true,
   }) async {
-    return apiCall(
-      () async {
-        final response = await _client.read(
-          RpcRequest(
-            type: 'GetStackLog',
-            params: <String, dynamic>{
-              'stack': stackIdOrName,
-              'services': services,
-              'tail': tail,
-              'timestamps': timestamps,
-            },
-          ),
-        );
+    return apiCall(() async {
+      final response = await _client.read(
+        RpcRequest(
+          type: 'GetStackLog',
+          params: <String, dynamic>{
+            'stack': stackIdOrName,
+            'services': services,
+            'tail': tail,
+            'timestamps': timestamps,
+          },
+        ),
+      );
 
-        return StackLog.fromJson(response as Map<String, dynamic>);
-      },
-    );
+      return StackLog.fromJson(response as Map<String, dynamic>);
+    });
   }
 
   Future<Either<Failure, ServerLogSnapshot>> loadServerLog({
@@ -348,21 +341,19 @@ class StackRepository {
     required String filePath,
     required String contents,
   }) async {
-    return apiCall(
-      () async {
-        await _client.write(
-          RpcRequest(
-            type: 'WriteStackFileContents',
-            params: <String, dynamic>{
-              'stack': stackIdOrName,
-              'file_path': filePath,
-              'contents': contents,
-            },
-          ),
-        );
-        return;
-      },
-    );
+    return apiCall(() async {
+      await _client.write(
+        RpcRequest(
+          type: 'WriteStackFileContents',
+          params: <String, dynamic>{
+            'stack': stackIdOrName,
+            'file_path': filePath,
+            'contents': contents,
+          },
+        ),
+      );
+      return;
+    });
   }
 
   /// Updates a stack configuration and returns the updated stack.
@@ -379,10 +370,7 @@ class StackRepository {
         final response = await _client.write(
           RpcRequest(
             type: 'UpdateStack',
-            params: <String, dynamic>{
-              'id': stackId,
-              'config': partialConfig,
-            },
+            params: <String, dynamic>{'id': stackId, 'config': partialConfig},
           ),
         );
 
@@ -402,12 +390,10 @@ class StackRepository {
     String actionType,
     Map<String, dynamic> params,
   ) async {
-    return apiCall(
-      () async {
-        await _client.execute(RpcRequest(type: actionType, params: params));
-        return;
-      },
-    );
+    return apiCall(() async {
+      await _client.execute(RpcRequest(type: actionType, params: params));
+      return;
+    });
   }
 }
 

@@ -72,10 +72,7 @@ void registerStackContractTests() {
 
         final refreshed = expectRight(await repository.getStack(target.id));
         expect(refreshed.config.environment.trim(), 'komodo-test');
-        expect(
-          refreshed.config.pollForUpdates,
-          toggled.config.pollForUpdates,
-        );
+        expect(refreshed.config.pollForUpdates, toggled.config.pollForUpdates);
         expect(refreshed.config.autoUpdate, toggled.config.autoUpdate);
 
         await repository.updateStackConfig(
@@ -185,10 +182,7 @@ void registerStackContractTests() {
             final createdJson = await client.write(
               RpcRequest(
                 type: 'CreateStack',
-                params: <String, dynamic>{
-                  'name': name,
-                  'config': createConfig,
-                },
+                params: <String, dynamic>{'name': name, 'config': createConfig},
               ),
             );
             KomodoStack.fromJson(createdJson as Map<String, dynamic>);

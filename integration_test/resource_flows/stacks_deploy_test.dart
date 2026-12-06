@@ -26,15 +26,13 @@ void registerStacksDeployTests() {
         );
 
         // Navigate to Resources
-        await $(
-          find.byKey(const ValueKey('bottom_nav_resources')),
-        ).waitUntilVisible();
+        await $(find.byKey(const ValueKey('bottom_nav_resources')))
+            .waitUntilVisible();
         await $(find.byKey(const ValueKey('bottom_nav_resources'))).tap();
 
         // Open Stacks list
-        await $(
-          find.byKey(const ValueKey('resources_stat_stacks')),
-        ).waitUntilVisible();
+        await $(find.byKey(const ValueKey('resources_stat_stacks')))
+            .waitUntilVisible();
         await $(find.byKey(const ValueKey('resources_stat_stacks'))).tap();
 
         // Tap on the stack to open detail view

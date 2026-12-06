@@ -278,9 +278,8 @@ class StackInfoTabContentState extends State<StackInfoTabContent> {
                 : Text(
                     'No deployed config yet',
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: Theme.of(
-                        context,
-                      ).colorScheme.onSurface.withValues(alpha: 0.5),
+                      color: Theme.of(context).colorScheme.onSurface
+                          .withValues(alpha: 0.5),
                     ),
                   ),
           ),

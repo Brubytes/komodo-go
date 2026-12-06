@@ -15,9 +15,8 @@ void main() {
 
   test('readAllPages reads subsequent pages until a short page', () async {
     final client = _MockApiClient();
-    when(
-      () => client.capabilities,
-    ).thenReturn(KomodoApiCapabilities.v23AndNewer);
+    when(() => client.capabilities)
+        .thenReturn(KomodoApiCapabilities.v23AndNewer);
     when(() => client.read(any())).thenAnswer((invocation) async {
       final request =
           invocation.positionalArguments.single as RpcRequest<dynamic>;
@@ -33,9 +32,8 @@ void main() {
     );
 
     expect(result, hasLength(51));
-    final requests = verify(
-      () => client.read(captureAny()),
-    ).captured.cast<RpcRequest<dynamic>>();
+    final requests = verify(() => client.read(captureAny())).captured
+        .cast<RpcRequest<dynamic>>();
     expect(requests, hasLength(2));
     expect((requests[0].params as Map<String, dynamic>)['page'], 0);
     expect((requests[1].params as Map<String, dynamic>)['page'], 1);
@@ -45,9 +43,8 @@ void main() {
   test('Komodo 2.2 performs one unpaginated list request', () async {
     final client = _MockApiClient();
     when(() => client.capabilities).thenReturn(KomodoApiCapabilities.v22);
-    when(
-      () => client.read(any()),
-    ).thenAnswer((_) async => List<dynamic>.generate(80, (index) => index));
+    when(() => client.read(any()))
+        .thenAnswer((_) async => List<dynamic>.generate(80, (index) => index));
 
     final result = await readAllPages(
       client,
@@ -60,9 +57,7 @@ void main() {
 
     expect(result, hasLength(80));
     final request =
-        verify(
-              () => client.read(captureAny()),
-            ).captured.single
+        verify(() => client.read(captureAny())).captured.single
             as RpcRequest<dynamic>;
     expect(request.params, <String, dynamic>{
       'query': <String, dynamic>{

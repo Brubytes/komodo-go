@@ -40,9 +40,7 @@ void main() {
         'target': {'type': 'Server', 'id': '697519a44d3b178d5a7e2f84'},
         'data': {
           'type': 'Delete',
-          'data': {
-            'current': '[[server]]\nname = "local"\n[server.config]\n',
-          },
+          'data': {'current': '[[server]]\nname = "local"\n[server.config]\n'},
         },
       });
 
@@ -65,16 +63,11 @@ void main() {
     test('variable and user group diffs resolve names too', () {
       final variable = SyncDiffData.fromJson({
         'type': 'Delete',
-        'data': {
-          'current': '[[variable]]\nname = "TEST"\nvalue = "a"\n',
-        },
+        'data': {'current': '[[variable]]\nname = "TEST"\nvalue = "a"\n'},
       });
       final group = SyncDiffData.fromJson({
         'type': 'Create',
-        'data': {
-          'name': 'g',
-          'proposed': '[[user_group]]\nname = "g"\n',
-        },
+        'data': {'name': 'g', 'proposed': '[[user_group]]\nname = "g"\n'},
       });
 
       expect(variable.name, 'TEST');

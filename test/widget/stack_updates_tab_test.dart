@@ -17,10 +17,8 @@ class _LoadingStackUpdates extends StackUpdates {
 
 class _EmptyStackUpdates extends StackUpdates {
   @override
-  Future<UpdatesState> build(String stackId) async => const UpdatesState(
-    items: <UpdateListItem>[],
-    nextPage: null,
-  );
+  Future<UpdatesState> build(String stackId) async =>
+      const UpdatesState(items: <UpdateListItem>[], nextPage: null);
 }
 
 class _ErrorStackUpdates extends StackUpdates {
@@ -42,10 +40,7 @@ void main() {
                 handle: NestedScrollView.sliverOverlapAbsorberHandleFor(
                   context,
                 ),
-                sliver: const SliverAppBar(
-                  pinned: true,
-                  title: Text('Stack'),
-                ),
+                sliver: const SliverAppBar(pinned: true, title: Text('Stack')),
               ),
             ],
             body: const StackUpdatesTab(stackId: 'stack-1'),
@@ -58,9 +53,7 @@ void main() {
   testWidgets('loading state has one bounded vertical viewport', (
     tester,
   ) async {
-    await tester.pumpWidget(
-      nestedTab((stackId) => _LoadingStackUpdates()),
-    );
+    await tester.pumpWidget(nestedTab((stackId) => _LoadingStackUpdates()));
     await tester.pump(const Duration(milliseconds: 300));
 
     expect(find.byType(CustomScrollView), findsOneWidget);
@@ -68,9 +61,7 @@ void main() {
   });
 
   testWidgets('empty state has one bounded vertical viewport', (tester) async {
-    await tester.pumpWidget(
-      nestedTab((stackId) => _EmptyStackUpdates()),
-    );
+    await tester.pumpWidget(nestedTab((stackId) => _EmptyStackUpdates()));
     await tester.pumpAndSettle();
 
     expect(find.text('No updates'), findsOneWidget);
@@ -79,9 +70,7 @@ void main() {
   });
 
   testWidgets('error state has one bounded vertical viewport', (tester) async {
-    await tester.pumpWidget(
-      nestedTab((stackId) => _ErrorStackUpdates()),
-    );
+    await tester.pumpWidget(nestedTab((stackId) => _ErrorStackUpdates()));
     await tester.pumpAndSettle();
 
     expect(find.text('Failed to load updates'), findsOneWidget);

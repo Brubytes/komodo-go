@@ -696,9 +696,8 @@ class _PartialErrorBanner extends StatelessWidget {
             Expanded(
               child: Text(
                 message,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: scheme.onErrorContainer,
-                ),
+                style: Theme.of(context).textTheme.bodyMedium
+                    ?.copyWith(color: scheme.onErrorContainer),
               ),
             ),
           ],
@@ -771,9 +770,8 @@ class _EmptyState extends StatelessWidget {
             Icon(
               AppIcons.containers,
               size: 64,
-              color: Theme.of(
-                context,
-              ).colorScheme.primary.withValues(alpha: 0.5),
+              color: Theme.of(context).colorScheme.primary
+                  .withValues(alpha: 0.5),
             ),
             const Gap(16),
             Text(

@@ -461,9 +461,8 @@ class _JumpButton extends StatelessWidget {
               const Gap(AppSpacing.xs),
               Text(
                 label,
-                style: Theme.of(
-                  context,
-                ).textTheme.labelMedium?.copyWith(color: foreground),
+                style: Theme.of(context).textTheme.labelMedium
+                    ?.copyWith(color: foreground),
               ),
             ],
           ),
@@ -520,9 +519,8 @@ class _Footer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final style = Theme.of(
-      context,
-    ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant);
+    final style = Theme.of(context).textTheme.bodySmall
+        ?.copyWith(color: scheme.onSurfaceVariant);
     final lineCount = text.isEmpty ? 0 : '\n'.allMatches(text).length + 1;
     final updatedAt = this.updatedAt;
     final parts = [

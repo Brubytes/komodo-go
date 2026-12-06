@@ -141,10 +141,7 @@ void main() {
       ],
     );
     expect(snapshot.total, 1);
-    expect(
-      snapshot.items.single.route,
-      '/notifications/updates/recent',
-    );
+    expect(snapshot.items.single.route, '/notifications/updates/recent');
     expect(snapshot.items.single.updateTarget, isNotNull);
   });
 

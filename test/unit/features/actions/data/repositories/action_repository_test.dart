@@ -97,9 +97,8 @@ void main() {
     test(
       'runAction sends RunAction via execute with null args by default',
       () async {
-        when(
-          () => client.execute(any()),
-        ).thenAnswer((_) async => <String, dynamic>{});
+        when(() => client.execute(any()))
+            .thenAnswer((_) async => <String, dynamic>{});
 
         final result = await repository.runAction('action-1');
 
@@ -116,9 +115,8 @@ void main() {
     );
 
     test('runAction forwards args map', () async {
-      when(
-        () => client.execute(any()),
-      ).thenAnswer((_) async => <String, dynamic>{});
+      when(() => client.execute(any()))
+          .thenAnswer((_) async => <String, dynamic>{});
 
       final result = await repository.runAction(
         'action-1',
@@ -200,9 +198,9 @@ void main() {
     );
 
     test('runAction maps 401 to auth failure', () async {
-      when(() => client.execute(any())).thenThrow(
-        const ApiException(message: 'Unauthorized', statusCode: 401),
-      );
+      when(
+        () => client.execute(any()),
+      ).thenThrow(const ApiException(message: 'Unauthorized', statusCode: 401));
 
       final result = await repository.runAction('action-1');
 

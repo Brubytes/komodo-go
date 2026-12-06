@@ -153,9 +153,7 @@ class _SystemProcessesContentState extends State<SystemProcessesContent> {
             for (final process in processes.take(50))
               ExpansionTile(
                 expansionAnimationStyle: AppMotion.expansionStyle(context),
-                key: PageStorageKey<String>(
-                  'server_process_${process.pid}',
-                ),
+                key: PageStorageKey<String>('server_process_${process.pid}'),
                 tilePadding: EdgeInsets.zero,
                 childrenPadding: const EdgeInsets.only(bottom: 10),
                 title: Text(

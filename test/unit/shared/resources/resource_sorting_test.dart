@@ -60,24 +60,36 @@ void main() {
     });
 
     test('problems first orders by severity then case-insensitive name', () {
-      expect(
-        _names(_sort(items, ResourceSortMode.problemsFirst)),
-        ['also-broken', 'broken', 'Updating', 'Alpha', 'zeta', 'stopped'],
-      );
+      expect(_names(_sort(items, ResourceSortMode.problemsFirst)), [
+        'also-broken',
+        'broken',
+        'Updating',
+        'Alpha',
+        'zeta',
+        'stopped',
+      ]);
     });
 
     test('name ignores severity and case', () {
-      expect(
-        _names(_sort(items, ResourceSortMode.name)),
-        ['Alpha', 'also-broken', 'broken', 'stopped', 'Updating', 'zeta'],
-      );
+      expect(_names(_sort(items, ResourceSortMode.name)), [
+        'Alpha',
+        'also-broken',
+        'broken',
+        'stopped',
+        'Updating',
+        'zeta',
+      ]);
     });
 
     test('recently updated sorts newest first', () {
-      expect(
-        _names(_sort(items, ResourceSortMode.recentlyUpdated)),
-        ['Alpha', 'stopped', 'zeta', 'Updating', 'also-broken', 'broken'],
-      );
+      expect(_names(_sort(items, ResourceSortMode.recentlyUpdated)), [
+        'Alpha',
+        'stopped',
+        'zeta',
+        'Updating',
+        'also-broken',
+        'broken',
+      ]);
     });
 
     test('recently updated falls back to problems first without timestamp', () {

@@ -69,17 +69,15 @@ class ProcedureRepository {
 
   /// Runs the target procedure.
   Future<Either<Failure, void>> runProcedure(String procedureIdOrName) async {
-    return apiCall(
-      () async {
-        await _client.execute(
-          RpcRequest(
-            type: 'RunProcedure',
-            params: {'procedure': procedureIdOrName},
-          ),
-        );
-        return;
-      },
-    );
+    return apiCall(() async {
+      await _client.execute(
+        RpcRequest(
+          type: 'RunProcedure',
+          params: {'procedure': procedureIdOrName},
+        ),
+      );
+      return;
+    });
   }
 
   /// Cancels the currently running update for the target procedure.

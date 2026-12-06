@@ -85,18 +85,12 @@ class DetailAttentionBanner extends StatelessWidget {
         scheme.error,
       ),
       PillTone.alert => (scheme.errorContainer, scheme.onErrorContainer),
-      PillTone.success => (
-        scheme.statusSuccessContainer,
-        scheme.statusSuccess,
-      ),
+      PillTone.success => (scheme.statusSuccessContainer, scheme.statusSuccess),
       PillTone.neutral => (
         scheme.surfaceContainerHigh,
         scheme.onSurfaceVariant,
       ),
-      PillTone.warning => (
-        scheme.statusWarningContainer,
-        scheme.statusWarning,
-      ),
+      PillTone.warning => (scheme.statusWarningContainer, scheme.statusWarning),
     };
 
     final hasAction = actionLabel != null && onAction != null;
@@ -287,9 +281,8 @@ class _HeaderDivider extends StatelessWidget {
       height: 1,
       thickness: 1,
       indent: indent,
-      color: Theme.of(context).colorScheme.outlineVariant.withValues(
-        alpha: 0.35,
-      ),
+      color: Theme.of(context).colorScheme.outlineVariant
+          .withValues(alpha: 0.35),
     );
   }
 }
@@ -456,9 +449,7 @@ class _StatCell extends StatelessWidget {
           stat.label,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: textTheme.labelSmall?.copyWith(
-            color: scheme.onSurfaceVariant,
-          ),
+          style: textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant),
         ),
         if (stat.progress != null) ...[
           const Gap(6),

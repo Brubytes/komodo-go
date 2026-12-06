@@ -7,11 +7,7 @@ void main() {
       final procedure = ProcedureListItem.fromJson({
         'id': 'p1',
         'name': 'nightly',
-        'info': {
-          'stages': 3,
-          'state': 'Ok',
-          'last_run_at': 1,
-        },
+        'info': {'stages': 3, 'state': 'Ok', 'last_run_at': 1},
       });
 
       expect(procedure.id, 'p1');

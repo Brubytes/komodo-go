@@ -28,10 +28,7 @@ Dio buildTestDio(BackendTestConfig config, {RpcRecorder? recorder}) {
       contentType: 'application/json',
       connectTimeout: const Duration(seconds: 30),
       receiveTimeout: const Duration(seconds: 30),
-      headers: {
-        'X-Api-Key': config.apiKey,
-        'X-Api-Secret': config.apiSecret,
-      },
+      headers: {'X-Api-Key': config.apiKey, 'X-Api-Secret': config.apiSecret},
     ),
   );
 

@@ -8,11 +8,7 @@ import 'package:komodo_go/core/ui/app_motion.dart';
 /// only swapped when the value really changes. Under reduced motion it is a
 /// plain fade at `fast`.
 class AppAnimatedValue extends StatelessWidget {
-  const AppAnimatedValue({
-    required this.value,
-    required this.child,
-    super.key,
-  });
+  const AppAnimatedValue({required this.value, required this.child, super.key});
 
   /// Convenience for a [Text] value.
   AppAnimatedValue.text(

@@ -72,21 +72,19 @@ class SyncRepository {
     String? resourceType,
     List<String>? resources,
   }) async {
-    return apiCall(
-      () async {
-        await _client.execute(
-          RpcRequest(
-            type: 'RunSync',
-            params: {
-              'sync': syncIdOrName,
-              'resource_type': resourceType,
-              'resources': resources,
-            },
-          ),
-        );
-        return;
-      },
-    );
+    return apiCall(() async {
+      await _client.execute(
+        RpcRequest(
+          type: 'RunSync',
+          params: {
+            'sync': syncIdOrName,
+            'resource_type': resourceType,
+            'resources': resources,
+          },
+        ),
+      );
+      return;
+    });
   }
 
   Future<Either<Failure, void>> runSelected(
@@ -204,10 +202,7 @@ class SyncRepository {
         final response = await _client.write(
           RpcRequest(
             type: 'UpdateResourceSync',
-            params: <String, dynamic>{
-              'id': syncId,
-              'config': partialConfig,
-            },
+            params: <String, dynamic>{'id': syncId, 'config': partialConfig},
           ),
         );
 

@@ -98,9 +98,8 @@ void main() {
     });
 
     test('getBuilderName sends GetBuilder and trims the name', () async {
-      when(() => client.read(any())).thenAnswer(
-        (_) async => <String, dynamic>{'name': ' local '},
-      );
+      when(() => client.read(any()))
+          .thenAnswer((_) async => <String, dynamic>{'name': ' local '});
 
       final result = await repository.getBuilderName('builder-1');
 
@@ -112,9 +111,8 @@ void main() {
     });
 
     test('runBuild sends RunBuild via execute with exact payload', () async {
-      when(
-        () => client.execute(any()),
-      ).thenAnswer((_) async => <String, dynamic>{});
+      when(() => client.execute(any()))
+          .thenAnswer((_) async => <String, dynamic>{});
 
       final result = await repository.runBuild('build-1');
 
@@ -129,9 +127,8 @@ void main() {
     test(
       'cancelBuild sends CancelBuild via execute with exact payload',
       () async {
-        when(
-          () => client.execute(any()),
-        ).thenAnswer((_) async => <String, dynamic>{});
+        when(() => client.execute(any()))
+            .thenAnswer((_) async => <String, dynamic>{});
 
         final result = await repository.cancelBuild('build-1');
 
@@ -174,9 +171,9 @@ void main() {
     );
 
     test('runBuild maps 401 to auth failure', () async {
-      when(() => client.execute(any())).thenThrow(
-        const ApiException(message: 'Unauthorized', statusCode: 401),
-      );
+      when(
+        () => client.execute(any()),
+      ).thenThrow(const ApiException(message: 'Unauthorized', statusCode: 401));
 
       final result = await repository.runBuild('build-1');
 

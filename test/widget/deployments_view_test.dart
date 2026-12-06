@@ -61,17 +61,11 @@ void main() {
       Deployment.fromJson(<String, dynamic>{
         'id': 'd1',
         'name': 'Deployment One',
-        'info': <String, dynamic>{
-          'state': 'running',
-          'server_id': 'srv-1',
-        },
+        'info': <String, dynamic>{'state': 'running', 'server_id': 'srv-1'},
       }),
     ];
     final servers = [
-      Server.fromJson(<String, dynamic>{
-        'id': 'srv-1',
-        'name': 'Server One',
-      }),
+      Server.fromJson(<String, dynamic>{'id': 'srv-1', 'name': 'Server One'}),
     ];
 
     await tester.pumpWidget(
@@ -119,16 +113,10 @@ void main() {
         'server_id': 'srv-1',
         'image': 'nginx:latest',
       },
-      'info': <String, dynamic>{
-        'state': 'running',
-        'server_id': 'srv-1',
-      },
+      'info': <String, dynamic>{'state': 'running', 'server_id': 'srv-1'},
     });
     final servers = [
-      Server.fromJson(<String, dynamic>{
-        'id': 'srv-1',
-        'name': 'Server One',
-      }),
+      Server.fromJson(<String, dynamic>{'id': 'srv-1', 'name': 'Server One'}),
     ];
 
     await tester.pumpWidget(

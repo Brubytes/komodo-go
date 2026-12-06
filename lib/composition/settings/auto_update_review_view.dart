@@ -82,9 +82,8 @@ class _AutoUpdateReviewViewState extends ConsumerState<AutoUpdateReviewView> {
                 children: [
                   Text(
                     'Review before updating',
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w800,
-                    ),
+                    style: Theme.of(context).textTheme.titleMedium
+                        ?.copyWith(fontWeight: FontWeight.w800),
                   ),
                   const Gap(AppSpacing.xs),
                   const Text(
@@ -142,9 +141,8 @@ class _AutoUpdateReviewViewState extends ConsumerState<AutoUpdateReviewView> {
                   Expanded(
                     child: Text(
                       '${_candidates.length} candidate${_candidates.length == 1 ? '' : 's'}',
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w800,
-                      ),
+                      style: Theme.of(context).textTheme.titleMedium
+                          ?.copyWith(fontWeight: FontWeight.w800),
                     ),
                   ),
                   TextButton(

@@ -64,9 +64,8 @@ class _DetailSubCardState extends State<DetailSubCard> {
     final key = _storageKey;
     if (!_restored && key != null && widget.collapsible) {
       _restored = true;
-      final stored = PageStorage.maybeOf(
-        context,
-      )?.readState(context, identifier: key);
+      final stored = PageStorage.maybeOf(context)
+          ?.readState(context, identifier: key);
       if (stored is bool) _expanded = stored;
     }
   }
@@ -75,9 +74,8 @@ class _DetailSubCardState extends State<DetailSubCard> {
     setState(() => _expanded = !_expanded);
     final key = _storageKey;
     if (key != null) {
-      PageStorage.maybeOf(
-        context,
-      )?.writeState(context, _expanded, identifier: key);
+      PageStorage.maybeOf(context)
+          ?.writeState(context, _expanded, identifier: key);
     }
   }
 

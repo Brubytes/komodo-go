@@ -44,9 +44,8 @@ class ActionCard extends StatelessWidget {
               scheduleError,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: Theme.of(
-                context,
-              ).textTheme.bodySmall?.copyWith(color: scheme.error),
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: scheme.error),
             ),
       menuBuilder: onRun == null
           ? null

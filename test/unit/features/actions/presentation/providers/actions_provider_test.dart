@@ -119,9 +119,8 @@ void main() {
 
     test('run returns true on success', () async {
       final repository = _MockActionRepository();
-      when(
-        () => repository.runAction('a1'),
-      ).thenAnswer((_) async => const Right('u1'));
+      when(() => repository.runAction('a1'))
+          .thenAnswer((_) async => const Right('u1'));
 
       final container = createProviderContainer(
         overrides: [actionRepositoryProvider.overrideWithValue(repository)],

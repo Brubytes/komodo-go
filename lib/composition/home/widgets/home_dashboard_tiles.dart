@@ -271,12 +271,8 @@ class HomeAlertPreviewTile extends StatelessWidget {
                 const Gap(2),
                 Text(
                   _formatTimestamp(alert.timestamp.toLocal()),
-                  style:
-                      Theme.of(
-                        context,
-                      ).textTheme.bodySmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(color: scheme.onSurfaceVariant),
                 ),
               ],
             ),

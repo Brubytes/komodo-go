@@ -80,9 +80,8 @@ void main() {
 
     test('throws when repository returns failure', () async {
       final repository = _MockDockerRegistryRepository();
-      when(repository.listAccounts).thenAnswer(
-        (_) async => const Left(Failure.server(message: 'boom')),
-      );
+      when(repository.listAccounts)
+          .thenAnswer((_) async => const Left(Failure.server(message: 'boom')));
 
       final container = createProviderContainer(
         overrides: [

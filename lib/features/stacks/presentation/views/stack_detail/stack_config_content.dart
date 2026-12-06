@@ -194,9 +194,8 @@ class StackConfigContent extends StatelessWidget {
                   Text(
                     'No compose contents yet',
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: Theme.of(
-                        context,
-                      ).colorScheme.onSurface.withValues(alpha: 0.5),
+                      color: Theme.of(context).colorScheme.onSurface
+                          .withValues(alpha: 0.5),
                     ),
                   ),
                 const Gap(12),
@@ -214,9 +213,8 @@ class StackConfigContent extends StatelessWidget {
                   Text(
                     'No environment variables yet',
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: Theme.of(
-                        context,
-                      ).colorScheme.onSurface.withValues(alpha: 0.5),
+                      color: Theme.of(context).colorScheme.onSurface
+                          .withValues(alpha: 0.5),
                     ),
                   ),
               ],

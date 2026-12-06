@@ -129,9 +129,8 @@ class _ProcedureDetailViewState extends ConsumerState<ProcedureDetailView>
                       bannerPadding: const EdgeInsets.only(
                         bottom: AppSpacing.sm,
                       ),
-                      skeletonBuilder: (_) => const DetailHeaderSkeleton(
-                        facts: 2,
-                      ),
+                      skeletonBuilder: (_) =>
+                          const DetailHeaderSkeleton(facts: 2),
                       builder: (context, procedure) {
                         if (procedure == null) {
                           return const EmptyStateView.inline(
@@ -825,19 +824,15 @@ class _ProcedureHeader extends StatelessWidget {
           value: procedure.config.stages.length.toString(),
         ),
         if (schedule.isNotEmpty)
-          DetailFact(
-            icon: AppIcons.clock,
-            label: 'Schedule',
-            value: schedule,
-          ),
+          DetailFact(icon: AppIcons.clock, label: 'Schedule', value: schedule),
         if (nextRun != null)
           DetailFact(
             icon: AppIcons.waiting,
             label: 'Next run',
             value: formatTimeUntil(nextRun),
-            fullValue: DateTime.fromMillisecondsSinceEpoch(
-              nextRun,
-            ).toLocal().toString(),
+            fullValue: DateTime.fromMillisecondsSinceEpoch(nextRun)
+                .toLocal()
+                .toString(),
           ),
       ],
       tags: procedure.tags,

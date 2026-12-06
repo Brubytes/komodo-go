@@ -100,9 +100,8 @@ void main() {
     test(
       'runProcedure sends RunProcedure via execute with exact payload',
       () async {
-        when(
-          () => client.execute(any()),
-        ).thenAnswer((_) async => <String, dynamic>{});
+        when(() => client.execute(any()))
+            .thenAnswer((_) async => <String, dynamic>{});
 
         final result = await repository.runProcedure('proc-1');
 
@@ -178,9 +177,9 @@ void main() {
     });
 
     test('runProcedure maps 401 to auth failure', () async {
-      when(() => client.execute(any())).thenThrow(
-        const ApiException(message: 'Unauthorized', statusCode: 401),
-      );
+      when(
+        () => client.execute(any()),
+      ).thenThrow(const ApiException(message: 'Unauthorized', statusCode: 401));
 
       final result = await repository.runProcedure('proc-1');
 
@@ -191,9 +190,8 @@ void main() {
     });
 
     test('runProcedure maps generic ApiException to server failure', () async {
-      when(() => client.execute(any())).thenThrow(
-        const ApiException(message: 'boom', statusCode: 500),
-      );
+      when(() => client.execute(any()))
+          .thenThrow(const ApiException(message: 'boom', statusCode: 500));
 
       final result = await repository.runProcedure('proc-1');
 

@@ -49,10 +49,7 @@ void registerActionContractTests() {
           final createdJson = await client.write(
             RpcRequest(
               type: 'CreateAction',
-              params: <String, dynamic>{
-                'name': name,
-                'config': createConfig,
-              },
+              params: <String, dynamic>{'name': name, 'config': createConfig},
             ),
           );
           created = KomodoAction.fromJson(createdJson as Map<String, dynamic>);

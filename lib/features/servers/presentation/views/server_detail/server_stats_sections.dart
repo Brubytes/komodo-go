@@ -199,16 +199,11 @@ class StatsHistoryContent extends StatelessWidget {
           const Gap(8),
           Text(
             'Disks',
-            style: textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w700,
-            ),
+            style: textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
           ),
           const Gap(10),
           for (final disk in latestStats!.disks) ...[
-            _DiskUsageCard(
-              disk: disk,
-              history: visibleHistory,
-            ),
+            _DiskUsageCard(disk: disk, history: visibleHistory),
             const Gap(10),
           ],
         ],

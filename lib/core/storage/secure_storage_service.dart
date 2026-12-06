@@ -69,10 +69,7 @@ class SecureStorageService {
   }) async {
     final customHeaders = sanitizeCustomHeaders(credentials.customHeaders);
     final writes = <Future<void>>[
-      _writeValue(
-        key: _baseUrlKey(connectionId),
-        value: credentials.baseUrl,
-      ),
+      _writeValue(key: _baseUrlKey(connectionId), value: credentials.baseUrl),
       _writeValue(key: _apiKeyKey(connectionId), value: credentials.apiKey),
       _writeValue(
         key: _apiSecretKey(connectionId),
@@ -202,9 +199,7 @@ class SecureStorageService {
       return sanitizeCustomHeaders(
         decoded.whereType<Map<dynamic, dynamic>>().map(
           (item) => CustomHeader.fromJson(
-            item.map(
-              (key, value) => MapEntry(key.toString(), value),
-            ),
+            item.map((key, value) => MapEntry(key.toString(), value)),
           ),
         ),
       );

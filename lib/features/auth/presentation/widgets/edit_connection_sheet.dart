@@ -18,10 +18,7 @@ import 'package:komodo_go/features/auth/presentation/widgets/advanced_connection
 import 'package:komodo_go/features/auth/presentation/widgets/api_key_hint.dart';
 
 class EditConnectionSheet extends HookConsumerWidget {
-  const EditConnectionSheet({
-    required this.connection,
-    super.key,
-  });
+  const EditConnectionSheet({required this.connection, super.key});
 
   final ConnectionProfile connection;
 
@@ -158,18 +155,16 @@ class EditConnectionSheet extends HookConsumerWidget {
                 children: [
                   Text(
                     'Edit connection',
-                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
+                    style: Theme.of(context).textTheme.headlineSmall
+                        ?.copyWith(fontWeight: FontWeight.bold),
                     textAlign: TextAlign.center,
                   ),
                   const Gap(8),
                   Text(
                     'Update the connection details. You can leave API key/secret empty to keep the existing credentials.',
                     style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                      color: Theme.of(
-                        context,
-                      ).colorScheme.onSurface.withValues(alpha: 0.7),
+                      color: Theme.of(context).colorScheme.onSurface
+                          .withValues(alpha: 0.7),
                     ),
                     textAlign: TextAlign.center,
                   ),
@@ -302,9 +297,8 @@ class EditConnectionSheet extends HookConsumerWidget {
                     Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: Theme.of(
-                          context,
-                        ).colorScheme.error.withValues(alpha: 0.1),
+                        color: Theme.of(context).colorScheme.error
+                            .withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Row(

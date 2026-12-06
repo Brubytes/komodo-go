@@ -68,9 +68,8 @@ void main() {
         ..devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       final repository = _MockDeploymentRepository();
-      when(
-        () => repository.destroyDeployment('d1'),
-      ).thenAnswer((_) async => const Right(null));
+      when(() => repository.destroyDeployment('d1'))
+          .thenAnswer((_) async => const Right(null));
 
       final deployment = Deployment.fromJson(<String, dynamic>{
         'id': 'd1',
@@ -79,16 +78,10 @@ void main() {
           'server_id': 'srv-1',
           'image': 'nginx:latest',
         },
-        'info': <String, dynamic>{
-          'state': 'running',
-          'server_id': 'srv-1',
-        },
+        'info': <String, dynamic>{'state': 'running', 'server_id': 'srv-1'},
       });
       final servers = [
-        Server.fromJson(<String, dynamic>{
-          'id': 'srv-1',
-          'name': 'Server One',
-        }),
+        Server.fromJson(<String, dynamic>{'id': 'srv-1', 'name': 'Server One'}),
       ];
 
       await tester.pumpWidget(
@@ -121,20 +114,12 @@ void main() {
       await tester.tap(find.text('Destroy').first);
       await tester.pumpAndSettle();
 
-      expect(
-        find.text('Destroy Deployment One?'),
-        findsOneWidget,
-      );
+      expect(find.text('Destroy Deployment One?'), findsOneWidget);
 
-      await tester.tap(
-        find.text('Cancel'),
-      );
+      await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
 
-      expect(
-        find.text('Destroy Deployment One?'),
-        findsNothing,
-      );
+      expect(find.text('Destroy Deployment One?'), findsNothing);
       verifyNever(() => repository.destroyDeployment('d1'));
 
       await tester.tap(
@@ -143,9 +128,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Destroy').first);
       await tester.pumpAndSettle();
-      await tester.tap(
-        find.widgetWithText(FilledButton, 'Destroy'),
-      );
+      await tester.tap(find.widgetWithText(FilledButton, 'Destroy'));
       await tester.pumpAndSettle();
 
       verify(() => repository.destroyDeployment('d1')).called(1);
@@ -157,25 +140,18 @@ void main() {
       tester,
     ) async {
       final repository = _MockDeploymentRepository();
-      when(
-        () => repository.destroyDeployment('d1'),
-      ).thenAnswer((_) async => const Right(null));
+      when(() => repository.destroyDeployment('d1'))
+          .thenAnswer((_) async => const Right(null));
 
       final deployments = [
         Deployment.fromJson(<String, dynamic>{
           'id': 'd1',
           'name': 'Deployment One',
-          'info': <String, dynamic>{
-            'state': 'running',
-            'server_id': 'srv-1',
-          },
+          'info': <String, dynamic>{'state': 'running', 'server_id': 'srv-1'},
         }),
       ];
       final servers = [
-        Server.fromJson(<String, dynamic>{
-          'id': 'srv-1',
-          'name': 'Server One',
-        }),
+        Server.fromJson(<String, dynamic>{'id': 'srv-1', 'name': 'Server One'}),
       ];
 
       await tester.pumpWidget(
@@ -196,36 +172,22 @@ void main() {
 
       await tester.tap(find.byKey(const ValueKey('deployment_card_menu_d1')));
       await tester.pumpAndSettle();
-      await tester.tap(
-        find.text('Destroy'),
-      );
+      await tester.tap(find.text('Destroy'));
       await tester.pumpAndSettle();
 
-      expect(
-        find.text('Destroy Deployment One?'),
-        findsOneWidget,
-      );
+      expect(find.text('Destroy Deployment One?'), findsOneWidget);
 
-      await tester.tap(
-        find.text('Cancel'),
-      );
+      await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
 
-      expect(
-        find.text('Destroy Deployment One?'),
-        findsNothing,
-      );
+      expect(find.text('Destroy Deployment One?'), findsNothing);
       verifyNever(() => repository.destroyDeployment('d1'));
 
       await tester.tap(find.byKey(const ValueKey('deployment_card_menu_d1')));
       await tester.pumpAndSettle();
-      await tester.tap(
-        find.text('Destroy'),
-      );
+      await tester.tap(find.text('Destroy'));
       await tester.pumpAndSettle();
-      await tester.tap(
-        find.widgetWithText(FilledButton, 'Destroy'),
-      );
+      await tester.tap(find.widgetWithText(FilledButton, 'Destroy'));
       await tester.pumpAndSettle();
 
       verify(() => repository.destroyDeployment('d1')).called(1);

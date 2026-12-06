@@ -69,10 +69,9 @@ void main() {
       );
 
       notifier.toggle('t1');
-      expect(
-        container.read(resourceTagFilterProvider(ResourceKind.syncs)),
-        {'t1'},
-      );
+      expect(container.read(resourceTagFilterProvider(ResourceKind.syncs)), {
+        't1',
+      });
 
       notifier.toggle('t1');
       expect(
@@ -81,10 +80,10 @@ void main() {
       );
 
       notifier.selected = {'a', 'b'};
-      expect(
-        container.read(resourceTagFilterProvider(ResourceKind.syncs)),
-        {'a', 'b'},
-      );
+      expect(container.read(resourceTagFilterProvider(ResourceKind.syncs)), {
+        'a',
+        'b',
+      });
 
       notifier.clear();
       expect(

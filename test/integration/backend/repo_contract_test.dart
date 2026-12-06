@@ -52,10 +52,7 @@ void registerRepoContractTests() {
           final createdJson = await client.write(
             RpcRequest(
               type: 'CreateRepo',
-              params: <String, dynamic>{
-                'name': name,
-                'config': createConfig,
-              },
+              params: <String, dynamic>{'name': name, 'config': createConfig},
             ),
           );
           created = KomodoRepo.fromJson(createdJson as Map<String, dynamic>);
@@ -168,10 +165,7 @@ void registerRepoContractTests() {
             final createdJson = await client.write(
               RpcRequest(
                 type: 'CreateRepo',
-                params: <String, dynamic>{
-                  'name': name,
-                  'config': createConfig,
-                },
+                params: <String, dynamic>{'name': name, 'config': createConfig},
               ),
             );
             KomodoRepo.fromJson(createdJson as Map<String, dynamic>);

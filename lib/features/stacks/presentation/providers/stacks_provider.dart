@@ -221,9 +221,8 @@ class StackActions extends _$StackActions {
     positive: true,
   );
 
-  Future<List<StackServiceWithUpdate>?> checkForUpdates(
-    String stackIdOrName,
-  ) => _executeRequest((repo) => repo.checkForUpdates(stackIdOrName));
+  Future<List<StackServiceWithUpdate>?> checkForUpdates(String stackIdOrName) =>
+      _executeRequest((repo) => repo.checkForUpdates(stackIdOrName));
 
   Future<bool> pullImages(
     String stackIdOrName, {
@@ -264,12 +263,10 @@ class StackActions extends _$StackActions {
     positive: true,
   );
 
-  Future<bool> stop(
-    String stackIdOrName, {
-    List<String> services = const [],
-  }) => _executeAction(
-    (repo) => repo.stopStack(stackIdOrName, services: services),
-  );
+  Future<bool> stop(String stackIdOrName, {List<String> services = const []}) =>
+      _executeAction(
+        (repo) => repo.stopStack(stackIdOrName, services: services),
+      );
 
   Future<bool> destroy(
     String stackIdOrName, {
@@ -314,10 +311,8 @@ class StackActions extends _$StackActions {
     required String stackId,
     required Map<String, dynamic> partialConfig,
   }) => _executeRequest(
-    (repo) => repo.updateStackConfig(
-      stackId: stackId,
-      partialConfig: partialConfig,
-    ),
+    (repo) =>
+        repo.updateStackConfig(stackId: stackId, partialConfig: partialConfig),
     positive: true,
   );
 

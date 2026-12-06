@@ -87,12 +87,9 @@ class NetworkStatusNotifier extends _$NetworkStatusNotifier {
     );
     ref.onDispose(sub.cancel);
     unawaited(
-      connectivity.checkConnectivity().then(
-        (results) {
-          if (ref.mounted) state = NetworkStatus.fromConnectivity(results);
-        },
-        onError: (Object _) {},
-      ),
+      connectivity.checkConnectivity().then((results) {
+        if (ref.mounted) state = NetworkStatus.fromConnectivity(results);
+      }, onError: (Object _) {}),
     );
     return NetworkStatus.online;
   }

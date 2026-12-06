@@ -402,9 +402,8 @@ class _CreditDivider extends StatelessWidget {
     return Divider(
       height: 1,
       thickness: 1,
-      color: Theme.of(
-        context,
-      ).colorScheme.outlineVariant.withValues(alpha: 0.3),
+      color: Theme.of(context).colorScheme.outlineVariant
+          .withValues(alpha: 0.3),
     );
   }
 }

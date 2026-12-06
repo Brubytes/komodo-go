@@ -228,9 +228,7 @@ void main() {
               icon: Icons.error,
               tone: PillTone.alert,
             ),
-            meta: const [
-              ResourceIconLabel(icon: Icons.dns, label: 'server-1'),
-            ],
+            meta: const [ResourceIconLabel(icon: Icons.dns, label: 'server-1')],
             onTap: () => tapped = true,
             menu: [
               DetailActionGroup(
@@ -277,10 +275,7 @@ void main() {
           ),
         ),
       );
-      expect(
-        find.byKey(const ValueKey('resource_card_accent')),
-        findsNothing,
-      );
+      expect(find.byKey(const ValueKey('resource_card_accent')), findsNothing);
     });
   });
 

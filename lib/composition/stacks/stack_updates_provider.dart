@@ -55,11 +55,7 @@ class StackUpdates extends _$StackUpdates {
       (_) => AsyncValue.data(current.copyWith(isLoadingMore: false)),
       (page) => AsyncValue.data(
         UpdatesState(
-          items: appendDedupedById(
-            current.items,
-            page.updates,
-            (i) => i.id,
-          ),
+          items: appendDedupedById(current.items, page.updates, (i) => i.id),
           nextPage: page.nextPage,
           loadedPages: current.loadedPages + 1,
         ),
@@ -70,9 +66,6 @@ class StackUpdates extends _$StackUpdates {
 
 Map<String, dynamic> _stackUpdatesQuery(String stackId) {
   return <String, dynamic>{
-    'target': <String, dynamic>{
-      'type': 'Stack',
-      'id': stackId,
-    },
+    'target': <String, dynamic>{'type': 'Stack', 'id': stackId},
   };
 }

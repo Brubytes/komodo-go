@@ -207,18 +207,12 @@ class DeploymentConfigContent extends StatelessWidget {
                       : '—',
                 ),
                 if (!isHostNetwork && ports.isNotEmpty) ...[
-                  const DetailKeyValueRow(
-                    label: 'Ports',
-                    value: '',
-                  ),
+                  const DetailKeyValueRow(label: 'Ports', value: ''),
                   DetailCodeBlock(code: ports),
                   if (config.links.isNotEmpty) const Gap(10),
                 ],
                 if (config.links.isNotEmpty)
-                  const DetailKeyValueRow(
-                    label: 'Links',
-                    value: '',
-                  ),
+                  const DetailKeyValueRow(label: 'Links', value: ''),
                 if (config.links.isNotEmpty)
                   Align(
                     alignment: Alignment.centerLeft,
@@ -931,10 +925,7 @@ class DeploymentConfigEditorContentState
   }
 
   String _summaryAutoUpdate() {
-    final on = [
-      if (_pollForUpdates) 'Polling',
-      if (_autoUpdate) 'Auto update',
-    ];
+    final on = [if (_pollForUpdates) 'Polling', if (_autoUpdate) 'Auto update'];
     return on.isEmpty ? 'All off' : on.join(' · ');
   }
 
@@ -1216,9 +1207,8 @@ class DeploymentConfigEditorContentState
                 alignment: Alignment.centerLeft,
                 child: Text(
                   'Add quick links in the resource header.',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                  ),
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(color: scheme.onSurfaceVariant),
                 ),
               ),
               const Gap(8),
@@ -1402,9 +1392,8 @@ class DeploymentConfigEditorContentState
                 alignment: Alignment.centerLeft,
                 child: Text(
                   'Docker labels to apply to the container.',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                  ),
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(color: scheme.onSurfaceVariant),
                 ),
               ),
               const Gap(8),
@@ -1429,9 +1418,8 @@ class DeploymentConfigEditorContentState
                 alignment: Alignment.centerLeft,
                 child: Text(
                   "Pass extra arguments to 'docker run'.",
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                  ),
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(color: scheme.onSurfaceVariant),
                 ),
               ),
               const Gap(8),

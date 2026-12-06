@@ -91,9 +91,7 @@ GoRouter _router() => GoRouter(
             GoRoute(
               path: '/res',
               pageBuilder: (context, state) => const NoTransitionPage<void>(
-                child: ListDetailLayout(
-                  list: _List(),
-                ),
+                child: ListDetailLayout(list: _List()),
               ),
               routes: [
                 GoRoute(

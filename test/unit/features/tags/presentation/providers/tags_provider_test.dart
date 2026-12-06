@@ -69,9 +69,8 @@ void main() {
 
     test('throws when repository returns failure', () async {
       final repository = _MockTagRepository();
-      when(repository.listTags).thenAnswer(
-        (_) async => const Left(Failure.server(message: 'boom')),
-      );
+      when(repository.listTags)
+          .thenAnswer((_) async => const Left(Failure.server(message: 'boom')));
 
       final container = createProviderContainer(
         overrides: [tagRepositoryProvider.overrideWithValue(repository)],
@@ -110,9 +109,7 @@ void main() {
           name: any(named: 'name'),
           color: any(named: 'color'),
         ),
-      ).thenAnswer(
-        (_) async => const Left(Failure.server(message: 'nope')),
-      );
+      ).thenAnswer((_) async => const Left(Failure.server(message: 'nope')));
 
       final container = createProviderContainer(
         overrides: [tagRepositoryProvider.overrideWithValue(repository)],

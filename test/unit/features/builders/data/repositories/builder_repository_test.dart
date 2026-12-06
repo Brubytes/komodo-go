@@ -88,9 +88,8 @@ void main() {
     test(
       'renameBuilder sends RenameBuilder via write with id and name',
       () async {
-        when(
-          () => client.write(any()),
-        ).thenAnswer((_) async => <String, dynamic>{});
+        when(() => client.write(any()))
+            .thenAnswer((_) async => <String, dynamic>{});
 
         final result = await repository.renameBuilder(
           id: 'builder-1',
@@ -110,9 +109,8 @@ void main() {
     );
 
     test('deleteBuilder sends DeleteBuilder via write with id param', () async {
-      when(
-        () => client.write(any()),
-      ).thenAnswer((_) async => <String, dynamic>{});
+      when(() => client.write(any()))
+          .thenAnswer((_) async => <String, dynamic>{});
 
       final result = await repository.deleteBuilder(id: 'builder-1');
 
@@ -127,9 +125,8 @@ void main() {
     test(
       'updateBuilderConfig sends UpdateBuilder via write with id and config',
       () async {
-        when(
-          () => client.write(any()),
-        ).thenAnswer((_) async => <String, dynamic>{});
+        when(() => client.write(any()))
+            .thenAnswer((_) async => <String, dynamic>{});
 
         final result = await repository.updateBuilderConfig(
           id: 'builder-1',

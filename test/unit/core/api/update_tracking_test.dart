@@ -109,9 +109,8 @@ void main() {
   test(
     'update still running after the timeout is reported as started',
     () async {
-      when(() => client.read(any())).thenAnswer(
-        (_) async => {'id': 'u1', 'status': 'InProgress'},
-      );
+      when(() => client.read(any()))
+          .thenAnswer((_) async => {'id': 'u1', 'status': 'InProgress'});
 
       expect(
         await resolve({'id': 'u1', 'status': 'InProgress'}),
@@ -121,9 +120,8 @@ void main() {
   );
 
   test('waitForUpdateCompletion returns null on timeout', () async {
-    when(() => client.read(any())).thenAnswer(
-      (_) async => {'id': 'u1', 'status': 'Queued'},
-    );
+    when(() => client.read(any()))
+        .thenAnswer((_) async => {'id': 'u1', 'status': 'Queued'});
 
     expect(
       await waitForUpdateCompletion(

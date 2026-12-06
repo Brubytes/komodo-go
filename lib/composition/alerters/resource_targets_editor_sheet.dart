@@ -230,9 +230,7 @@ class _ResourceTargetsEditorSheetState
                     if (index > 0)
                       Divider(
                         height: 1,
-                        color: scheme.outlineVariant.withValues(
-                          alpha: 0.35,
-                        ),
+                        color: scheme.outlineVariant.withValues(alpha: 0.35),
                       ),
                     Padding(
                       padding: const EdgeInsets.symmetric(
@@ -319,9 +317,7 @@ class _ResourceTargetsEditorSheetState
                     if (index > 0)
                       Divider(
                         height: 1,
-                        color: scheme.outlineVariant.withValues(
-                          alpha: 0.35,
-                        ),
+                        color: scheme.outlineVariant.withValues(alpha: 0.35),
                       ),
                     ListTile(
                       contentPadding: EdgeInsets.zero,

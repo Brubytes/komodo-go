@@ -30,9 +30,8 @@ void main() {
       'value': 'secret',
       'is_secret': true,
     });
-    when(
-      () => repository.deleteVariable(name: 'VAR_A'),
-    ).thenAnswer((_) async => Right(variable));
+    when(() => repository.deleteVariable(name: 'VAR_A'))
+        .thenAnswer((_) async => Right(variable));
 
     await tester.pumpWidget(
       ProviderScope(

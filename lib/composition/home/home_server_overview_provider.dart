@@ -71,10 +71,7 @@ HomeServerOverview buildHomeServerOverview(
   final statsEntries = <HomeServerStatsEntry>[
     for (var i = 0; i < servers.length; i++)
       if (statsValues[i].value != null)
-        HomeServerStatsEntry(
-          server: servers[i],
-          stats: statsValues[i].value!,
-        ),
+        HomeServerStatsEntry(server: servers[i], stats: statsValues[i].value!),
   ];
   final summary = HomeServerStatsSummary.from(servers, statsEntries);
   final hasStats = summary.statsCount > 0;

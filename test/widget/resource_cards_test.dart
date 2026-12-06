@@ -181,12 +181,7 @@ void main() {
       List<ContainerAction>? actions,
     }) async {
       await tester.pumpWidget(
-        _wrap(
-          ContainerCard(
-            item: item,
-            onAction: (a) => actions?.add(a),
-          ),
-        ),
+        _wrap(ContainerCard(item: item, onAction: (a) => actions?.add(a))),
       );
     }
 
@@ -290,10 +285,7 @@ void main() {
         'komodo/billing:2.3.0',
       );
       expect(formatContainerImage('docker.io/library/redis:7'), 'redis:7');
-      expect(
-        formatContainerImage('localhost:5000/app:1'),
-        'app:1',
-      );
+      expect(formatContainerImage('localhost:5000/app:1'), 'app:1');
     });
 
     test('formatContainerImage shortens hashes and keeps the name', () {
@@ -328,9 +320,7 @@ void main() {
       expect(formatContainerImage(':release-abc'), isNotEmpty);
     });
 
-    testWidgets('long image and name do not overflow at 360pt', (
-      tester,
-    ) async {
+    testWidgets('long image and name do not overflow at 360pt', (tester) async {
       tester.view.physicalSize = const Size(360, 800);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);

@@ -27,9 +27,9 @@ class AdaptiveBottomNavigationBar extends StatelessWidget {
 
     if (isCupertino) {
       final colorScheme = Theme.of(context).colorScheme;
-      final baseTextStyle = CupertinoTheme.of(
-        context,
-      ).textTheme.tabLabelTextStyle;
+      final baseTextStyle = CupertinoTheme.of(context)
+          .textTheme
+          .tabLabelTextStyle;
       final tabLabelTextStyle = baseTextStyle.copyWith(
         fontSize: isCompact ? 10 : baseTextStyle.fontSize,
         overflow: TextOverflow.ellipsis,
@@ -37,9 +37,8 @@ class AdaptiveBottomNavigationBar extends StatelessWidget {
 
       return CupertinoTheme(
         data: CupertinoTheme.of(context).copyWith(
-          textTheme: CupertinoTheme.of(
-            context,
-          ).textTheme.copyWith(tabLabelTextStyle: tabLabelTextStyle),
+          textTheme: CupertinoTheme.of(context).textTheme
+              .copyWith(tabLabelTextStyle: tabLabelTextStyle),
         ),
         child: CupertinoTabBar(
           height: navigationBarHeight,

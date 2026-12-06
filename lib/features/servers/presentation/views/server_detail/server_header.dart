@@ -32,10 +32,7 @@ MainAppBarStatus? serverAppBarStatus({
   );
 }
 
-String? _serverVersion({
-  required Server? server,
-  required Server? listServer,
-}) {
+String? _serverVersion({required Server? server, required Server? listServer}) {
   final version = (listServer?.info?.version.isNotEmpty ?? false)
       ? listServer!.info!.version
       : server?.info?.version;

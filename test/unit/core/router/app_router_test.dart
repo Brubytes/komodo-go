@@ -43,9 +43,7 @@ class _TestAuth extends Auth {
 /// internal to Riverpod.
 Future<AsyncValue<AuthState>> _refreshingAuthValue() async {
   final container = ProviderContainer(
-    overrides: [
-      authProvider.overrideWith(() => _TestAuth(_authenticated)),
-    ],
+    overrides: [authProvider.overrideWith(() => _TestAuth(_authenticated))],
   );
   addTearDown(container.dispose);
   final sub = container.listen(authProvider, (_, _) {});
@@ -106,9 +104,7 @@ void main() {
     });
 
     test('treats auth errors as unauthenticated', () {
-      const error = AsyncValue.data(
-        AuthState.error(failure: Failure.auth()),
-      );
+      const error = AsyncValue.data(AuthState.error(failure: Failure.auth()));
 
       expect(
         authRedirect(authState: error, matchedLocation: AppRoutes.home),
@@ -146,9 +142,7 @@ void main() {
   group('appRouter', () {
     test('keeps the same router instance across auth emissions', () async {
       final container = ProviderContainer(
-        overrides: [
-          authProvider.overrideWith(() => _TestAuth(_authenticated)),
-        ],
+        overrides: [authProvider.overrideWith(() => _TestAuth(_authenticated))],
       );
       addTearDown(container.dispose);
 

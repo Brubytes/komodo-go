@@ -86,10 +86,7 @@ void registerVariableContractTests() {
           expect(updatedDescription.description, 'Updated Description');
 
           final updatedSecret = expectRight(
-            await repository.updateVariableIsSecret(
-              name: name,
-              isSecret: true,
-            ),
+            await repository.updateVariableIsSecret(name: name, isSecret: true),
           );
           expect(updatedSecret.isSecret, true);
 

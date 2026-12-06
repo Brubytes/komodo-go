@@ -22,14 +22,11 @@ void main() {
       expect(config.sendCpuAlerts, isFalse);
       expect(config.cpuWarning, 55);
       expect(config.diskCritical, 85);
-      expect(
-        config.maintenanceWindows.map((w) => w.scheduleType),
-        [
-          MaintenanceScheduleType.daily,
-          MaintenanceScheduleType.weekly,
-          MaintenanceScheduleType.oneTime,
-        ],
-      );
+      expect(config.maintenanceWindows.map((w) => w.scheduleType), [
+        MaintenanceScheduleType.daily,
+        MaintenanceScheduleType.weekly,
+        MaintenanceScheduleType.oneTime,
+      ]);
       expect(config.maintenanceWindows[1].dayOfWeek, 'Monday');
       expect(config.maintenanceWindows[2].date, '2030-01-02');
     });

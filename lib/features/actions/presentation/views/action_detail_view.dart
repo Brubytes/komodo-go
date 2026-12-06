@@ -157,9 +157,8 @@ class _ActionDetailViewState extends ConsumerState<ActionDetailView>
                       bannerPadding: const EdgeInsets.only(
                         bottom: AppSpacing.sm,
                       ),
-                      skeletonBuilder: (_) => const DetailHeaderSkeleton(
-                        facts: 2,
-                      ),
+                      skeletonBuilder: (_) =>
+                          const DetailHeaderSkeleton(facts: 2),
                       builder: (context, action) {
                         if (action == null) {
                           return const EmptyStateView.inline(
@@ -240,14 +239,8 @@ class _ActionDetailViewState extends ConsumerState<ActionDetailView>
                         outerScrollController: _outerScrollController,
                         nestedScrollKey: _nestedScrollKey,
                         tabs: const [
-                          Tab(
-                            icon: Icon(AppIcons.bolt),
-                            text: 'Config',
-                          ),
-                          Tab(
-                            icon: Icon(AppIcons.notepadText),
-                            text: 'Script',
-                          ),
+                          Tab(icon: Icon(AppIcons.bolt), text: 'Config'),
+                          Tab(icon: Icon(AppIcons.notepadText), text: 'Script'),
                         ],
                       ),
                     ),
@@ -1017,19 +1010,15 @@ class _ActionHeader extends StatelessWidget {
           : null,
       facts: [
         if (schedule.isNotEmpty)
-          DetailFact(
-            icon: AppIcons.clock,
-            label: 'Schedule',
-            value: schedule,
-          ),
+          DetailFact(icon: AppIcons.clock, label: 'Schedule', value: schedule),
         if (nextRun != null)
           DetailFact(
             icon: AppIcons.waiting,
             label: 'Next run',
             value: formatTimeUntil(nextRun),
-            fullValue: DateTime.fromMillisecondsSinceEpoch(
-              nextRun,
-            ).toLocal().toString(),
+            fullValue: DateTime.fromMillisecondsSinceEpoch(nextRun)
+                .toLocal()
+                .toString(),
           ),
       ],
       tags: action.tags,
@@ -1086,9 +1075,8 @@ class _RunActionDialogState extends State<_RunActionDialog> {
               const Gap(AppSpacing.xs),
               Text(
                 _ActionDetailViewState._previewLines(defaultArgs, 6),
-                style: Theme.of(
-                  context,
-                ).textTheme.bodySmall?.copyWith(fontFamily: 'monospace'),
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(fontFamily: 'monospace'),
               ),
               const Gap(AppSpacing.md),
             ],

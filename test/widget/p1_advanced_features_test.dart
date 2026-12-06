@@ -30,11 +30,7 @@ class _FakeBatchRepository extends ResourceBatchRepository {
     this.action = action;
     selected = items;
     return Right([
-      ResourceBatchResult(
-        item: items[0],
-        success: true,
-        updateId: 'update-1',
-      ),
+      ResourceBatchResult(item: items[0], success: true, updateId: 'update-1'),
       ResourceBatchResult(
         item: items[1],
         success: false,
@@ -148,10 +144,7 @@ void main() {
     const sync = KomodoResourceSync(
       id: 'sync-1',
       name: 'main',
-      config: ResourceSyncConfig(
-        managed: true,
-        resourcePath: ['resources'],
-      ),
+      config: ResourceSyncConfig(managed: true, resourcePath: ['resources']),
       info: ResourceSyncInfo(
         pendingHash: 'abc123',
         pendingMessage: 'Update production',
@@ -181,10 +174,7 @@ void main() {
           home: Scaffold(
             body: SingleChildScrollView(
               padding: const EdgeInsets.all(16),
-              child: AdvancedSyncSection(
-                syncResource: sync,
-                onUpdated: (_) {},
-              ),
+              child: AdvancedSyncSection(syncResource: sync, onUpdated: (_) {}),
             ),
           ),
         ),

@@ -26,15 +26,13 @@ void registerDeploymentsDeployTests() {
         );
 
         // Navigate to Resources
-        await $(
-          find.byKey(const ValueKey('bottom_nav_resources')),
-        ).waitUntilVisible();
+        await $(find.byKey(const ValueKey('bottom_nav_resources')))
+            .waitUntilVisible();
         await $(find.byKey(const ValueKey('bottom_nav_resources'))).tap();
 
         // Open Deployments list
-        await $(
-          find.byKey(const ValueKey('resources_stat_deployments')),
-        ).waitUntilVisible();
+        await $(find.byKey(const ValueKey('resources_stat_deployments')))
+            .waitUntilVisible();
         await $(find.byKey(const ValueKey('resources_stat_deployments'))).tap();
 
         // Tap on the deployment to open detail view

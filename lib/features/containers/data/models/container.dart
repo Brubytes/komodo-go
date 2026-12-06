@@ -174,9 +174,8 @@ class ContainerInspection {
     ]) {
       final path = labels[key]?.toString();
       if (path == null || path.trim().isEmpty) continue;
-      final match = RegExp(
-        r'(?:^|[/\\])stacks[/\\]([^/\\,]+)',
-      ).firstMatch(path);
+      final match = RegExp(r'(?:^|[/\\])stacks[/\\]([^/\\,]+)')
+          .firstMatch(path);
       final name = match?.group(1)?.trim();
       if (name != null && name.isNotEmpty) return name;
     }
@@ -290,9 +289,8 @@ double? _parsePercent(String raw) {
 double? _parseByte(String raw) {
   final trimmed = raw.trim();
   if (trimmed.isEmpty) return null;
-  final match = RegExp(
-    r'^([0-9]*\.?[0-9]+)\s*([a-zA-Z]+)?$',
-  ).firstMatch(trimmed);
+  final match = RegExp(r'^([0-9]*\.?[0-9]+)\s*([a-zA-Z]+)?$')
+      .firstMatch(trimmed);
   if (match == null) return null;
   final value = double.tryParse(match.group(1) ?? '');
   if (value == null) return null;
