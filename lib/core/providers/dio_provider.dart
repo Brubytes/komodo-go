@@ -4,6 +4,7 @@ import 'package:komodo_go/core/api/api_client.dart';
 import 'package:komodo_go/core/api/interceptors/auth_interceptor.dart';
 import 'package:komodo_go/core/api/interceptors/logging_interceptor.dart';
 import 'package:komodo_go/core/api/komodo_api_capabilities.dart';
+import 'package:komodo_go/core/api/transport_base_url.dart';
 import 'package:komodo_go/core/storage/secure_storage_service.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -66,7 +67,7 @@ Dio? dio(Ref ref) {
 
   final dio = Dio(
     BaseOptions(
-      baseUrl: _normalizeTransportBaseUrl(credentials.baseUrl),
+      baseUrl: normalizeTransportBaseUrl(credentials.baseUrl),
       contentType: 'application/json',
       // dart:io negotiates gzip by default (autoUncompress); stated
       // explicitly so compression never silently regresses.
@@ -115,7 +116,7 @@ KomodoApiClient? apiClient(Ref ref) {
 Dio createValidationDio(String baseUrl, ApiCredentials credentials) {
   return Dio(
     BaseOptions(
-      baseUrl: _normalizeTransportBaseUrl(baseUrl),
+      baseUrl: normalizeTransportBaseUrl(baseUrl),
       contentType: 'application/json',
       connectTimeout: const Duration(seconds: 30),
       receiveTimeout: const Duration(seconds: 30),
@@ -128,14 +129,4 @@ Dio createValidationDio(String baseUrl, ApiCredentials credentials) {
       },
     ),
   )..interceptors.addAll([if (kDebugMode) LoggingInterceptor()]);
-}
-
-String _normalizeTransportBaseUrl(String baseUrl) {
-  final normalized = baseUrl.trim();
-  if (normalized.isEmpty ||
-      normalized.startsWith('http://') ||
-      normalized.startsWith('https://')) {
-    return normalized;
-  }
-  return 'https://$normalized';
 }

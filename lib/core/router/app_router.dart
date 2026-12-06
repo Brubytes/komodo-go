@@ -53,8 +53,12 @@ import 'package:komodo_go/features/providers/presentation/views/providers_view.d
 import 'package:komodo_go/features/repos/presentation/views/repos_list_view.dart';
 import 'package:komodo_go/features/schedules/presentation/views/schedules_view.dart';
 import 'package:komodo_go/features/settings/presentation/views/credits_view.dart';
+import 'package:komodo_go/features/swarms/presentation/views/swarm_detail_view.dart';
+import 'package:komodo_go/features/swarms/presentation/views/swarms_list_view.dart';
 import 'package:komodo_go/features/syncs/presentation/views/syncs_list_view.dart';
 import 'package:komodo_go/features/tags/presentation/views/tags_view.dart';
+import 'package:komodo_go/features/terminals/data/models/terminal_models.dart';
+import 'package:komodo_go/features/terminals/presentation/views/terminal_session_view.dart';
 import 'package:komodo_go/features/variables/presentation/views/variables_view.dart';
 import 'package:komodo_go/shared/resources/models/resource_kind.dart';
 import 'package:komodo_go/shared/resources/providers/resource_name_resolver_provider.dart';
@@ -127,6 +131,7 @@ GoRoute _resourceRoute({
   required Widget Function(String? selectedId) list,
   required Widget Function(String id, String name) detail,
   ResourceKind? createKind,
+  List<RouteBase> extraDetailRoutes = const [],
 }) {
   final label = 'Select a $noun';
   return GoRoute(
@@ -163,6 +168,7 @@ GoRoute _resourceRoute({
             label: label,
           );
         },
+        routes: extraDetailRoutes,
       ),
     ],
   );
@@ -205,6 +211,7 @@ abstract class AppRoutes {
 
   static const servers = '$resources/servers';
   static const serverDetail = '$servers/:id';
+  static const swarms = '$resources/swarms';
   static const deployments = '$resources/deployments';
   static const stacks = '$resources/stacks';
   static const repos = '$resources/repos';
@@ -226,6 +233,20 @@ abstract class AppRoutes {
   static const autoUpdateReview = '$settings/komodo/auto-updates';
   static const komodoAlerterDetail = '$komodoAlerters/:id';
   static const credits = '$settings/credits';
+
+  static String serverTerminal(String serverId, {String? name}) {
+    final encodedId = Uri.encodeComponent(serverId);
+    final query = (name != null && name.trim().isNotEmpty)
+        ? '?name=${Uri.encodeQueryComponent(name.trim())}'
+        : '';
+    return '$servers/$encodedId/terminal$query';
+  }
+
+  static String containerTerminal(String serverId, String container) {
+    final encodedServer = Uri.encodeComponent(serverId);
+    final encodedContainer = Uri.encodeComponent(container);
+    return '$containers/$encodedServer/$encodedContainer/terminal';
+  }
 }
 
 /// Decides where to send the user based on the current auth state.
@@ -329,6 +350,33 @@ GoRouter appRouter(Ref ref) {
                       serverId: id,
                       serverName: name,
                     ),
+                    extraDetailRoutes: [
+                      GoRoute(
+                        path: 'terminal',
+                        pageBuilder: (context, state) {
+                          final id = state.pathParameters['id']!;
+                          final name =
+                              state.uri.queryParameters['name'] ?? 'Server';
+                          return _appStackPage(
+                            state,
+                            TerminalSessionView(
+                              target: TerminalTarget.server(server: id),
+                              title: name,
+                            ),
+                          );
+                        },
+                      ),
+                    ],
+                  ),
+                  _resourceRoute(
+                    path: 'swarms',
+                    icon: AppIcons.swarms,
+                    noun: 'swarm',
+                    fallbackName: 'Swarm',
+                    list: (selectedId) =>
+                        SwarmsListView(selectedId: selectedId),
+                    detail: (id, name) =>
+                        SwarmDetailView(swarmId: id, swarmName: name),
                   ),
                   _resourceRoute(
                     path: 'deployments',
@@ -453,6 +501,25 @@ GoRouter appRouter(Ref ref) {
                         label: 'Select a container',
                       );
                     },
+                    routes: [
+                      GoRoute(
+                        path: 'terminal',
+                        pageBuilder: (context, state) {
+                          final serverId = state.pathParameters['serverId']!;
+                          final container = state.pathParameters['container']!;
+                          return _appStackPage(
+                            state,
+                            TerminalSessionView(
+                              target: TerminalTarget.container(
+                                server: serverId,
+                                container: container,
+                              ),
+                              title: container,
+                            ),
+                          );
+                        },
+                      ),
+                    ],
                   ),
                 ],
               ),

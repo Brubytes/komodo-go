@@ -87,6 +87,7 @@ abstract class AppIcons {
   static const IconData mail = LucideIcons.mail;
 
   // Resources
+  static const IconData swarms = LucideIcons.boxes;
   static const IconData deployments = LucideIcons.rocket;
   static const IconData stacks = LucideIcons.layers;
   static const IconData repos = LucideIcons.gitBranch;

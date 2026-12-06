@@ -56,6 +56,7 @@ void _goToResources(
   }
   final route = switch (resourceType) {
     ResourceType.servers => AppRoutes.servers,
+    ResourceType.swarms => AppRoutes.swarms,
     ResourceType.deployments => AppRoutes.deployments,
     ResourceType.stacks => AppRoutes.stacks,
     ResourceType.repos => AppRoutes.repos,

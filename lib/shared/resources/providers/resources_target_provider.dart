@@ -7,6 +7,7 @@ part 'resources_target_provider.g.dart';
 
 enum ResourceType {
   servers('Servers', AppIcons.server, AppTokens.resourceServers),
+  swarms('Swarms', AppIcons.swarms, AppTokens.resourceSwarms),
   deployments(
     'Deployments',
     AppIcons.deployments,
