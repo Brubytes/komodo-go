@@ -3,6 +3,7 @@ import 'package:komodo_go/core/error/failures.dart';
 import 'package:komodo_go/core/error/provider_error.dart';
 import 'package:komodo_go/core/network/refresh_in_place.dart';
 import 'package:komodo_go/features/servers/data/models/server.dart';
+import 'package:komodo_go/features/servers/data/models/server_docker.dart';
 import 'package:komodo_go/features/servers/data/models/system_information.dart';
 import 'package:komodo_go/features/servers/data/models/system_stats.dart';
 import 'package:komodo_go/features/servers/data/repositories/server_repository.dart';
@@ -152,6 +153,95 @@ Future<List<String>> dockerNetworks(Ref ref, String serverId) async {
   });
 }
 
+/// Provides Docker images available on a specific server.
+@riverpod
+Future<List<DockerImageListItem>> serverImages(
+  Ref ref,
+  String serverId,
+) async {
+  final repository = ref.watch(serverRepositoryProvider);
+  if (repository == null) return const [];
+  return unwrapOrThrow(await repository.listImages(serverId));
+}
+
+/// Provides full inspection metadata for a single Docker image on a server.
+@riverpod
+Future<DockerImageInspection?> serverImageInspection(
+  Ref ref, {
+  required String serverId,
+  required String image,
+}) async {
+  final repository = ref.watch(serverRepositoryProvider);
+  if (repository == null) return null;
+  return unwrapOrThrow(
+    await repository.inspectImage(serverIdOrName: serverId, image: image),
+  );
+}
+
+/// Provides layer history for a single Docker image on a server.
+@riverpod
+Future<List<DockerImageHistoryEntry>> serverImageHistory(
+  Ref ref, {
+  required String serverId,
+  required String image,
+}) async {
+  final repository = ref.watch(serverRepositoryProvider);
+  if (repository == null) return const [];
+  return unwrapOrThrow(
+    await repository.listImageHistory(serverIdOrName: serverId, image: image),
+  );
+}
+
+/// Provides Docker volumes on a specific server.
+@riverpod
+Future<List<DockerVolumeListItem>> serverVolumes(
+  Ref ref,
+  String serverId,
+) async {
+  final repository = ref.watch(serverRepositoryProvider);
+  if (repository == null) return const [];
+  return unwrapOrThrow(await repository.listVolumes(serverId));
+}
+
+/// Provides full inspection metadata for a single Docker volume on a server.
+@riverpod
+Future<DockerVolumeInspection?> serverVolumeInspection(
+  Ref ref, {
+  required String serverId,
+  required String volume,
+}) async {
+  final repository = ref.watch(serverRepositoryProvider);
+  if (repository == null) return null;
+  return unwrapOrThrow(
+    await repository.inspectVolume(serverIdOrName: serverId, volume: volume),
+  );
+}
+
+/// Provides Docker networks with full metadata on a specific server.
+@riverpod
+Future<List<DockerNetworkListItem>> serverNetworks(
+  Ref ref,
+  String serverId,
+) async {
+  final repository = ref.watch(serverRepositoryProvider);
+  if (repository == null) return const [];
+  return unwrapOrThrow(await repository.listNetworks(serverId));
+}
+
+/// Provides full inspection metadata for a single Docker network on a server.
+@riverpod
+Future<DockerNetworkInspection?> serverNetworkInspection(
+  Ref ref, {
+  required String serverId,
+  required String network,
+}) async {
+  final repository = ref.watch(serverRepositoryProvider);
+  if (repository == null) return null;
+  return unwrapOrThrow(
+    await repository.inspectNetwork(serverIdOrName: serverId, network: network),
+  );
+}
+
 /// Action state for server operations.
 @riverpod
 class ServerActions extends _$ServerActions {
@@ -167,6 +257,105 @@ class ServerActions extends _$ServerActions {
       partialConfig: partialConfig,
     ),
   );
+
+  Future<bool> deleteImage({
+    required String serverId,
+    required String name,
+  }) => _executeVoidAction(
+    (repo) => repo.deleteImage(serverIdOrName: serverId, name: name),
+    onSuccess: () => ref.invalidate(serverImagesProvider(serverId)),
+  );
+
+  Future<bool> deleteVolume({
+    required String serverId,
+    required String name,
+  }) => _executeVoidAction(
+    (repo) => repo.deleteVolume(serverIdOrName: serverId, name: name),
+    onSuccess: () => ref.invalidate(serverVolumesProvider(serverId)),
+  );
+
+  Future<bool> createNetwork({
+    required String serverId,
+    required String name,
+  }) => _executeVoidAction(
+    (repo) => repo.createNetwork(serverIdOrName: serverId, name: name),
+    onSuccess: () {
+      ref
+        ..invalidate(serverNetworksProvider(serverId))
+        ..invalidate(dockerNetworksProvider(serverId));
+    },
+  );
+
+  Future<bool> deleteNetwork({
+    required String serverId,
+    required String name,
+  }) => _executeVoidAction(
+    (repo) => repo.deleteNetwork(serverIdOrName: serverId, name: name),
+    onSuccess: () {
+      ref
+        ..invalidate(serverNetworksProvider(serverId))
+        ..invalidate(dockerNetworksProvider(serverId));
+    },
+  );
+
+  Future<bool> prune({
+    required String serverId,
+    required ServerPruneKind kind,
+  }) => _executeVoidAction(
+    (repo) => repo.prune(serverIdOrName: serverId, kind: kind),
+    onSuccess: () => _invalidateDockerResources(serverId),
+  );
+
+  Future<bool> bulkContainerAction({
+    required String serverId,
+    required ServerContainerBulkAction action,
+  }) => _executeVoidAction(
+    (repo) =>
+        repo.bulkContainerAction(serverIdOrName: serverId, action: action),
+    onSuccess: () => _invalidateDockerResources(serverId),
+  );
+
+  void _invalidateDockerResources(String serverId) {
+    ref
+      ..invalidate(serverImagesProvider(serverId))
+      ..invalidate(serverVolumesProvider(serverId))
+      ..invalidate(serverNetworksProvider(serverId))
+      ..invalidate(dockerNetworksProvider(serverId));
+  }
+
+  Future<bool> _executeVoidAction(
+    Future<Either<Failure, void>> Function(ServerRepository repo) request, {
+    void Function()? onSuccess,
+  }) async {
+    final repository = ref.read(serverRepositoryProvider);
+    if (repository == null) {
+      state = AsyncValue.error('Not authenticated', StackTrace.current);
+      return false;
+    }
+
+    state = const AsyncValue.loading();
+
+    final result = await request(repository);
+
+    if (!ref.mounted) return false;
+
+    return result.fold(
+      (failure) {
+        state = AsyncValue.error(failure.displayMessage, StackTrace.current);
+        ref.recordReviewOutcome(succeeded: false, positive: true);
+        return false;
+      },
+      (_) {
+        state = const AsyncValue.data(null);
+        onSuccess?.call();
+        ref
+          ..invalidate(serversProvider)
+          ..markResourceActivity()
+          ..recordReviewOutcome(succeeded: true, positive: true);
+        return true;
+      },
+    );
+  }
 
   Future<T?> _executeRequest<T>(
     Future<Either<Failure, T>> Function(ServerRepository repo) request,

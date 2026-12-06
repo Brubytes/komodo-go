@@ -14,9 +14,11 @@ import 'package:komodo_go/core/widgets/async/detail_skeletons.dart';
 import 'package:komodo_go/core/widgets/async/editor_host.dart';
 import 'package:komodo_go/core/widgets/async/refresh_helpers.dart';
 import 'package:komodo_go/core/widgets/detail/detail_widgets.dart';
+import 'package:komodo_go/core/widgets/dialogs/confirm_destructive_dialog.dart';
 import 'package:komodo_go/core/widgets/loading/app_skeleton.dart';
 import 'package:komodo_go/core/widgets/main_app_bar.dart';
 import 'package:komodo_go/features/servers/data/models/server.dart';
+import 'package:komodo_go/features/servers/data/models/server_docker.dart';
 import 'package:komodo_go/features/servers/data/models/system_information.dart';
 import 'package:komodo_go/features/servers/data/models/system_stats.dart';
 import 'package:komodo_go/features/servers/presentation/providers/servers_provider.dart';
@@ -44,6 +46,7 @@ class ServerDetailView extends ConsumerStatefulWidget {
 class _ServerDetailViewState extends PollingRouteAwareState<ServerDetailView>
     with DetailDirtySnackBarMixin<ServerDetailView> {
   static const _tabStats = 'stats';
+  static const _tabDocker = 'docker';
   static const _tabConfig = 'config';
   static const _tabSystem = 'system';
 
@@ -204,7 +207,8 @@ class _ServerDetailViewState extends PollingRouteAwareState<ServerDetailView>
       serverSystemInformationProvider(widget.serverId),
     );
     final serversListAsync = ref.watch(serversProvider);
-    ref.watch(serverActionsProvider);
+    final actionsState = ref.watch(serverActionsProvider);
+    final actionBusy = actionsState.isLoading;
 
     final server = serverAsync.value;
     final stats = statsAsync.value;
@@ -261,15 +265,90 @@ class _ServerDetailViewState extends PollingRouteAwareState<ServerDetailView>
                     ),
                     const Gap(AppSpacing.md),
                     DetailActionBar(
-                      // The servers API client exposes no execute endpoints
-                      // (prune, stop containers, ...), so the only action is
-                      // refreshing what is shown.
                       primary: DetailActionButton(
                         label: 'Refresh',
                         icon: AppIcons.refresh,
                         onPressed: () => unawaited(_refreshAll()),
                       ),
-                      moreGroups: widget.manageGroups,
+                      secondary: DetailActionButton(
+                        label: 'Prune…',
+                        icon: AppIcons.maintenance,
+                        loading: actionBusy,
+                        onPressed: actionBusy
+                            ? null
+                            : () => unawaited(_openPruneSheet()),
+                      ),
+                      moreGroups: [
+                        DetailActionGroup(
+                          label: 'Containers',
+                          items: [
+                            DetailActionItem(
+                              label: ServerContainerBulkAction.startAll.label,
+                              icon: AppIcons.play,
+                              enabled: !actionBusy,
+                              onSelected: () => unawaited(
+                                _runBulkContainerAction(
+                                  ServerContainerBulkAction.startAll,
+                                ),
+                              ),
+                            ),
+                            DetailActionItem(
+                              label: ServerContainerBulkAction.restartAll.label,
+                              icon: AppIcons.refresh,
+                              enabled: !actionBusy,
+                              onSelected: () => unawaited(
+                                _runBulkContainerAction(
+                                  ServerContainerBulkAction.restartAll,
+                                ),
+                              ),
+                            ),
+                            DetailActionItem(
+                              label: ServerContainerBulkAction.unpauseAll.label,
+                              icon: AppIcons.play,
+                              enabled: !actionBusy,
+                              onSelected: () => unawaited(
+                                _runBulkContainerAction(
+                                  ServerContainerBulkAction.unpauseAll,
+                                ),
+                              ),
+                            ),
+                            DetailActionItem(
+                              label: ServerContainerBulkAction.pauseAll.label,
+                              icon: AppIcons.pause,
+                              destructive: true,
+                              enabled: !actionBusy,
+                              onSelected: () => unawaited(
+                                _runBulkContainerAction(
+                                  ServerContainerBulkAction.pauseAll,
+                                ),
+                              ),
+                            ),
+                            DetailActionItem(
+                              label: ServerContainerBulkAction.stopAll.label,
+                              icon: AppIcons.stop,
+                              destructive: true,
+                              enabled: !actionBusy,
+                              onSelected: () => unawaited(
+                                _runBulkContainerAction(
+                                  ServerContainerBulkAction.stopAll,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        DetailActionGroup(
+                          label: 'Docker',
+                          items: [
+                            DetailActionItem(
+                              label: 'Create network',
+                              icon: AppIcons.add,
+                              enabled: !actionBusy,
+                              onSelected: () => unawaited(_createNetwork()),
+                            ),
+                          ],
+                        ),
+                        ...widget.manageGroups,
+                      ],
                     ),
                   ],
                 ),
@@ -310,6 +389,27 @@ class _ServerDetailViewState extends PollingRouteAwareState<ServerDetailView>
                         },
                       ),
                     ),
+                  ),
+                ),
+              ),
+            ),
+            DetailTabSpec(
+              id: _tabDocker,
+              label: 'Docker',
+              icon: AppIcons.containers,
+              body: RefreshIndicator(
+                onRefresh: _refreshAll,
+                child: DetailTabScrollView.box(
+                  scrollKey: PageStorageKey('server_${widget.serverId}_docker'),
+                  child: ServerDockerTab(
+                    serverId: widget.serverId,
+                    serverName: widget.serverName,
+                    showProgress: !_pulling,
+                    onPrune: _confirmAndPrune,
+                    onCreateNetwork: _createNetwork,
+                    onDeleteImage: _deleteImage,
+                    onDeleteVolume: _deleteVolume,
+                    onDeleteNetwork: _deleteNetwork,
                   ),
                 ),
               ),
@@ -422,10 +522,163 @@ class _ServerDetailViewState extends PollingRouteAwareState<ServerDetailView>
         serverStatsProvider(widget.serverId).future,
         serverStatsHistoryProvider(widget.serverId, _historyGranularity).future,
         serverProcessesProvider(widget.serverId).future,
+        serverImagesProvider(widget.serverId).future,
+        serverVolumesProvider(widget.serverId).future,
+        serverNetworksProvider(widget.serverId).future,
       ]);
     } finally {
       if (mounted) setState(() => _pulling = false);
     }
+  }
+
+  Future<void> _openPruneSheet() async {
+    final kind = await showServerPruneSheet(
+      context,
+      serverName: widget.serverName,
+    );
+    if (kind == null || !mounted) return;
+    await _confirmAndPrune(kind);
+  }
+
+  Future<void> _confirmAndPrune(ServerPruneKind kind) async {
+    final confirmed = await confirmDestructive(
+      context,
+      title: '${kind.label}?',
+      message: '${kind.description}\n\nTarget: ${widget.serverName}',
+      confirmLabel: kind.label,
+      destructive: kind.destructive,
+    );
+    if (!confirmed || !mounted) return;
+
+    final ok = await ref
+        .read(serverActionsProvider.notifier)
+        .prune(serverId: widget.serverId, kind: kind);
+    if (!mounted) return;
+    _showActionFeedback(
+      ok: ok,
+      successMessage: kind.successMessage,
+      fallbackError: 'Failed to ${kind.label.toLowerCase()}',
+    );
+  }
+
+  Future<void> _runBulkContainerAction(ServerContainerBulkAction action) async {
+    final confirmed = await confirmDestructive(
+      context,
+      title: '${action.label}?',
+      message: '${action.confirmMessage}\n\nTarget: ${widget.serverName}',
+      confirmLabel: action.confirmLabel,
+      destructive: action.destructive,
+    );
+    if (!confirmed || !mounted) return;
+
+    final ok = await ref
+        .read(serverActionsProvider.notifier)
+        .bulkContainerAction(serverId: widget.serverId, action: action);
+    if (!mounted) return;
+    _showActionFeedback(
+      ok: ok,
+      successMessage: action.successMessage,
+      fallbackError: 'Failed to ${action.label.toLowerCase()}',
+    );
+  }
+
+  Future<void> _createNetwork() async {
+    final name = await showCreateNetworkDialog(
+      context,
+      serverName: widget.serverName,
+    );
+    if (name == null || !mounted) return;
+
+    final ok = await ref
+        .read(serverActionsProvider.notifier)
+        .createNetwork(serverId: widget.serverId, name: name);
+    if (!mounted) return;
+    _showActionFeedback(
+      ok: ok,
+      successMessage: 'Created network "$name"',
+      fallbackError: 'Failed to create network',
+    );
+  }
+
+  Future<void> _deleteImage(DockerImageListItem image) async {
+    final confirmed = await confirmDestructive(
+      context,
+      title: 'Delete image?',
+      message: image.inUse
+          ? '"${image.displayName}" is currently in use by a container. Deleting it may fail unless containers using it are removed first.'
+          : 'Remove Docker image "${image.displayName}" from ${widget.serverName}?',
+      confirmLabel: 'Delete',
+    );
+    if (!confirmed || !mounted) return;
+
+    final ok = await ref
+        .read(serverActionsProvider.notifier)
+        .deleteImage(serverId: widget.serverId, name: image.apiIdentifier);
+    if (!mounted) return;
+    _showActionFeedback(
+      ok: ok,
+      successMessage: 'Deleted image "${image.displayName}"',
+      fallbackError: 'Failed to delete image',
+    );
+  }
+
+  Future<void> _deleteVolume(DockerVolumeListItem volume) async {
+    final confirmed = await confirmDestructive(
+      context,
+      title: 'Delete volume?',
+      message:
+          'Permanently delete Docker volume "${volume.name}" on ${widget.serverName}? Data stored in this volume cannot be recovered.',
+      confirmLabel: 'Delete',
+    );
+    if (!confirmed || !mounted) return;
+
+    final ok = await ref
+        .read(serverActionsProvider.notifier)
+        .deleteVolume(serverId: widget.serverId, name: volume.name);
+    if (!mounted) return;
+    _showActionFeedback(
+      ok: ok,
+      successMessage: 'Deleted volume "${volume.name}"',
+      fallbackError: 'Failed to delete volume',
+    );
+  }
+
+  Future<void> _deleteNetwork(DockerNetworkListItem network) async {
+    final confirmed = await confirmDestructive(
+      context,
+      title: 'Delete network?',
+      message:
+          'Remove Docker network "${network.name}" from ${widget.serverName}?',
+      confirmLabel: 'Delete',
+    );
+    if (!confirmed || !mounted) return;
+
+    final ok = await ref
+        .read(serverActionsProvider.notifier)
+        .deleteNetwork(serverId: widget.serverId, name: network.name);
+    if (!mounted) return;
+    _showActionFeedback(
+      ok: ok,
+      successMessage: 'Deleted network "${network.name}"',
+      fallbackError: 'Failed to delete network',
+    );
+  }
+
+  void _showActionFeedback({
+    required bool ok,
+    required String successMessage,
+    required String fallbackError,
+  }) {
+    if (ok) {
+      AppSnackBar.show(context, successMessage, tone: AppSnackBarTone.success);
+      return;
+    }
+    final err = ref.read(serverActionsProvider).asError?.error;
+    AppSnackBar.show(
+      context,
+      err != null ? 'Failed: $err' : fallbackError,
+      tone: AppSnackBarTone.error,
+    );
   }
 
   void _discardConfig(Server server) {

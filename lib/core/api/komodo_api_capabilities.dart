@@ -81,8 +81,19 @@ final class KomodoApiCapabilities {
       isLegacyV22 ? 'ListDockerContainers' : 'ListContainers';
   String get inspectContainerRpc =>
       isLegacyV22 ? 'InspectDockerContainer' : 'InspectContainer';
+  String get listImagesRpc => isLegacyV22 ? 'ListDockerImages' : 'ListImages';
+  String get inspectImageRpc =>
+      isLegacyV22 ? 'InspectDockerImage' : 'InspectImage';
+  String get listImageHistoryRpc =>
+      isLegacyV22 ? 'ListDockerImageHistory' : 'ListImageHistory';
+  String get listVolumesRpc =>
+      isLegacyV22 ? 'ListDockerVolumes' : 'ListVolumes';
+  String get inspectVolumeRpc =>
+      isLegacyV22 ? 'InspectDockerVolume' : 'InspectVolume';
   String get listNetworksRpc =>
       isLegacyV22 ? 'ListDockerNetworks' : 'ListNetworks';
+  String get inspectNetworkRpc =>
+      isLegacyV22 ? 'InspectDockerNetwork' : 'InspectNetwork';
   String get listRegistryAccountsRpc =>
       isLegacyV22 ? 'ListDockerRegistryAccounts' : 'ListImageRegistryAccounts';
   String get createRegistryAccountRpc => isLegacyV22
