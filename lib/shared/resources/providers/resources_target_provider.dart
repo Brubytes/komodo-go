@@ -17,7 +17,8 @@ enum ResourceType {
   syncs('Syncs', AppIcons.syncs, AppTokens.resourceSyncs),
   builds('Builds', AppIcons.builds, AppTokens.resourceBuilds),
   procedures('Procedures', AppIcons.procedures, AppTokens.resourceProcedures),
-  actions('Actions', AppIcons.actions, AppTokens.resourceActions);
+  actions('Actions', AppIcons.actions, AppTokens.resourceActions),
+  schedules('Schedules', AppIcons.clock, AppTokens.resourceSchedules);
 
   ResourceType(this.label, this.icon, this.color);
 

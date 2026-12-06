@@ -39,6 +39,9 @@ abstract class AppIcons {
   static const IconData play = LucideIcons.play;
   static const IconData stop = LucideIcons.square;
   static const IconData user = LucideIcons.user;
+  static const IconData users = LucideIcons.users;
+  static const IconData shield = LucideIcons.shield;
+  static const IconData database = LucideIcons.database;
   static const IconData clock = LucideIcons.clock;
   static const IconData factory = LucideIcons.factory;
 

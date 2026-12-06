@@ -1089,6 +1089,24 @@ class DemoBackend {
         return List<Map<String, dynamic>>.from(_alerters);
       case 'GetAlerter':
         return _alerterDetail(id: params['alerter']?.toString());
+      case 'ListSchedules':
+        return List<Map<String, dynamic>>.from(_demoSchedules);
+      case 'ListUsers':
+        return List<Map<String, dynamic>>.from(_demoUsers);
+      case 'ListUserGroups':
+        return List<Map<String, dynamic>>.from(_demoUserGroups);
+      case 'ListApiKeysForServiceUser':
+        final userId = params['user']?.toString() ?? '';
+        return [
+          for (final key in _demoServiceApiKeys)
+            if (key['user_id'] == userId) key,
+        ];
+      case 'ListOnboardingKeys':
+        return List<Map<String, dynamic>>.from(_demoOnboardingKeys);
+      case 'GetCoreInfo':
+        return _demoCoreInfo;
+      case 'ExportAllResourcesToToml':
+        return <String, dynamic>{'toml': _demoResourcesToml};
 
       default:
         if (type.startsWith('List')) {
@@ -1127,6 +1145,137 @@ class DemoBackend {
               'services': stack['info']?['services'] ?? _stackServices(),
             },
         ];
+      case 'CreateUserGroup':
+        final name = (params['name'] as String?)?.trim() ?? '';
+        final group = <String, dynamic>{
+          '_id': {r'$oid': 'group-${DateTime.now().millisecondsSinceEpoch}'},
+          'name': name,
+          'everyone': false,
+          'users': <String>[],
+          'all': <String, dynamic>{},
+          'updated_at': DateTime.now().millisecondsSinceEpoch,
+        };
+        if (name.isNotEmpty) _demoUserGroups.add(group);
+        return group;
+      case 'DeleteUserGroup':
+        final id = params['id']?.toString() ?? '';
+        _demoUserGroups.removeWhere(
+          (g) => g['_id']?[r'$oid'] == id || g['id'] == id,
+        );
+        return <String, dynamic>{};
+      case 'CreateServiceUser':
+        final username = (params['username'] as String?)?.trim() ?? 'service';
+        final description = (params['description'] as String?)?.trim() ?? '';
+        final user = <String, dynamic>{
+          '_id': {r'$oid': 'user-${DateTime.now().millisecondsSinceEpoch}'},
+          'username': username,
+          'enabled': true,
+          'super_admin': false,
+          'admin': false,
+          'create_server_permissions': false,
+          'create_build_permissions': false,
+          'config': {
+            'type': 'Service',
+            'data': {'description': description},
+          },
+          'updated_at': DateTime.now().millisecondsSinceEpoch,
+        };
+        _demoUsers.add(user);
+        return user;
+      case 'DeleteUser':
+        final target = params['user']?.toString() ?? '';
+        _demoUsers.removeWhere(
+          (u) =>
+              u['_id']?[r'$oid'] == target ||
+              u['id'] == target ||
+              u['username'] == target,
+        );
+        return <String, dynamic>{};
+      case 'UpdateUserAdmin':
+        final userId = params['user_id']?.toString() ?? '';
+        final admin = params['admin'] == true;
+        final idx = _demoUsers.indexWhere(
+          (u) => u['_id']?[r'$oid'] == userId || u['id'] == userId,
+        );
+        if (idx != -1) _demoUsers[idx] = {..._demoUsers[idx], 'admin': admin};
+        return <String, dynamic>{};
+      case 'UpdateUserBasePermissions':
+        final userId = params['user_id']?.toString() ?? '';
+        final idx = _demoUsers.indexWhere(
+          (u) => u['_id']?[r'$oid'] == userId || u['id'] == userId,
+        );
+        if (idx != -1) {
+          _demoUsers[idx] = {
+            ..._demoUsers[idx],
+            if (params.containsKey('enabled')) 'enabled': params['enabled'],
+            if (params.containsKey('create_server_permissions'))
+              'create_server_permissions': params['create_server_permissions'],
+            if (params.containsKey('create_build_permissions'))
+              'create_build_permissions': params['create_build_permissions'],
+          };
+        }
+        return <String, dynamic>{};
+      case 'CreateApiKeyForServiceUser':
+        final userId = params['user_id']?.toString() ?? '';
+        final name = params['name']?.toString() ?? 'token';
+        final key = 'K_demo_${DateTime.now().millisecondsSinceEpoch}_K';
+        final secret =
+            'S_demo_secret_${DateTime.now().millisecondsSinceEpoch}_S';
+        _demoServiceApiKeys.add(<String, dynamic>{
+          'key': key,
+          'secret': '',
+          'user_id': userId,
+          'name': name,
+          'created_at': DateTime.now().millisecondsSinceEpoch,
+          'expires': 0,
+        });
+        return <String, dynamic>{'key': key, 'secret': secret};
+      case 'DeleteApiKeyForServiceUser':
+        final key = params['key']?.toString() ?? '';
+        _demoServiceApiKeys.removeWhere((k) => k['key'] == key);
+        return <String, dynamic>{};
+      case 'CreateOnboardingKey':
+        final name = (params['name'] as String?)?.trim() ?? 'new-key';
+        final pub =
+            'MCowBQYDK2VuAyEA${DateTime.now().millisecondsSinceEpoch}DemoKey=';
+        final created = <String, dynamic>{
+          'public_key': pub,
+          'name': name,
+          'enabled': true,
+          'expires': 0,
+          'onboarded': <String>[],
+          'created_at': DateTime.now().millisecondsSinceEpoch,
+          'tags': <String>[],
+          'privileged': false,
+          'copy_server': '',
+          'create_builder': params['create_builder'] == true,
+        };
+        _demoOnboardingKeys.add(created);
+        return <String, dynamic>{
+          'private_key':
+              'O_demo_private_${DateTime.now().millisecondsSinceEpoch}_O',
+          'created': created,
+        };
+      case 'UpdateOnboardingKey':
+        final pub = params['public_key']?.toString() ?? '';
+        final idx = _demoOnboardingKeys.indexWhere(
+          (k) => k['public_key'] == pub,
+        );
+        if (idx != -1) {
+          _demoOnboardingKeys[idx] = {
+            ..._demoOnboardingKeys[idx],
+            if (params.containsKey('enabled')) 'enabled': params['enabled'],
+            if (params.containsKey('name')) 'name': params['name'],
+          };
+          return _demoOnboardingKeys[idx];
+        }
+        return <String, dynamic>{};
+      case 'DeleteOnboardingKey':
+        final pub = params['public_key']?.toString() ?? '';
+        _demoOnboardingKeys.removeWhere((k) => k['public_key'] == pub);
+        return <String, dynamic>{};
+      case 'RotateServerKeys':
+        return <String, dynamic>{};
       case 'CreateTag':
         final name = (params['name'] as String?)?.trim() ?? '';
         if (name.isEmpty) return <String, dynamic>{};
@@ -1356,6 +1505,9 @@ class DemoBackend {
           ),
         );
         return <String, dynamic>{};
+      case 'BackupCoreDatabase':
+      case 'ClearRepoCache':
+      case 'RotateAllServerKeys':
       case 'UnpauseStack':
       case 'RunStackService':
       case 'CancelRepoBuild':
@@ -3032,3 +3184,218 @@ void _jsonError(HttpRequest request, int statusCode, String message) {
   );
   request.response.close();
 }
+
+final List<Map<String, dynamic>> _demoSchedules = [
+  <String, dynamic>{
+    'target': <String, dynamic>{'type': 'Procedure', 'id': 'proc-1'},
+    'name': 'Backup Core Database',
+    'schedule_format': 'English',
+    'schedule': 'Every day at 01:00',
+    'enabled': true,
+    'schedule_timezone': 'Europe/Brussels',
+    'last_run_at': DateTime.now()
+        .subtract(const Duration(hours: 12))
+        .millisecondsSinceEpoch,
+    'next_scheduled_run': DateTime.now()
+        .add(const Duration(hours: 11))
+        .millisecondsSinceEpoch,
+    'schedule_error': null,
+    'tags': <String>['system'],
+  },
+  <String, dynamic>{
+    'target': <String, dynamic>{'type': 'Procedure', 'id': 'proc-2'},
+    'name': 'Global Auto Update',
+    'schedule_format': 'English',
+    'schedule': 'Every day at 03:00',
+    'enabled': true,
+    'schedule_timezone': 'Europe/Brussels',
+    'last_run_at': DateTime.now()
+        .subtract(const Duration(hours: 10))
+        .millisecondsSinceEpoch,
+    'next_scheduled_run': DateTime.now()
+        .add(const Duration(hours: 13))
+        .millisecondsSinceEpoch,
+    'schedule_error': null,
+    'tags': <String>['system'],
+  },
+  <String, dynamic>{
+    'target': <String, dynamic>{'type': 'Action', 'id': 'action-1'},
+    'name': 'Prune Staging Caches',
+    'schedule_format': 'Cron',
+    'schedule': '0 4 * * 0',
+    'enabled': true,
+    'schedule_timezone': 'UTC',
+    'last_run_at': DateTime.now()
+        .subtract(const Duration(days: 4))
+        .millisecondsSinceEpoch,
+    'next_scheduled_run': DateTime.now()
+        .add(const Duration(days: 3))
+        .millisecondsSinceEpoch,
+    'schedule_error': null,
+    'tags': <String>['maintenance'],
+  },
+  <String, dynamic>{
+    'target': <String, dynamic>{'type': 'Action', 'id': 'action-2'},
+    'name': 'Legacy Sync Check',
+    'schedule_format': 'Cron',
+    'schedule': '*/15 * * * *',
+    'enabled': false,
+    'schedule_timezone': '',
+    'last_run_at': null,
+    'next_scheduled_run': null,
+    'schedule_error': null,
+    'tags': <String>[],
+  },
+];
+
+final List<Map<String, dynamic>> _demoUsers = [
+  <String, dynamic>{
+    '_id': <String, dynamic>{r'$oid': 'user-admin-1'},
+    'username': 'admin',
+    'enabled': true,
+    'super_admin': true,
+    'admin': true,
+    'create_server_permissions': true,
+    'create_build_permissions': true,
+    'config': <String, dynamic>{'type': 'Local', 'data': <String, dynamic>{}},
+    'updated_at': DateTime.now()
+        .subtract(const Duration(days: 14))
+        .millisecondsSinceEpoch,
+  },
+  <String, dynamic>{
+    '_id': <String, dynamic>{r'$oid': 'user-ops-2'},
+    'username': 'elena.ops',
+    'enabled': true,
+    'super_admin': false,
+    'admin': true,
+    'create_server_permissions': true,
+    'create_build_permissions': true,
+    'config': <String, dynamic>{'type': 'Oidc', 'data': <String, dynamic>{}},
+    'updated_at': DateTime.now()
+        .subtract(const Duration(days: 3))
+        .millisecondsSinceEpoch,
+  },
+  <String, dynamic>{
+    '_id': <String, dynamic>{r'$oid': 'user-ci-3'},
+    'username': 'github-actions-bot',
+    'enabled': true,
+    'super_admin': false,
+    'admin': false,
+    'create_server_permissions': false,
+    'create_build_permissions': true,
+    'config': <String, dynamic>{
+      'type': 'Service',
+      'data': <String, dynamic>{
+        'description': 'Automated release builds & stack deploys',
+      },
+    },
+    'updated_at': DateTime.now()
+        .subtract(const Duration(days: 1))
+        .millisecondsSinceEpoch,
+  },
+];
+
+final List<Map<String, dynamic>> _demoUserGroups = [
+  <String, dynamic>{
+    '_id': <String, dynamic>{r'$oid': 'group-ops-1'},
+    'name': 'Platform Operators',
+    'everyone': false,
+    'users': <String>['user-admin-1', 'user-ops-2'],
+    'all': <String, dynamic>{},
+    'updated_at': DateTime.now()
+        .subtract(const Duration(days: 10))
+        .millisecondsSinceEpoch,
+  },
+  <String, dynamic>{
+    '_id': <String, dynamic>{r'$oid': 'group-viewers-2'},
+    'name': 'Read-Only Observers',
+    'everyone': true,
+    'users': <String>[],
+    'all': <String, dynamic>{},
+    'updated_at': DateTime.now()
+        .subtract(const Duration(days: 30))
+        .millisecondsSinceEpoch,
+  },
+];
+
+final List<Map<String, dynamic>> _demoServiceApiKeys = [
+  <String, dynamic>{
+    'key': 'K_ci_deploy_demo_99184a2_K',
+    'secret': '',
+    'user_id': 'user-ci-3',
+    'name': 'prod-deploy-pipeline',
+    'created_at': DateTime.now()
+        .subtract(const Duration(days: 9))
+        .millisecondsSinceEpoch,
+    'expires': 0,
+  },
+];
+
+final List<Map<String, dynamic>> _demoOnboardingKeys = [
+  <String, dynamic>{
+    'public_key':
+        'MCowBQYDK2VuAyEAliUvZd7M+nwBSrNXyw32AlK+Dgd/SDvTzvZxShhPAQQ=',
+    'name': 'eu-west-nodes',
+    'enabled': true,
+    'expires': 0,
+    'onboarded': <String>['server-1', 'server-2'],
+    'created_at': DateTime.now()
+        .subtract(const Duration(days: 20))
+        .millisecondsSinceEpoch,
+    'tags': <String>['production'],
+    'privileged': false,
+    'copy_server': '',
+    'create_builder': true,
+  },
+  <String, dynamic>{
+    'public_key':
+        'MCowBQYDK2VuAyEA9TxPX8XW5KBSv3Z4GqRf8ltsj9OgRSLGfHYg0bBDzAA=',
+    'name': 'staging-ephemeral',
+    'enabled': false,
+    'expires': 0,
+    'onboarded': <String>[],
+    'created_at': DateTime.now()
+        .subtract(const Duration(days: 5))
+        .millisecondsSinceEpoch,
+    'tags': <String>['staging'],
+    'privileged': false,
+    'copy_server': '',
+    'create_builder': false,
+  },
+];
+
+const Map<String, dynamic> _demoCoreInfo = <String, dynamic>{
+  'title': 'Komodo Production Core',
+  'monitoring_interval': '15-sec',
+  'webhook_base_url': 'https://komodo.example.internal',
+  'transparent_mode': false,
+  'ui_write_disabled': false,
+  'disable_non_admin_create': false,
+  'timezone': 'Europe/Brussels',
+  'public_key': 'MCowBQYDK2VuAyEAk3PvkGp9wLMvi2cih8N25LcVspsy0XLhTAbkdSpP+B8=',
+  'default_pagination_limit': 50,
+};
+
+const String _demoResourcesToml = '''
+[[server]]
+name = "Primary Node"
+description = "Production application host"
+[server.config]
+address = "https://10.0.0.10:8120"
+region = "us-east-1"
+enabled = true
+
+##
+
+[[procedure]]
+name = "Backup Core Database"
+tags = ["system"]
+config.schedule = "Every day at 01:00"
+
+[[procedure.config.stage]]
+name = "Stage 1"
+enabled = true
+executions = [
+  { execution.type = "BackupCoreDatabase", execution.params = {}, enabled = true }
+]
+''';
