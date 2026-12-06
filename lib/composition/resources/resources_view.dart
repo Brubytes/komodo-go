@@ -23,6 +23,8 @@ import 'package:komodo_go/features/procedures/data/models/procedure.dart';
 import 'package:komodo_go/features/procedures/presentation/providers/procedures_provider.dart';
 import 'package:komodo_go/features/repos/data/models/repo.dart';
 import 'package:komodo_go/features/repos/presentation/providers/repos_provider.dart';
+import 'package:komodo_go/features/schedules/data/models/schedule.dart';
+import 'package:komodo_go/features/schedules/presentation/providers/schedules_provider.dart';
 import 'package:komodo_go/features/servers/data/models/server.dart';
 import 'package:komodo_go/features/servers/presentation/providers/servers_provider.dart';
 import 'package:komodo_go/features/stacks/data/models/stack.dart';
@@ -61,6 +63,7 @@ class _ResourcesViewState extends ConsumerState<ResourcesView> {
     final buildsAsync = ref.watch(buildsProvider);
     final proceduresAsync = ref.watch(proceduresProvider);
     final actionsAsync = ref.watch(actionsProvider);
+    final schedulesAsync = ref.watch(schedulesProvider);
 
     _ResourceTile<T> tile<T>({
       required String keyName,
@@ -180,6 +183,16 @@ class _ResourcesViewState extends ConsumerState<ResourcesView> {
         failingLabel: 'failed',
         type: ResourceType.actions,
       ),
+      tile<ScheduleItem>(
+        keyName: 'schedules',
+        title: 'Schedules',
+        icon: AppIcons.clock,
+        color: AppTokens.resourceSchedules,
+        async: schedulesAsync,
+        isFailing: (s) => s.hasError,
+        failingLabel: 'error',
+        type: ResourceType.schedules,
+      ),
     ];
 
     return Scaffold(
@@ -286,6 +299,7 @@ class _ResourcesViewState extends ConsumerState<ResourcesView> {
               buildsProvider.future,
               proceduresProvider.future,
               actionsProvider.future,
+              schedulesProvider.future,
             ]),
             child: ListView(
               physics: const AlwaysScrollableScrollPhysics(),
@@ -477,4 +491,5 @@ String _routeFor(ResourceType resource) => switch (resource) {
   ResourceType.builds => AppRoutes.builds,
   ResourceType.procedures => AppRoutes.procedures,
   ResourceType.actions => AppRoutes.actions,
+  ResourceType.schedules => AppRoutes.schedules,
 };

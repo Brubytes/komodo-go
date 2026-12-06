@@ -23,6 +23,7 @@ abstract final class AppTokens {
   static const Color resourceBuilds = Colors.teal;
   static const Color resourceProcedures = Colors.indigo;
   static const Color resourceActions = Colors.cyan;
+  static const Color resourceSchedules = Colors.deepOrange;
 
   static const String systemFontStack =
       '-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Oxygen,Ubuntu,Cantarell,Fira Sans,Droid Sans,Helvetica Neue,sans-serif';

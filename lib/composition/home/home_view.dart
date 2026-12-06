@@ -64,6 +64,7 @@ void _goToResources(
     ResourceType.builds => AppRoutes.builds,
     ResourceType.procedures => AppRoutes.procedures,
     ResourceType.actions => AppRoutes.actions,
+    ResourceType.schedules => AppRoutes.schedules,
   };
   context.go(route);
 }

@@ -32,6 +32,9 @@ import 'package:komodo_go/core/widgets/adaptive_bottom_navigation_bar.dart';
 import 'package:komodo_go/core/widgets/adaptive_navigation_rail.dart';
 import 'package:komodo_go/core/widgets/layout/list_detail_layout.dart';
 import 'package:komodo_go/features/actions/presentation/views/actions_list_view.dart';
+import 'package:komodo_go/features/admin/presentation/views/core_maintenance_view.dart';
+import 'package:komodo_go/features/admin/presentation/views/onboarding_keys_view.dart';
+import 'package:komodo_go/features/admin/presentation/views/users_groups_view.dart';
 import 'package:komodo_go/features/alerters/presentation/views/alerters_view.dart';
 import 'package:komodo_go/features/auth/data/models/auth_state.dart';
 import 'package:komodo_go/features/auth/presentation/providers/auth_provider.dart';
@@ -48,6 +51,7 @@ import 'package:komodo_go/features/notifications/presentation/views/update_detai
 import 'package:komodo_go/features/procedures/presentation/views/procedures_list_view.dart';
 import 'package:komodo_go/features/providers/presentation/views/providers_view.dart';
 import 'package:komodo_go/features/repos/presentation/views/repos_list_view.dart';
+import 'package:komodo_go/features/schedules/presentation/views/schedules_view.dart';
 import 'package:komodo_go/features/settings/presentation/views/credits_view.dart';
 import 'package:komodo_go/features/swarms/presentation/views/swarm_detail_view.dart';
 import 'package:komodo_go/features/swarms/presentation/views/swarms_list_view.dart';
@@ -215,6 +219,7 @@ abstract class AppRoutes {
   static const builds = '$resources/builds';
   static const procedures = '$resources/procedures';
   static const actions = '$resources/actions';
+  static const schedules = '$resources/schedules';
 
   static const connections = '$settings/connections';
   static const komodoVariables = '$settings/komodo/variables';
@@ -222,6 +227,9 @@ abstract class AppRoutes {
   static const komodoProviders = '$settings/komodo/providers';
   static const komodoBuilders = '$settings/komodo/builders';
   static const komodoAlerters = '$settings/komodo/alerters';
+  static const komodoUsers = '$settings/komodo/users';
+  static const komodoOnboardingKeys = '$settings/komodo/onboarding-keys';
+  static const komodoMaintenance = '$settings/komodo/maintenance';
   static const autoUpdateReview = '$settings/komodo/auto-updates';
   static const komodoAlerterDetail = '$komodoAlerters/:id';
   static const credits = '$settings/credits';
@@ -448,6 +456,11 @@ GoRouter appRouter(Ref ref) {
                       actionName: name,
                     ),
                   ),
+                  GoRoute(
+                    path: 'schedules',
+                    pageBuilder: (context, state) =>
+                        _appStackPage(state, const SchedulesView()),
+                  ),
                 ],
               ),
             ],
@@ -613,6 +626,21 @@ GoRouter appRouter(Ref ref) {
                         },
                       ),
                     ],
+                  ),
+                  _settingsRoute(
+                    path: 'komodo/users',
+                    location: AppRoutes.komodoUsers,
+                    page: const UsersGroupsView(),
+                  ),
+                  _settingsRoute(
+                    path: 'komodo/onboarding-keys',
+                    location: AppRoutes.komodoOnboardingKeys,
+                    page: const OnboardingKeysView(),
+                  ),
+                  _settingsRoute(
+                    path: 'komodo/maintenance',
+                    location: AppRoutes.komodoMaintenance,
+                    page: const CoreMaintenanceView(),
                   ),
                   _settingsRoute(
                     path: 'credits',
