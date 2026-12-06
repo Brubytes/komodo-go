@@ -480,9 +480,7 @@ GoRouter appRouter(Ref ref) {
                         path: 'terminal',
                         pageBuilder: (context, state) {
                           final serverId = state.pathParameters['serverId']!;
-                          final container = Uri.decodeComponent(
-                            state.pathParameters['container']!,
-                          );
+                          final container = state.pathParameters['container']!;
                           return _appStackPage(
                             state,
                             TerminalSessionView(

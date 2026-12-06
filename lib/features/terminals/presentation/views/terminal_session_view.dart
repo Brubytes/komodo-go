@@ -62,6 +62,13 @@ class _TerminalSessionViewState extends ConsumerState<TerminalSessionView> {
   double _fontSize = 13;
   var _disposed = false;
 
+  /// Incremented for every bootstrap/connect/delete so results of superseded
+  /// in-flight connects can be detected and closed.
+  var _connectGeneration = 0;
+
+  bool _isStale(int generation) =>
+      _disposed || !mounted || generation != _connectGeneration;
+
   @override
   void initState() {
     super.initState();
@@ -86,6 +93,7 @@ class _TerminalSessionViewState extends ConsumerState<TerminalSessionView> {
   }
 
   Future<void> _bootstrapSession() async {
+    final generation = ++_connectGeneration;
     setState(() {
       _status = _ConnectionState.connecting;
       _errorMessage = null;
@@ -95,7 +103,7 @@ class _TerminalSessionViewState extends ConsumerState<TerminalSessionView> {
       final existing = await ref.read(
         targetTerminalsProvider(widget.target).future,
       );
-      if (_disposed) return;
+      if (_isStale(generation)) return;
 
       if (existing.isNotEmpty) {
         _activeTerminalName = existing.first.name;
@@ -110,7 +118,7 @@ class _TerminalSessionViewState extends ConsumerState<TerminalSessionView> {
               name: _activeTerminalName,
               command: _activeShell,
             );
-        if (_disposed) return;
+        if (_isStale(generation)) return;
         if (created != null && created.name.isNotEmpty) {
           _activeTerminalName = created.name;
         }
@@ -118,7 +126,7 @@ class _TerminalSessionViewState extends ConsumerState<TerminalSessionView> {
 
       await _connectActiveSession();
     } on Object catch (error) {
-      if (_disposed || !mounted) return;
+      if (_isStale(generation)) return;
       setState(() {
         _status = _ConnectionState.error;
         _errorMessage = error.toString();
@@ -127,8 +135,9 @@ class _TerminalSessionViewState extends ConsumerState<TerminalSessionView> {
   }
 
   Future<void> _connectActiveSession() async {
+    final generation = ++_connectGeneration;
     await _disconnect();
-    if (_disposed || !mounted) return;
+    if (_isStale(generation)) return;
 
     setState(() {
       _status = _ConnectionState.connecting;
@@ -166,7 +175,7 @@ class _TerminalSessionViewState extends ConsumerState<TerminalSessionView> {
         }
       }
 
-      if (_disposed) {
+      if (_isStale(generation)) {
         await conn.close();
         return;
       }
@@ -194,7 +203,7 @@ class _TerminalSessionViewState extends ConsumerState<TerminalSessionView> {
 
       setState(() => _status = _ConnectionState.connected);
     } on Object catch (error) {
-      if (_disposed || !mounted) return;
+      if (_isStale(generation)) return;
       setState(() {
         _status = _ConnectionState.error;
         _errorMessage = error.toString();
@@ -259,6 +268,8 @@ class _TerminalSessionViewState extends ConsumerState<TerminalSessionView> {
       confirmLabel: 'Delete',
     );
     if (!confirmed || !mounted) return;
+    // Supersede any in-flight connect so it doesn't reattach after delete.
+    _connectGeneration++;
     await _disconnect();
     final ok = await ref
         .read(terminalActionsProvider.notifier)
@@ -284,6 +295,9 @@ class _TerminalSessionViewState extends ConsumerState<TerminalSessionView> {
   @override
   Widget build(BuildContext context) {
     final terminalsAsync = ref.watch(targetTerminalsProvider(widget.target));
+    // Keep the autoDispose actions notifier alive while this screen is shown,
+    // so create/delete requests are not cut off mid-flight.
+    ref.watch(terminalActionsProvider);
     final terminals = terminalsAsync.value ?? const <TerminalInfo>[];
     final scheme = Theme.of(context).colorScheme;
 

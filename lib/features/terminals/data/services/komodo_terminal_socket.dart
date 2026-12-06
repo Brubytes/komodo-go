@@ -4,6 +4,9 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart' show immutable, visibleForTesting;
+import 'package:komodo_go/core/api/transport_base_url.dart';
 import 'package:komodo_go/features/terminals/data/models/terminal_models.dart';
 
 /// Abstraction over a live Komodo PTY session (real WebSocket or demo shell).
@@ -33,6 +36,9 @@ abstract class TerminalConnection {
 /// - Server stdout frames: raw UTF-8 PTY byte chunks
 class KomodoTerminalSocket implements TerminalConnection {
   KomodoTerminalSocket._(this._socket) {
+    _utf8Sink = const Utf8Decoder(
+      allowMalformed: true,
+    ).startChunkedConversion(_CallbackStringSink(_emitOutput));
     _sub = _socket.listen(
       _onFrame,
       onError: (Object error, StackTrace stack) {
@@ -43,31 +49,22 @@ class KomodoTerminalSocket implements TerminalConnection {
           _outputController.addError(error, stack);
         }
       },
-      onDone: () {
-        _connected = false;
-        if (!_loginCompleter.isCompleted) {
-          _loginCompleter.completeError(
-            const SocketException('Terminal closed before login completed'),
-          );
-        }
-        if (!_doneController.isClosed) {
-          _doneController.add(null);
-          unawaited(_doneController.close());
-        }
-        if (!_outputController.isClosed) {
-          unawaited(_outputController.close());
-        }
-      },
+      onDone: _finish,
     );
   }
 
   final WebSocket _socket;
-  final _outputController = StreamController<String>.broadcast();
-  final _doneController = StreamController<void>.broadcast();
+
+  // Single-subscription controllers buffer events until the view subscribes,
+  // so output that arrives right after LOGGED_IN (the initial prompt) is kept.
+  final _outputController = StreamController<String>();
+  final _doneController = StreamController<void>();
   final _loginCompleter = Completer<void>();
   late final StreamSubscription<dynamic> _sub;
+  late final ByteConversionSink _utf8Sink;
   var _loggedIn = false;
   var _connected = true;
+  var _finished = false;
 
   @override
   Stream<String> get output => _outputController.stream;
@@ -90,14 +87,8 @@ class KomodoTerminalSocket implements TerminalConnection {
     Map<String, String> additionalHeaders = const {},
     Duration timeout = const Duration(seconds: 15),
   }) async {
-    final parsed = Uri.parse(baseUrl.trim());
-    final isSecure = parsed.scheme == 'https' || parsed.scheme == 'wss';
-    final host = parsed.host;
-    final port = parsed.hasPort ? parsed.port : (isSecure ? 443 : 80);
+    final endpoint = resolveEndpoint(baseUrl);
 
-    final basePath = parsed.path.endsWith('/')
-        ? parsed.path.substring(0, parsed.path.length - 1)
-        : parsed.path;
     final queryBuffer = StringBuffer(target.toRawQueryString())
       ..write('&terminal=${Uri.encodeQueryComponent(terminalName)}');
     if (initCommand != null && initCommand.trim().isNotEmpty) {
@@ -105,26 +96,129 @@ class KomodoTerminalSocket implements TerminalConnection {
         '&init[command]=${Uri.encodeQueryComponent(initCommand.trim())}',
       );
     }
-    final rawTarget = '$basePath/ws/terminal?$queryBuffer';
+    final rawTarget = '${endpoint.basePath}/ws/terminal?$queryBuffer';
 
     final ws = await _upgradeRawWebSocket(
-      host: host,
-      port: port,
-      isSecure: isSecure,
+      host: endpoint.host,
+      port: endpoint.port,
+      isSecure: endpoint.isSecure,
       rawRequestTarget: rawTarget,
       additionalHeaders: additionalHeaders,
       timeout: timeout,
     );
 
     final client = KomodoTerminalSocket._(ws);
-    ws.add(
-      jsonEncode({
-        'type': 'ApiKeys',
-        'params': {'key': apiKey, 'secret': apiSecret},
-      }),
-    );
-    await client._loginCompleter.future.timeout(timeout);
+    try {
+      ws.add(
+        jsonEncode({
+          'type': 'ApiKeys',
+          'params': {'key': apiKey, 'secret': apiSecret},
+        }),
+      );
+      await client._loginCompleter.future.timeout(timeout);
+    } on Object {
+      await client.close();
+      rethrow;
+    }
     return client;
+  }
+
+  /// Resolves host, port, TLS and base path from a saved Komodo base URL.
+  ///
+  /// Uses the same normalization as the HTTP client (HTTPS when no scheme is
+  /// given) and keeps any base path prefix and explicit port.
+  @visibleForTesting
+  static TerminalEndpoint resolveEndpoint(String baseUrl) {
+    final normalized = normalizeTransportBaseUrl(baseUrl);
+    final Uri parsed;
+    try {
+      parsed = Uri.parse(normalized);
+    } on FormatException catch (e) {
+      throw ArgumentError.value(
+        baseUrl,
+        'baseUrl',
+        'Invalid Komodo URL: ${e.message}',
+      );
+    }
+    if (parsed.host.isEmpty) {
+      throw ArgumentError.value(
+        baseUrl,
+        'baseUrl',
+        'Invalid Komodo URL: no host found',
+      );
+    }
+    final isSecure = parsed.scheme == 'https' || parsed.scheme == 'wss';
+    final port = parsed.hasPort ? parsed.port : (isSecure ? 443 : 80);
+    final basePath = parsed.path.endsWith('/')
+        ? parsed.path.substring(0, parsed.path.length - 1)
+        : parsed.path;
+    return TerminalEndpoint(
+      host: parsed.host,
+      port: port,
+      isSecure: isSecure,
+      basePath: basePath,
+    );
+  }
+
+  /// Builds the HTTP `Host` header value, bracketing IPv6 literals and
+  /// omitting default ports.
+  @visibleForTesting
+  static String hostHeader({
+    required String host,
+    required int port,
+    required bool isSecure,
+  }) {
+    final hostPart = host.contains(':') && !host.startsWith('[')
+        ? '[$host]'
+        : host;
+    final isDefaultPort =
+        (isSecure && port == 443) || (!isSecure && port == 80);
+    return isDefaultPort ? hostPart : '$hostPart:$port';
+  }
+
+  /// Expected `Sec-WebSocket-Accept` value for a `Sec-WebSocket-Key`
+  /// (RFC 6455 section 4.2.2).
+  @visibleForTesting
+  static String computeAcceptKey(String key) {
+    const guid = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
+    return base64Encode(sha1.convert(utf8.encode('$key$guid')).bytes);
+  }
+
+  /// Validates the server's HTTP upgrade response. Throws [HttpException] when
+  /// the status code is not 101 or the accept key does not match [key].
+  @visibleForTesting
+  static void verifyUpgradeResponse(
+    String headerText, {
+    required String key,
+    required String requestTarget,
+  }) {
+    final lines = headerText.split('\r\n');
+    final statusLine = lines.first;
+    final statusParts = statusLine.split(' ');
+    final statusCode = statusParts.length >= 2
+        ? int.tryParse(statusParts[1])
+        : null;
+    if (!statusParts.first.startsWith('HTTP/') || statusCode != 101) {
+      throw HttpException(
+        'WebSocket upgrade failed ($statusLine) for $requestTarget',
+      );
+    }
+
+    String? accept;
+    for (final line in lines.skip(1)) {
+      final idx = line.indexOf(':');
+      if (idx <= 0) continue;
+      final name = line.substring(0, idx).trim().toLowerCase();
+      if (name == 'sec-websocket-accept') {
+        accept = line.substring(idx + 1).trim();
+      }
+    }
+    if (accept != computeAcceptKey(key)) {
+      throw HttpException(
+        'WebSocket upgrade failed (invalid Sec-WebSocket-Accept) '
+        'for $requestTarget',
+      );
+    }
   }
 
   /// Encodes terminal input into Komodo's binary frame format (`[...bytes, 0x01]`).
@@ -145,6 +239,11 @@ class KomodoTerminalSocket implements TerminalConnection {
     return frame;
   }
 
+  void _emitOutput(String text) {
+    if (text.isEmpty || _outputController.isClosed) return;
+    _outputController.add(text);
+  }
+
   void _onFrame(dynamic data) {
     if (!_loggedIn) {
       if (data is String && data == 'LOGGED_IN') {
@@ -162,11 +261,36 @@ class KomodoTerminalSocket implements TerminalConnection {
       }
     }
 
-    if (_outputController.isClosed) return;
+    if (_finished) return;
     if (data is List<int>) {
-      _outputController.add(utf8.decode(data, allowMalformed: true));
+      // One chunked decoder per socket so multibyte characters split across
+      // frames are reassembled instead of garbled.
+      _utf8Sink.add(data);
     } else if (data is String) {
-      _outputController.add(data);
+      _emitOutput(data);
+    }
+  }
+
+  void _finish() {
+    if (_finished) return;
+    _finished = true;
+    _connected = false;
+    if (!_loginCompleter.isCompleted) {
+      _loginCompleter.completeError(
+        const SocketException('Terminal closed before login completed'),
+      );
+    }
+    try {
+      _utf8Sink.close();
+    } on Object {
+      // Flushing a trailing partial sequence is best effort.
+    }
+    if (!_doneController.isClosed) {
+      _doneController.add(null);
+      unawaited(_doneController.close());
+    }
+    if (!_outputController.isClosed) {
+      unawaited(_outputController.close());
     }
   }
 
@@ -186,6 +310,8 @@ class KomodoTerminalSocket implements TerminalConnection {
   Future<void> close() async {
     _connected = false;
     await _sub.cancel();
+    // Cancelling the subscription prevents onDone, so finish explicitly.
+    _finish();
     await _socket.close();
   }
 
@@ -205,13 +331,12 @@ class KomodoTerminalSocket implements TerminalConnection {
     final nonce = base64Encode(
       List<int>.generate(16, (_) => random.nextInt(256)),
     );
-    final hostHeader = (isSecure && port == 443) || (!isSecure && port == 80)
-        ? host
-        : '$host:$port';
 
     final request = StringBuffer()
       ..write('GET $rawRequestTarget HTTP/1.1\r\n')
-      ..write('Host: $hostHeader\r\n')
+      ..write(
+        'Host: ${hostHeader(host: host, port: port, isSecure: isSecure)}\r\n',
+      )
       ..write('Upgrade: websocket\r\n')
       ..write('Connection: Upgrade\r\n')
       ..write('Sec-WebSocket-Key: $nonce\r\n')
@@ -225,9 +350,6 @@ class KomodoTerminalSocket implements TerminalConnection {
       request.write('$key: $value\r\n');
     }
     request.write('\r\n');
-
-    rawSocket.add(utf8.encode(request.toString()));
-    await rawSocket.flush();
 
     final buffer = <int>[];
     final headerEndCompleter = Completer<List<int>>();
@@ -272,16 +394,22 @@ class KomodoTerminalSocket implements TerminalConnection {
     );
     wsBytesController.onCancel = socketSub.cancel;
 
-    final headerBytes = await headerEndCompleter.future.timeout(timeout);
-    final headerText = utf8.decode(headerBytes, allowMalformed: true);
-    final statusLine = headerText.split('\r\n').first;
-    if (!statusLine.contains(' 101 ')) {
-      await socketSub.cancel();
-      await wsBytesController.close();
-      await rawSocket.close();
-      throw HttpException(
-        'WebSocket upgrade failed ($statusLine) for $rawRequestTarget',
+    try {
+      rawSocket.add(utf8.encode(request.toString()));
+      await rawSocket.flush().timeout(timeout);
+      final headerBytes = await headerEndCompleter.future.timeout(timeout);
+      verifyUpgradeResponse(
+        utf8.decode(headerBytes, allowMalformed: true),
+        key: nonce,
+        requestTarget: rawRequestTarget,
       );
+    } on Object {
+      await socketSub.cancel();
+      rawSocket.destroy();
+      if (!wsBytesController.isClosed) {
+        unawaited(wsBytesController.close());
+      }
+      rethrow;
     }
 
     return WebSocket.fromUpgradedSocket(
@@ -301,6 +429,36 @@ class KomodoTerminalSocket implements TerminalConnection {
     }
     return -1;
   }
+}
+
+/// Resolved connection details for Komodo's terminal WebSocket.
+@immutable
+class TerminalEndpoint {
+  const TerminalEndpoint({
+    required this.host,
+    required this.port,
+    required this.isSecure,
+    required this.basePath,
+  });
+
+  final String host;
+  final int port;
+  final bool isSecure;
+
+  /// Base path prefix without a trailing slash (empty when none).
+  final String basePath;
+}
+
+class _CallbackStringSink implements Sink<String> {
+  _CallbackStringSink(this._onData);
+
+  final void Function(String) _onData;
+
+  @override
+  void add(String data) => _onData(data);
+
+  @override
+  void close() {}
 }
 
 class _BridgedSocket extends Stream<Uint8List> implements Socket {
