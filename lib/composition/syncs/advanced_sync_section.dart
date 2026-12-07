@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -532,6 +534,8 @@ class _SyncFileEditorDialogState extends State<_SyncFileEditorDialog> {
   late final TextEditingController _filePath;
   late final TextEditingController _contents;
   late int _selectedFileIndex;
+  // Bumped to rebuild the file picker when a switch is cancelled.
+  var _pickerGeneration = 0;
   String? _error;
 
   @override
@@ -558,6 +562,33 @@ class _SyncFileEditorDialogState extends State<_SyncFileEditorDialog> {
     if (path.isEmpty) return res;
     if (res == path || res.endsWith('/$path')) return res;
     return '$res/$path';
+  }
+
+  String get _loadedContents {
+    final i = _selectedFileIndex;
+    if (i >= 0 && i < widget.remoteFiles.length) {
+      return widget.remoteFiles[i].contents;
+    }
+    return '';
+  }
+
+  Future<void> _requestSelectFile(int index) async {
+    if (index == _selectedFileIndex) return;
+    if (_contents.text != _loadedContents) {
+      final confirmed = await confirmDestructive(
+        context,
+        title: 'Discard changes?',
+        message:
+            'Switching files discards your unsaved edits to the current file.',
+        confirmLabel: 'Discard',
+      );
+      if (!mounted) return;
+      if (!confirmed) {
+        setState(() => _pickerGeneration++);
+        return;
+      }
+    }
+    _selectFile(index);
   }
 
   void _selectFile(int index) {
@@ -591,32 +622,35 @@ class _SyncFileEditorDialogState extends State<_SyncFileEditorDialog> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (hasRemoteFiles) ...[
-                DropdownButtonFormField<int>(
-                  key: const ValueKey('sync_file_picker'),
-                  initialValue: _selectedFileIndex,
-                  isExpanded: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Sync file',
-                    prefixIcon: Icon(AppIcons.package),
-                  ),
-                  items: [
-                    for (var i = 0; i < widget.remoteFiles.length; i++)
-                      DropdownMenuItem(
-                        value: i,
-                        child: Text(
-                          _fileLabel(widget.remoteFiles[i]),
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    const DropdownMenuItem(
-                      value: -1,
-                      child: Text('Custom file path…'),
+                KeyedSubtree(
+                  key: ValueKey('sync_file_picker_$_pickerGeneration'),
+                  child: DropdownButtonFormField<int>(
+                    key: const ValueKey('sync_file_picker'),
+                    initialValue: _selectedFileIndex,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Sync file',
+                      prefixIcon: Icon(AppIcons.package),
                     ),
-                  ],
-                  onChanged: (value) {
-                    if (value == null) return;
-                    _selectFile(value);
-                  },
+                    items: [
+                      for (var i = 0; i < widget.remoteFiles.length; i++)
+                        DropdownMenuItem(
+                          value: i,
+                          child: Text(
+                            _fileLabel(widget.remoteFiles[i]),
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      const DropdownMenuItem(
+                        value: -1,
+                        child: Text('Custom file path…'),
+                      ),
+                    ],
+                    onChanged: (value) {
+                      if (value == null) return;
+                      unawaited(_requestSelectFile(value));
+                    },
+                  ),
                 ),
                 const Gap(12),
               ],

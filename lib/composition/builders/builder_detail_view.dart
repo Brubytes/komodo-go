@@ -46,6 +46,7 @@ class _BuilderDetailViewState extends ConsumerState<BuilderDetailView>
   String _initialName = '';
   String _variant = 'Url';
   String _initialSnapshot = '';
+  String _initialConfigSnapshot = '';
   var _saveInFlight = false;
   var _suppressDirtyNotify = false;
   var _showPasskey = false;
@@ -134,9 +135,15 @@ class _BuilderDetailViewState extends ConsumerState<BuilderDetailView>
     if (mounted) setState(() {});
   }
 
-  String _snapshot() => [
+  String _snapshot() =>
+      [_nameController.text, _configSnapshot()].join('\u0000');
+
+  /// Snapshot of everything except the name, to tell whether the config
+  /// itself needs an `UpdateBuilder` call.
+  String _configSnapshot() => [
     _variant,
-    for (final c in _controllers) c.text,
+    for (final c in _controllers)
+      if (!identical(c, _nameController)) c.text,
     _urlInsecureTls,
     _awsUseHttps,
     _awsAssignPublicIp,
@@ -205,6 +212,7 @@ class _BuilderDetailViewState extends ConsumerState<BuilderDetailView>
     _awsInsecureTls = _toBool(inner['insecure_tls']) ?? true;
 
     _initialSnapshot = _snapshot();
+    _initialConfigSnapshot = _configSnapshot();
     _suppressDirtyNotify = false;
     if (mounted) setState(() {});
   }
@@ -342,8 +350,14 @@ class _BuilderDetailViewState extends ConsumerState<BuilderDetailView>
     var ok = true;
     if (name != _initialName) {
       ok = await actions.rename(id: id, name: name);
+      if (ok) {
+        // Record the rename right away so a failed config update below
+        // doesn't leave a stale name or re-send the rename on retry.
+        _initialName = name;
+        ref.invalidate(buildersProvider);
+      }
     }
-    if (ok && mounted) {
+    if (ok && mounted && _configSnapshot() != _initialConfigSnapshot) {
       final config = _buildConfigPayload(caps);
       ok = await actions.updateConfig(id: id, config: config);
     }
