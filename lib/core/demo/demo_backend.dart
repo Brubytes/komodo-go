@@ -1052,6 +1052,37 @@ class DemoBackend {
         return List<Map<String, dynamic>>.from(_builds);
       case 'GetBuild':
         return _buildDetail(id: params['build']?.toString());
+      case 'ListBuildVersions':
+        final now = DateTime.now().millisecondsSinceEpoch;
+        return <Map<String, dynamic>>[
+          <String, dynamic>{
+            'version': <String, dynamic>{'major': 1, 'minor': 2, 'patch': 3},
+            'ts': now - 7200000,
+          },
+          <String, dynamic>{
+            'version': <String, dynamic>{'major': 1, 'minor': 2, 'patch': 2},
+            'ts': now - 86400000,
+          },
+          <String, dynamic>{
+            'version': <String, dynamic>{'major': 1, 'minor': 1, 'patch': 0},
+            'ts': now - 259200000,
+          },
+        ];
+      case 'GetBuildMonthlyStats':
+        final baseTs = DateTime.now().millisecondsSinceEpoch;
+        const counts = [1, 0, 2, 1, 3, 2, 0, 1, 2, 4, 2, 1, 3, 2];
+        return <String, dynamic>{
+          'total_time': 1845.0,
+          'total_count': 24.0,
+          'days': <Map<String, dynamic>>[
+            for (var i = 0; i < counts.length; i++)
+              <String, dynamic>{
+                'time': counts[i] * 76.0,
+                'count': counts[i].toDouble(),
+                'ts': (baseTs - (counts.length - i) * 86400000).toDouble(),
+              },
+          ],
+        };
       case 'GetBuilder':
         return _builderDetail(id: params['builder']?.toString());
 
@@ -1524,6 +1555,20 @@ class DemoBackend {
               'info': <String, dynamic>{...infoMap, 'enabled': enabled},
             'config': config.map((k, v) => MapEntry(k.toString(), v)),
             'updated_at': DateTime.now().toUtc().toIso8601String(),
+          };
+        }
+        return <String, dynamic>{};
+
+      case 'WriteBuildFileContents':
+        final target = params['build']?.toString() ?? '';
+        final contents = params['contents']?.toString() ?? '';
+        final idx = _builds.indexWhere(
+          (b) => b['id'] == target || b['name'] == target,
+        );
+        if (idx != -1) {
+          _builds[idx] = <String, dynamic>{
+            ..._builds[idx],
+            'remote_contents': contents,
           };
         }
         return <String, dynamic>{};
@@ -2608,25 +2653,44 @@ Map<String, dynamic> _buildDetail({required String? id}) {
       'auto_increment_version': false,
       'image_name': 'komodo/api',
       'image_tag': '1.2.3',
+      'git_provider': 'github.com',
+      'git_https': true,
+      'git_account': 'komodo-bot',
       'linked_repo': build['info']?['linked_repo'] ?? 'komodo/api',
       'repo': build['info']?['repo'] ?? 'komodo/api',
       'branch': build['info']?['branch'] ?? 'main',
       'commit': 'abc123',
       'webhook_enabled': false,
+      'webhook_secret': '',
       'files_on_host': false,
       'build_path': '/srv/komodo',
       'dockerfile_path': 'Dockerfile',
+      'image_registry': <Map<String, dynamic>>[
+        <String, dynamic>{
+          'domain': 'ghcr.io',
+          'account': 'komodo-bot',
+          'organization': 'brubytes',
+        },
+      ],
       'skip_secret_interp': false,
       'use_buildx': false,
       'extra_args': <String>[],
+      'pre_build': <String, dynamic>{
+        'path': '.',
+        'command': 'npm run build',
+      },
+      'dockerfile': '',
+      'build_args': 'NODE_ENV=production',
+      'secret_args': '',
+      'labels': 'org.opencontainers.image.source=https://github.com/komodo/api',
     },
     'info': <String, dynamic>{
       'last_built_at': DateTime.now().millisecondsSinceEpoch - 7200000,
       'built_hash': 'abc123',
       'built_message': 'Demo build',
-      'built_contents': null,
-      'remote_path': null,
-      'remote_contents': null,
+      'built_contents': 'FROM node:22-alpine\nWORKDIR /app\nCOPY . .\nRUN npm ci\nCMD ["node", "dist/server.js"]',
+      'remote_path': 'Dockerfile',
+      'remote_contents': build['remote_contents'] ?? 'FROM node:22-alpine\nWORKDIR /app\nCOPY . .\nRUN npm ci\nCMD ["node", "dist/server.js"]',
       'remote_error': null,
       'latest_hash': 'abc123',
       'latest_message': 'Demo commit',

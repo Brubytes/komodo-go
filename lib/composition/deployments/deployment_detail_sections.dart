@@ -9,6 +9,9 @@ import 'package:komodo_go/core/widgets/detail/detail_widgets.dart';
 import 'package:komodo_go/core/widgets/main_app_bar.dart';
 import 'package:komodo_go/core/widgets/menus/komodo_select_menu_field.dart';
 import 'package:komodo_go/core/widgets/resource_list/resource_card_support.dart';
+import 'package:komodo_go/core/widgets/segmented/app_segmented_control.dart';
+import 'package:komodo_go/features/builds/data/models/build.dart';
+import 'package:komodo_go/features/builds/presentation/providers/builds_provider.dart';
 import 'package:komodo_go/features/deployments/data/models/deployment.dart';
 import 'package:komodo_go/features/deployments/presentation/widgets/deployment_card.dart';
 import 'package:komodo_go/features/providers/data/models/docker_registry_account.dart';
@@ -365,6 +368,8 @@ class DeploymentConfigContent extends StatelessWidget {
   }
 }
 
+enum DeploymentImageMode { image, build }
+
 class DeploymentConfigEditorContent extends ConsumerStatefulWidget {
   const DeploymentConfigEditorContent({
     required this.initialConfig,
@@ -426,6 +431,9 @@ class DeploymentConfigEditorContentState
   late final TextEditingController _terminationTimeout;
   late final TextEditingController _termSignalLabels;
   late final TextEditingController _image;
+  late final TextEditingController _buildId;
+  DeploymentImageMode _imageMode = DeploymentImageMode.image;
+  BuildVersion _buildVersion = const BuildVersion();
 
   final List<TextEditingController> _linkControllers = [];
   final List<TextEditingController> _extraArgControllers = [];
@@ -468,7 +476,11 @@ class DeploymentConfigEditorContentState
     _setRowControllers(_linkControllers, _initial.links);
     _setRowControllers(_extraArgControllers, _initial.extraArgs);
 
-    _image = TextEditingController(text: _imageTextFromDynamic(_initial.image));
+    final parsedImage = _parseImageSpec(_initial.image);
+    _imageMode = parsedImage.mode;
+    _image = TextEditingController(text: parsedImage.image);
+    _buildId = TextEditingController(text: parsedImage.buildId);
+    _buildVersion = parsedImage.buildVersion;
 
     _skipSecretInterp = _initial.skipSecretInterp;
     _redeployOnBuild = _initial.redeployOnBuild;
@@ -505,6 +517,7 @@ class DeploymentConfigEditorContentState
       _terminationTimeout,
       _termSignalLabels,
       _image,
+      _buildId,
       _portsController,
       _volumesController,
       _environmentController,
@@ -544,6 +557,7 @@ class DeploymentConfigEditorContentState
       _terminationTimeout,
       _termSignalLabels,
       _image,
+      _buildId,
       _portsController,
       _volumesController,
       _environmentController,
@@ -562,6 +576,7 @@ class DeploymentConfigEditorContentState
     _terminationTimeout.dispose();
     _termSignalLabels.dispose();
     _image.dispose();
+    _buildId.dispose();
 
     _disposeRowControllers(_linkControllers);
     _disposeRowControllers(_extraArgControllers);
@@ -587,6 +602,56 @@ class DeploymentConfigEditorContentState
         language: language,
         theme: AppSyntaxHighlight.darkTheme,
       ),
+    );
+  }
+
+  static ({
+    DeploymentImageMode mode,
+    String image,
+    String buildId,
+    BuildVersion buildVersion,
+  })
+  _parseImageSpec(Object? image) {
+    if (image is Map) {
+      final type = image['type']?.toString();
+      if (type == 'Build') {
+        final params = image['params'] is Map
+            ? Map<String, dynamic>.from(image['params'] as Map)
+            : Map<String, dynamic>.from(image);
+        final id = (params['build_id'] ?? params['id'] ?? '').toString().trim();
+        final versionRaw = params['version'];
+        final version = versionRaw is Map
+            ? BuildVersion.fromJson(Map<String, dynamic>.from(versionRaw))
+            : const BuildVersion();
+        return (
+          mode: DeploymentImageMode.build,
+          image: '',
+          buildId: id,
+          buildVersion: version,
+        );
+      }
+      final buildVariant = image['Build'];
+      if (buildVariant is Map) {
+        final id = (buildVariant['build_id'] ?? buildVariant['id'] ?? '')
+            .toString()
+            .trim();
+        final versionRaw = buildVariant['version'];
+        final version = versionRaw is Map
+            ? BuildVersion.fromJson(Map<String, dynamic>.from(versionRaw))
+            : const BuildVersion();
+        return (
+          mode: DeploymentImageMode.build,
+          image: '',
+          buildId: id,
+          buildVersion: version,
+        );
+      }
+    }
+    return (
+      mode: DeploymentImageMode.image,
+      image: _imageTextFromDynamic(image),
+      buildId: '',
+      buildVersion: const BuildVersion(),
     );
   }
 
@@ -731,6 +796,7 @@ class DeploymentConfigEditorContentState
     _setRowControllers(_linkControllers, config.links);
     _setRowControllers(_extraArgControllers, config.extraArgs);
 
+    final parsedImage = _parseImageSpec(config.image);
     setState(() {
       _initial = config;
       _serverId.text = config.serverId;
@@ -740,7 +806,10 @@ class DeploymentConfigEditorContentState
       _command.text = config.command;
       _terminationTimeout.text = config.terminationTimeout.toString();
       _termSignalLabels.text = config.termSignalLabels;
-      _image.text = _imageTextFromDynamic(config.image);
+      _imageMode = parsedImage.mode;
+      _image.text = parsedImage.image;
+      _buildId.text = parsedImage.buildId;
+      _buildVersion = parsedImage.buildVersion;
 
       _skipSecretInterp = config.skipSecretInterp;
       _redeployOnBuild = config.redeployOnBuild;
@@ -780,6 +849,10 @@ class DeploymentConfigEditorContentState
     final timeoutText = _terminationTimeout.text.trim();
     if (timeoutText.isNotEmpty && int.tryParse(timeoutText) == null) {
       return 'Termination timeout must be an integer.';
+    }
+    if (_imageMode == DeploymentImageMode.build &&
+        _buildId.text.trim().isEmpty) {
+      return 'Select a build to link, or switch the image source back to Image.';
     }
     return null;
   }
@@ -878,18 +951,37 @@ class DeploymentConfigEditorContentState
     final extraArgs = _extraArgControllers.map((c) => c.text).toList();
     setListIfChanged('extra_args', extraArgs, _initial.extraArgs);
 
-    // Optional: allow editing image (supports Image variant only).
-    final imageText = _image.text.trim();
-    final initialImageText = _imageTextFromDynamic(_initial.image).trim();
-    // Treat clearing the field as a change too, so users can remove an image.
-    if (imageText != initialImageText) {
-      partial['image'] = {
-        // Server expects a tagged enum here (serde `tag = "type"`).
-        // Include both shapes for compatibility with different serde configs.
-        'type': 'Image',
-        'image': imageText,
-        'params': {'image': imageText},
-      };
+    final initialImage = _parseImageSpec(_initial.image);
+    if (_imageMode == DeploymentImageMode.build) {
+      final buildId = _buildId.text.trim();
+      final changed =
+          initialImage.mode != DeploymentImageMode.build ||
+          buildId != initialImage.buildId ||
+          _buildVersion != initialImage.buildVersion;
+      if (changed) {
+        partial['image'] = {
+          'type': 'Build',
+          'params': {
+            'build_id': buildId,
+            'version': {
+              'major': _buildVersion.major,
+              'minor': _buildVersion.minor,
+              'patch': _buildVersion.patch,
+            },
+          },
+        };
+      }
+    } else {
+      final imageText = _image.text.trim();
+      final changed =
+          initialImage.mode != DeploymentImageMode.image ||
+          imageText != initialImage.image.trim();
+      if (changed) {
+        partial['image'] = {
+          'type': 'Image',
+          'params': {'image': imageText},
+        };
+      }
     }
 
     if (_restart != null && _restart!.trim().isNotEmpty) {
@@ -907,6 +999,132 @@ class DeploymentConfigEditorContentState
     }
 
     return partial;
+  }
+
+  Widget _buildDeploymentBuildSelector(
+    BuildContext context,
+    ColorScheme scheme,
+  ) {
+    final builds = List<BuildListItem>.from(
+      ref.watch(buildsProvider).value ?? const <BuildListItem>[],
+    )..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+    final selectedBuildId = _buildId.text.trim();
+    final buildInList =
+        selectedBuildId.isEmpty || builds.any((b) => b.id == selectedBuildId);
+    final versionsAsync = selectedBuildId.isEmpty
+        ? const AsyncValue<List<BuildVersionEntry>>.data([])
+        : ref.watch(buildVersionsProvider(selectedBuildId));
+    final versions = versionsAsync.value ?? const <BuildVersionEntry>[];
+
+    final currentVersionKey = _buildVersion.label;
+    final versionItems = <KomodoSelectMenuItem<String>>[
+      const KomodoSelectMenuItem(value: '0.0.0', label: 'Latest (0.0.0)'),
+      for (final entry in versions)
+        if (entry.version.label != '0.0.0')
+          KomodoSelectMenuItem(
+            value: entry.version.label,
+            label: 'v${entry.version.label}',
+          ),
+    ];
+    final versionInItems = versionItems.any(
+      (i) => i.value == currentVersionKey,
+    );
+    if (!versionInItems && currentVersionKey != '0.0.0') {
+      versionItems.add(
+        KomodoSelectMenuItem(
+          value: currentVersionKey,
+          label: 'v$currentVersionKey',
+        ),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (builds.isNotEmpty)
+          KomodoSelectMenuField<String>(
+            key: ValueKey(
+              'deployment_build_select_${builds.length}_$selectedBuildId',
+            ),
+            value: buildInList ? selectedBuildId : null,
+            decoration: InputDecoration(
+              labelText: 'Linked Build',
+              prefixIcon: const Icon(AppIcons.builds),
+              helperStyle: TextStyle(color: scheme.onSurfaceVariant),
+              helperText: 'Deploy the image built by a Komodo Build.',
+            ),
+            items: [
+              const KomodoSelectMenuItem(value: '', label: 'Select build…'),
+              for (final b in builds)
+                KomodoSelectMenuItem(value: b.id, label: b.name),
+            ],
+            onChanged: (value) {
+              if (value == null) return;
+              setState(() {
+                _buildId.text = value;
+                _buildVersion = const BuildVersion();
+              });
+              _notifyDirtyIfChanged();
+            },
+          )
+        else
+          TextFormField(
+            key: const ValueKey('deployment_build_id_field'),
+            controller: _buildId,
+            decoration: InputDecoration(
+              labelText: 'Build ID',
+              prefixIcon: const Icon(AppIcons.builds),
+              helperStyle: TextStyle(color: scheme.onSurfaceVariant),
+              helperText: 'Enter the target Build ID.',
+            ),
+          ),
+        if (builds.isNotEmpty && !buildInList) ...[
+          const Gap(8),
+          TextFormField(
+            controller: _buildId,
+            decoration: const InputDecoration(
+              labelText: 'Build ID (manual)',
+              prefixIcon: Icon(AppIcons.tag),
+              helperText: 'Current build ID was not found in the builds list.',
+            ),
+          ),
+        ],
+        const Gap(12),
+        KomodoSelectMenuField<String>(
+          key: ValueKey(
+            'deployment_build_version_${selectedBuildId}_${versionItems.length}_$currentVersionKey',
+          ),
+          value: currentVersionKey,
+          decoration: InputDecoration(
+            labelText: 'Build version',
+            prefixIcon: const Icon(AppIcons.tag),
+            helperStyle: TextStyle(color: scheme.onSurfaceVariant),
+            helperText: versionsAsync.isLoading
+                ? 'Loading built versions…'
+                : versions.isEmpty
+                ? 'Defaults to Latest (0.0.0) when no versions exist yet.'
+                : '${versions.length} built ${versions.length == 1 ? 'version' : 'versions'} available.',
+          ),
+          items: versionItems,
+          onChanged: selectedBuildId.isEmpty
+              ? null
+              : (value) {
+                  if (value == null) return;
+                  final parts = value.split('.');
+                  if (parts.length == 3) {
+                    setState(() {
+                      _buildVersion = BuildVersion(
+                        major: int.tryParse(parts[0]) ?? 0,
+                        minor: int.tryParse(parts[1]) ?? 0,
+                        patch: int.tryParse(parts[2]) ?? 0,
+                      );
+                    });
+                    _notifyDirtyIfChanged();
+                  }
+                },
+        ),
+      ],
+    );
   }
 
   String _summaryServer() {
@@ -1075,25 +1293,53 @@ class DeploymentConfigEditorContentState
         ),
         const Gap(12),
 
-        // Image + Account
+        // Image + Build + Account
         DetailSubCard(
           title: 'Image',
           icon: AppIcons.deployments,
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               DetailKeyValueRow(
                 label: 'Current image',
                 value: widget.imageLabel.isNotEmpty ? widget.imageLabel : '—',
               ),
-              TextFormField(
-                controller: _image,
-                decoration: InputDecoration(
-                  labelText: 'Image (optional)',
-                  prefixIcon: const Icon(AppIcons.deployments),
-                  helperStyle: TextStyle(color: scheme.onSurfaceVariant),
-                  helperText: 'Either pass a docker image directly.',
-                ),
+              const Gap(8),
+              AppSegmentedControl<DeploymentImageMode>(
+                key: const ValueKey('deployment_image_mode'),
+                segments: const [
+                  AppSegmentOption(
+                    value: DeploymentImageMode.image,
+                    icon: AppIcons.deployments,
+                    label: 'Image',
+                  ),
+                  AppSegmentOption(
+                    value: DeploymentImageMode.build,
+                    icon: AppIcons.builds,
+                    label: 'Build',
+                  ),
+                ],
+                value: _imageMode,
+                onChanged: (mode) {
+                  setState(() => _imageMode = mode);
+                  _notifyDirtyIfChanged();
+                },
               ),
+              const Gap(12),
+              if (_imageMode == DeploymentImageMode.image)
+                TextFormField(
+                  key: const ValueKey('deployment_direct_image_field'),
+                  controller: _image,
+                  decoration: InputDecoration(
+                    labelText: 'Image (optional)',
+                    prefixIcon: const Icon(AppIcons.deployments),
+                    helperStyle: TextStyle(color: scheme.onSurfaceVariant),
+                    helperText:
+                        'Pass a Docker image directly (e.g. nginx:latest).',
+                  ),
+                )
+              else
+                _buildDeploymentBuildSelector(context, scheme),
               const Gap(12),
               KomodoSelectMenuField<String>(
                 key: ValueKey(sortedRegistries.length),

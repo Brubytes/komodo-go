@@ -3,6 +3,7 @@ import 'package:komodo_go/core/api/api_call.dart';
 import 'package:komodo_go/core/api/api_client.dart';
 import 'package:komodo_go/core/api/paginated_read.dart';
 import 'package:komodo_go/core/api/parse_list_lenient.dart';
+import 'package:komodo_go/core/api/update_tracking.dart';
 import 'package:komodo_go/core/error/failures.dart';
 import 'package:komodo_go/core/providers/dio_provider.dart';
 import 'package:komodo_go/core/utils/debug_log.dart';
@@ -132,6 +133,71 @@ class BuildRepository {
           return const Failure.server(message: 'Build not found');
         }
         return Failure.server(message: e.message, statusCode: e.statusCode);
+      },
+    );
+  }
+
+  /// Lists historical built versions for [buildIdOrName].
+  Future<Either<Failure, List<BuildVersionEntry>>> listBuildVersions(
+    String buildIdOrName,
+  ) async {
+    return apiCall(
+      () async {
+        final response = await _client.read(
+          RpcRequest(
+            type: 'ListBuildVersions',
+            params: <String, dynamic>{'build': buildIdOrName},
+          ),
+        );
+        if (response is! List) return const <BuildVersionEntry>[];
+        return parseListLenient(
+          response,
+          BuildVersionEntry.fromJson,
+          label: 'BuildVersionEntry',
+        );
+      },
+    );
+  }
+
+  /// Gets global monthly build stats (`GetBuildMonthlyStats`).
+  Future<Either<Failure, BuildMonthlyStats>> getBuildMonthlyStats({
+    int page = 0,
+  }) async {
+    return apiCall(
+      () async {
+        final response = await _client.read(
+          RpcRequest(
+            type: 'GetBuildMonthlyStats',
+            params: <String, dynamic>{'page': page},
+          ),
+        );
+        return BuildMonthlyStats.fromJson(
+          response is Map
+              ? Map<String, dynamic>.from(response)
+              : const <String, dynamic>{},
+        );
+      },
+    );
+  }
+
+  /// Writes remote Dockerfile contents for a Files-on-Host or Git-backed build.
+  Future<Either<Failure, void>> writeBuildFileContents({
+    required String buildIdOrName,
+    required String contents,
+  }) async {
+    return apiCall(
+      () async {
+        final response = await _client.write(
+          RpcRequest(
+            type: 'WriteBuildFileContents',
+            params: <String, dynamic>{
+              'build': buildIdOrName,
+              'contents': contents,
+            },
+          ),
+        );
+        // A failed commit/push is reported inside the returned Update.
+        await resolveUpdateOutcome(_client, response);
       },
     );
   }
