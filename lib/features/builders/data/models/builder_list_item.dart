@@ -20,6 +20,7 @@ sealed class BuilderListItem with _$BuilderListItem {
     required String id,
     required String name,
     required BuilderListItemInfo info,
+    @Default('') String description,
     @Default(false) bool template,
     @Default(<String>[]) List<String> tags,
   }) = _BuilderListItem;

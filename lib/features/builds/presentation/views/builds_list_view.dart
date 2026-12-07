@@ -57,6 +57,7 @@ final _buildsListConfig = ResourceListConfig<BuildListItem>(
   stateLabelOf: (item) => resourceStateLabel(item.info.state),
   updatedAtOf: (item) => item.info.lastBuiltAt,
   batchItemOf: (item) => ResourceBatchItem(id: item.id, name: item.name),
+  onCreate: (context) => context.openDetail('${AppRoutes.builds}/new'),
   cardBuilder: (context, ref, item, displayTags) => BuildCard(
     buildItem: item,
     displayTags: displayTags,
