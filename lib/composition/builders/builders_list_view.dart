@@ -14,11 +14,15 @@ import 'package:komodo_go/shared/resources/models/resource_metadata.dart';
 /// copy operations through [ResourceMetadataEditorSheet] and
 /// [ResourceManagementRepository].
 class CompositionBuildersView extends ConsumerWidget {
-  const CompositionBuildersView({super.key});
+  const CompositionBuildersView({this.selectedId, super.key});
+
+  /// Id of the builder open in the detail pane, highlighted in the list.
+  final String? selectedId;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return BuildersView(
+      selectedId: selectedId,
       onEditMetadata: (item) => _editMetadata(context, ref, item),
       onCopy: (item) => _copyBuilder(context, ref, item),
     );

@@ -16,8 +16,15 @@ import 'package:komodo_go/features/builders/presentation/views/builders/builder_
 import 'package:komodo_go/features/builders/presentation/views/builders/builders_view_states.dart';
 
 class BuildersView extends ConsumerStatefulWidget {
-  const BuildersView({this.onEditMetadata, this.onCopy, super.key});
+  const BuildersView({
+    this.selectedId,
+    this.onEditMetadata,
+    this.onCopy,
+    super.key,
+  });
 
+  /// Id of the builder open in the detail pane, highlighted in the list.
+  final String? selectedId;
   final Future<void> Function(BuilderListItem item)? onEditMetadata;
   final Future<void> Function(BuilderListItem item)? onCopy;
 
@@ -71,14 +78,17 @@ class _BuildersViewState extends ConsumerState<BuildersView> {
                   separatorBuilder: (_, _) => const Gap(12),
                   itemBuilder: (context, index) => _intro.wrap(
                     index,
-                    BuilderTile(
-                      item: items[index],
-                      onEditMetadata: widget.onEditMetadata == null
-                          ? null
-                          : () => widget.onEditMetadata!(items[index]),
-                      onCopy: widget.onCopy == null
-                          ? null
-                          : () => widget.onCopy!(items[index]),
+                    SelectionHighlight(
+                      selected: items[index].id == widget.selectedId,
+                      child: BuilderTile(
+                        item: items[index],
+                        onEditMetadata: widget.onEditMetadata == null
+                            ? null
+                            : () => widget.onEditMetadata!(items[index]),
+                        onCopy: widget.onCopy == null
+                            ? null
+                            : () => widget.onCopy!(items[index]),
+                      ),
                     ),
                     id: items[index].id,
                   ),

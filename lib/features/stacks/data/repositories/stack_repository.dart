@@ -342,6 +342,21 @@ class StackRepository {
     });
   }
 
+  /// Refreshes the stack's cached remote files and git info (`RefreshStackCache`).
+  Future<Either<Failure, void>> refreshStackCache(
+    String stackIdOrName,
+  ) async {
+    return apiCall(() async {
+      await _client.write(
+        RpcRequest(
+          type: 'RefreshStackCache',
+          params: <String, dynamic>{'stack': stackIdOrName},
+        ),
+      );
+      return;
+    });
+  }
+
   /// Writes file contents for a stack in files-on-host or git mode.
   Future<Either<Failure, void>> writeStackFileContents({
     required String stackIdOrName,

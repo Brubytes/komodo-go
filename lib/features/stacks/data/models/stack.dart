@@ -163,10 +163,35 @@ sealed class StackConfig with _$StackConfig {
     /// Extra args for compose deploy/build.
     @JsonKey(name: 'extra_args') @Default([]) List<String> extraArgs,
     @JsonKey(name: 'build_extra_args') @Default([]) List<String> buildExtraArgs,
+
+    /// Skip secret interpolation in compose and environment files.
+    @JsonKey(name: 'skip_secret_interp') @Default(false) bool skipSecretInterp,
+
+    /// Command run before deploying the stack.
+    @JsonKey(name: 'pre_deploy')
+    @Default(StackCommand())
+    StackCommand preDeploy,
+
+    /// Command run after deploying the stack.
+    @JsonKey(name: 'post_deploy')
+    @Default(StackCommand())
+    StackCommand postDeploy,
   }) = _StackConfig;
 
   factory StackConfig.fromJson(Map<String, dynamic> json) =>
       _$StackConfigFromJson(json);
+}
+
+/// Shell command hook (`SystemCommand` in `komodo_client`).
+@freezed
+sealed class StackCommand with _$StackCommand {
+  const factory StackCommand({
+    @Default('') String path,
+    @Default('') String command,
+  }) = _StackCommand;
+
+  factory StackCommand.fromJson(Map<String, dynamic> json) =>
+      _$StackCommandFromJson(json);
 }
 
 /// Additional env file of the Stack (`StackAdditionalEnvFile` in

@@ -13,6 +13,9 @@ import 'package:komodo_go/features/servers/data/models/server.dart';
 import 'package:komodo_go/features/stacks/data/models/stack.dart';
 import 'package:syntax_highlight/syntax_highlight.dart';
 
+/// Source mode controlling where a stack's compose files live.
+enum StackSourceMode { uiDefined, filesOnHost, gitRepo }
+
 class StackConfigEditorContent extends StatefulWidget {
   const StackConfigEditorContent({
     required this.stackIdOrName,
@@ -63,13 +66,21 @@ class StackConfigEditorContentState extends State<StackConfigEditorContent> {
   final List<TextEditingController> _filePathControllers = [];
   final List<TextEditingController> _ignoreServiceControllers = [];
   final List<TextEditingController> _extraArgControllers = [];
+  final List<TextEditingController> _buildExtraArgControllers = [];
 
   final List<TextEditingController> _configFilePathControllers = [];
   final List<TextEditingController> _configFileServicesControllers = [];
   final List<StackFileRequires> _configFileRequires = [];
 
+  late final TextEditingController _preDeployPath;
+  late final TextEditingController _preDeployCommand;
+  late final TextEditingController _postDeployPath;
+  late final TextEditingController _postDeployCommand;
+
   late CodeEditorController _composeController;
   late CodeEditorController _environmentController;
+
+  late StackSourceMode _sourceMode;
 
   late bool _autoPull;
   late bool _autoUpdate;
@@ -78,12 +89,21 @@ class StackConfigEditorContentState extends State<StackConfigEditorContent> {
 
   late bool _runBuild;
   late bool _destroyBeforeDeploy;
+  late bool _skipSecretInterp;
 
   late bool _reclone;
 
   late bool _webhookEnabled;
   late bool _webhookForceDeploy;
   bool _obscureWebhookSecret = true;
+
+  static StackSourceMode _sourceModeFor(StackConfig config) {
+    if (config.filesOnHost) return StackSourceMode.filesOnHost;
+    if (config.linkedRepo.trim().isNotEmpty || config.repo.trim().isNotEmpty) {
+      return StackSourceMode.gitRepo;
+    }
+    return StackSourceMode.uiDefined;
+  }
 
   @override
   void initState() {
@@ -114,7 +134,17 @@ class StackConfigEditorContentState extends State<StackConfigEditorContent> {
     _setRowControllers(_filePathControllers, _initial.filePaths);
     _setRowControllers(_ignoreServiceControllers, _initial.ignoreServices);
     _setRowControllers(_extraArgControllers, _initial.extraArgs);
+    _setRowControllers(_buildExtraArgControllers, _initial.buildExtraArgs);
     _setConfigFileControllers(_initial.configFiles);
+
+    _preDeployPath = TextEditingController(text: _initial.preDeploy.path);
+    _preDeployCommand = TextEditingController(text: _initial.preDeploy.command);
+    _postDeployPath = TextEditingController(text: _initial.postDeploy.path);
+    _postDeployCommand = TextEditingController(
+      text: _initial.postDeploy.command,
+    );
+
+    _sourceMode = _sourceModeFor(_initial);
 
     _autoPull = _initial.autoPull;
     _autoUpdate = _initial.autoUpdate;
@@ -123,6 +153,7 @@ class StackConfigEditorContentState extends State<StackConfigEditorContent> {
 
     _runBuild = _initial.runBuild;
     _destroyBeforeDeploy = _initial.destroyBeforeDeploy;
+    _skipSecretInterp = _initial.skipSecretInterp;
 
     _reclone = _initial.reclone;
 
@@ -152,6 +183,10 @@ class StackConfigEditorContentState extends State<StackConfigEditorContent> {
       _envFilePath,
       _registryAccount,
       _webhookSecret,
+      _preDeployPath,
+      _preDeployCommand,
+      _postDeployPath,
+      _postDeployCommand,
       _composeController,
       _environmentController,
     ]) {
@@ -192,6 +227,10 @@ class StackConfigEditorContentState extends State<StackConfigEditorContent> {
       _envFilePath,
       _registryAccount,
       _webhookSecret,
+      _preDeployPath,
+      _preDeployCommand,
+      _postDeployPath,
+      _postDeployCommand,
       _composeController,
       _environmentController,
     ]) {
@@ -210,12 +249,17 @@ class StackConfigEditorContentState extends State<StackConfigEditorContent> {
     _registryAccount.dispose();
     _webhookSecret.dispose();
     _webhookDeployUrlDisplay.dispose();
+    _preDeployPath.dispose();
+    _preDeployCommand.dispose();
+    _postDeployPath.dispose();
+    _postDeployCommand.dispose();
 
     _disposeRowControllers(_linkControllers);
     _disposeRowControllers(_additionalEnvFileControllers);
     _disposeRowControllers(_filePathControllers);
     _disposeRowControllers(_ignoreServiceControllers);
     _disposeRowControllers(_extraArgControllers);
+    _disposeRowControllers(_buildExtraArgControllers);
 
     _disposeConfigFileControllers();
 
@@ -366,10 +410,12 @@ class StackConfigEditorContentState extends State<StackConfigEditorContent> {
     _setRowControllers(_filePathControllers, config.filePaths);
     _setRowControllers(_ignoreServiceControllers, config.ignoreServices);
     _setRowControllers(_extraArgControllers, config.extraArgs);
+    _setRowControllers(_buildExtraArgControllers, config.buildExtraArgs);
     _setConfigFileControllers(config.configFiles);
 
     setState(() {
       _initial = config;
+      _sourceMode = _sourceModeFor(config);
       _serverId.text = config.serverId;
       _repo.text = config.repo;
       _branch.text = config.branch;
@@ -380,6 +426,10 @@ class StackConfigEditorContentState extends State<StackConfigEditorContent> {
       _runDirectory.text = config.runDirectory;
       _envFilePath.text = config.envFilePath;
       _registryAccount.text = config.registryAccount;
+      _preDeployPath.text = config.preDeploy.path;
+      _preDeployCommand.text = config.preDeploy.command;
+      _postDeployPath.text = config.postDeploy.path;
+      _postDeployCommand.text = config.postDeploy.command;
       _autoPull = config.autoPull;
       _autoUpdate = config.autoUpdate;
       _pollForUpdates = config.pollForUpdates;
@@ -387,6 +437,7 @@ class StackConfigEditorContentState extends State<StackConfigEditorContent> {
 
       _runBuild = config.runBuild;
       _destroyBeforeDeploy = config.destroyBeforeDeploy;
+      _skipSecretInterp = config.skipSecretInterp;
 
       _reclone = config.reclone;
 
@@ -493,10 +544,20 @@ class StackConfigEditorContentState extends State<StackConfigEditorContent> {
     }
 
     setIfChanged('server_id', _serverId.text.trim(), _initial.serverId);
-    setIfChanged('repo', _repo.text.trim(), _initial.repo);
+
+    final isFilesOnHost = _sourceMode == StackSourceMode.filesOnHost;
+    setIfChanged('files_on_host', isFilesOnHost, _initial.filesOnHost);
+
+    final effectiveRepo = _sourceMode == StackSourceMode.gitRepo
+        ? _repo.text.trim()
+        : '';
+    final effectiveLinkedRepo = _sourceMode == StackSourceMode.gitRepo
+        ? _linkedRepo.text.trim()
+        : '';
+    setIfChanged('repo', effectiveRepo, _initial.repo);
     setIfChanged('branch', _branch.text.trim(), _initial.branch);
     setIfChanged('commit', _commit.text.trim(), _initial.commit);
-    setIfChanged('linked_repo', _linkedRepo.text.trim(), _initial.linkedRepo);
+    setIfChanged('linked_repo', effectiveLinkedRepo, _initial.linkedRepo);
     setIfChanged(
       'project_name',
       _projectName.text.trim(),
@@ -580,6 +641,36 @@ class StackConfigEditorContentState extends State<StackConfigEditorContent> {
     );
 
     setListIfChanged('extra_args', _extraArgControllers, _initial.extraArgs);
+    setListIfChanged(
+      'build_extra_args',
+      _buildExtraArgControllers,
+      _initial.buildExtraArgs,
+    );
+    setIfChanged(
+      'skip_secret_interp',
+      _skipSecretInterp,
+      _initial.skipSecretInterp,
+    );
+
+    final preDeployPath = _preDeployPath.text.trim();
+    final preDeployCommand = _preDeployCommand.text.trim();
+    if (preDeployPath != _initial.preDeploy.path.trim() ||
+        preDeployCommand != _initial.preDeploy.command.trim()) {
+      params['pre_deploy'] = <String, dynamic>{
+        'path': preDeployPath,
+        'command': preDeployCommand,
+      };
+    }
+
+    final postDeployPath = _postDeployPath.text.trim();
+    final postDeployCommand = _postDeployCommand.text.trim();
+    if (postDeployPath != _initial.postDeploy.path.trim() ||
+        postDeployCommand != _initial.postDeploy.command.trim()) {
+      params['post_deploy'] = <String, dynamic>{
+        'path': postDeployPath,
+        'command': postDeployCommand,
+      };
+    }
 
     final compose = _composeController.text;
     if (compose != _initial.fileContents) params['file_contents'] = compose;
@@ -663,6 +754,14 @@ class StackConfigEditorContentState extends State<StackConfigEditorContent> {
     return on.isEmpty ? 'All off' : on.join(' · ');
   }
 
+  String _summaryHooks() {
+    final active = [
+      if (_preDeployCommand.text.trim().isNotEmpty) 'Pre-deploy',
+      if (_postDeployCommand.text.trim().isNotEmpty) 'Post-deploy',
+    ];
+    return active.isEmpty ? 'None' : active.join(' · ');
+  }
+
   String _summaryAdvanced() {
     final parts = [
       if (_projectName.text.trim().isNotEmpty) _projectName.text.trim(),
@@ -672,6 +771,8 @@ class StackConfigEditorContentState extends State<StackConfigEditorContent> {
       if (_registryAccount.text.trim().isNotEmpty) 'Registry',
       if (_extraArgControllers.any((c) => c.text.trim().isNotEmpty))
         'Extra args',
+      if (_buildExtraArgControllers.any((c) => c.text.trim().isNotEmpty))
+        'Build args',
     ];
     return parts.isEmpty ? 'Defaults' : parts.join(' · ');
   }
@@ -703,12 +804,9 @@ class StackConfigEditorContentState extends State<StackConfigEditorContent> {
           (r) => r.id == _registryAccount.text,
         );
 
-    // Only show git source settings if this stack is actually defined via git.
-    // (UI-defined stacks and files-on-host stacks shouldn't show the entire block.)
-    final isGitDefined =
-        !_initial.filesOnHost &&
-        (_initial.linkedRepo.trim().isNotEmpty ||
-            _initial.repo.trim().isNotEmpty);
+    final isUiDefined = _sourceMode == StackSourceMode.uiDefined;
+    final isFilesOnHost = _sourceMode == StackSourceMode.filesOnHost;
+    final isGitDefined = _sourceMode == StackSourceMode.gitRepo;
 
     // Track if a linked repo is currently selected
     final hasLinkedRepo = _linkedRepo.text.trim().isNotEmpty;
@@ -780,9 +878,62 @@ class StackConfigEditorContentState extends State<StackConfigEditorContent> {
         ),
         const Gap(AppSpacing.md),
 
+        // 1b. Source mode switcher
+        DetailSubCard(
+          key: const ValueKey('stack_cfg_source_mode'),
+          title: 'Compose Source',
+          modified: modified(const ['files_on_host', 'linked_repo', 'repo']),
+          icon: AppIcons.stacks,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(
+                width: double.infinity,
+                child: SegmentedButton<StackSourceMode>(
+                  key: const ValueKey('stack_source_mode_selector'),
+                  segments: const [
+                    ButtonSegment(
+                      value: StackSourceMode.uiDefined,
+                      label: Text('UI Defined'),
+                    ),
+                    ButtonSegment(
+                      value: StackSourceMode.filesOnHost,
+                      label: Text('Files on Host'),
+                    ),
+                    ButtonSegment(
+                      value: StackSourceMode.gitRepo,
+                      label: Text('Git Repo'),
+                    ),
+                  ],
+                  selected: {_sourceMode},
+                  showSelectedIcon: false,
+                  onSelectionChanged: (selection) {
+                    setState(() => _sourceMode = selection.first);
+                    _notifyDirtyIfChanged();
+                  },
+                ),
+              ),
+              const Gap(AppSpacing.xs),
+              Text(
+                switch (_sourceMode) {
+                  StackSourceMode.uiDefined =>
+                    'Write the compose file directly in Komodo.',
+                  StackSourceMode.filesOnHost => 'Use existing compose files on the target server (configure Run directory and File paths below).',
+                  StackSourceMode.gitRepo =>
+                    'Clone a Git repository containing the compose files.',
+                },
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const Gap(AppSpacing.md),
+
         // 2. Compose (file contents)
         // Only for UI-defined stacks (not git-defined, not files-on-host).
-        if (!_initial.filesOnHost && !isGitDefined) ...[
+        if (isUiDefined && !isFilesOnHost) ...[
           DetailSubCard(
             title: 'Compose',
             icon: AppIcons.stacks,
@@ -1015,6 +1166,20 @@ class StackConfigEditorContentState extends State<StackConfigEditorContent> {
               DetailCodeEditor(
                 controller: _environmentController,
                 maxHeight: 240,
+              ),
+              const Gap(AppSpacing.md),
+              SwitchListTile.adaptive(
+                key: const ValueKey('stack_skip_secret_interp'),
+                contentPadding: EdgeInsets.zero,
+                value: _skipSecretInterp,
+                title: const Text('Skip secret interpolation'),
+                subtitle: const Text(
+                  'Do not interpolate [[SECRET]] placeholders in compose or env files.',
+                ),
+                onChanged: (v) {
+                  setState(() => _skipSecretInterp = v);
+                  _notifyDirtyIfChanged();
+                },
               ),
               const Gap(AppSpacing.md),
               TextFormField(
@@ -1423,6 +1588,78 @@ class StackConfigEditorContentState extends State<StackConfigEditorContent> {
         ),
         const Gap(AppSpacing.md),
 
+        // 7b. Deploy Hooks (pre_deploy / post_deploy)
+        DetailSubCard(
+          key: const ValueKey('stack_cfg_hooks'),
+          title: 'Deploy Hooks',
+          collapsible: true,
+          initiallyExpanded: false,
+          summary: _summaryHooks(),
+          modified: modified(const ['pre_deploy', 'post_deploy']),
+          icon: AppIcons.terminal,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Pre-deploy command',
+                style: Theme.of(context).textTheme.labelLarge,
+              ),
+              const Gap(AppSpacing.xs),
+              TextFormField(
+                key: const ValueKey('stack_pre_deploy_path'),
+                controller: _preDeployPath,
+                decoration: const InputDecoration(
+                  labelText: 'Working directory (optional)',
+                  hintText: 'Relative to run directory',
+                  prefixIcon: Icon(AppIcons.package),
+                ),
+              ),
+              const Gap(AppSpacing.sm),
+              TextFormField(
+                key: const ValueKey('stack_pre_deploy_command'),
+                controller: _preDeployCommand,
+                minLines: 2,
+                maxLines: 5,
+                style: const TextStyle(fontFamily: 'monospace'),
+                decoration: const InputDecoration(
+                  labelText: 'Command',
+                  hintText: 'e.g. ./scripts/migrate.sh',
+                  alignLabelWithHint: true,
+                ),
+              ),
+              const Gap(AppSpacing.md),
+              Text(
+                'Post-deploy command',
+                style: Theme.of(context).textTheme.labelLarge,
+              ),
+              const Gap(AppSpacing.xs),
+              TextFormField(
+                key: const ValueKey('stack_post_deploy_path'),
+                controller: _postDeployPath,
+                decoration: const InputDecoration(
+                  labelText: 'Working directory (optional)',
+                  hintText: 'Relative to run directory',
+                  prefixIcon: Icon(AppIcons.package),
+                ),
+              ),
+              const Gap(AppSpacing.sm),
+              TextFormField(
+                key: const ValueKey('stack_post_deploy_command'),
+                controller: _postDeployCommand,
+                minLines: 2,
+                maxLines: 5,
+                style: const TextStyle(fontFamily: 'monospace'),
+                decoration: const InputDecoration(
+                  labelText: 'Command',
+                  hintText: 'e.g. ./scripts/smoke-test.sh',
+                  alignLabelWithHint: true,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const Gap(AppSpacing.md),
+
         // 8. Advanced
         DetailSubCard(
           key: const ValueKey('stack_cfg_advanced'),
@@ -1437,6 +1674,7 @@ class StackConfigEditorContentState extends State<StackConfigEditorContent> {
             'destroy_before_deploy',
             'registry_account',
             'extra_args',
+            'build_extra_args',
             'ignore_services',
           ]),
           icon: AppIcons.settings,
@@ -1620,6 +1858,77 @@ class StackConfigEditorContentState extends State<StackConfigEditorContent> {
                         onPressed: () => _addRow(_extraArgControllers),
                         icon: const Icon(AppIcons.add),
                         label: const Text('Add arg'),
+                      ),
+                    ),
+                  ],
+                ),
+              const Gap(AppSpacing.md),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  'Build extra args',
+                  style: Theme.of(context).textTheme.labelLarge,
+                ),
+              ),
+              const Gap(AppSpacing.xs),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  'Extra args for docker compose build (one argument per row).',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+              const Gap(AppSpacing.sm),
+              if (_buildExtraArgControllers.isEmpty)
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    key: const ValueKey('stack_add_build_arg'),
+                    onPressed: () => _addRow(_buildExtraArgControllers),
+                    icon: const Icon(AppIcons.add),
+                    label: const Text('Build arg'),
+                  ),
+                )
+              else
+                Column(
+                  children: [
+                    for (
+                      var i = 0;
+                      i < _buildExtraArgControllers.length;
+                      i++
+                    ) ...[
+                      Row(
+                        children: [
+                          Expanded(
+                            child: TextFormField(
+                              controller: _buildExtraArgControllers[i],
+                              decoration: InputDecoration(
+                                hintText: 'Build argument (e.g. --no-cache)',
+                                prefixIcon: i == 0
+                                    ? const Icon(AppIcons.tag)
+                                    : null,
+                              ),
+                            ),
+                          ),
+                          const Gap(AppSpacing.sm),
+                          IconButton(
+                            tooltip: 'Remove',
+                            icon: const Icon(AppIcons.delete),
+                            onPressed: () =>
+                                _removeRow(_buildExtraArgControllers, i),
+                          ),
+                        ],
+                      ),
+                      const Gap(AppSpacing.sm),
+                    ],
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton.icon(
+                        onPressed: () => _addRow(_buildExtraArgControllers),
+                        icon: const Icon(AppIcons.add),
+                        label: const Text('Add build arg'),
                       ),
                     ),
                   ],

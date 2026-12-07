@@ -136,6 +136,7 @@ String _subtitle(StackListItem stack) {
 /// Actions available for a stack.
 enum StackAction {
   checkUpdates,
+  refreshCache,
   deployIfChanged,
   redeploy,
   pullImages,
