@@ -29,7 +29,13 @@ class CompositionBuildersView extends ConsumerWidget {
     WidgetRef ref,
     BuilderListItem item,
   ) async {
-    final json = await ref.read(builderJsonProvider(item.id).future);
+    Map<String, dynamic>? json;
+    try {
+      json = await ref.read(builderJsonProvider(item.id).future);
+    } on Object {
+      // Fall back to the list item's metadata when the detail load fails.
+      json = null;
+    }
     if (!context.mounted) return;
     final description = (json?['description']?.toString() ?? item.description)
         .trim();

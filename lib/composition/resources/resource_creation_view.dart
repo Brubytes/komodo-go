@@ -576,6 +576,14 @@ class _ResourceCreationViewState extends ConsumerState<ResourceCreationView> {
   }
 
   Widget _buildBuilderForm(List<Server> servers) {
+    final multiServer = ref
+        .watch(komodoApiCapabilitiesProvider)
+        .supportsMultipleServerBuilders;
+    final selectedServerIds = _builderServerIdController.text
+        .split(',')
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .toList();
     return Padding(
       padding: const EdgeInsets.only(top: AppSpacing.sm),
       child: DetailSurface(
@@ -588,15 +596,16 @@ class _ResourceCreationViewState extends ConsumerState<ResourceCreationView> {
               if (servers.isNotEmpty) ...[
                 KomodoSelectMenuField<String>(
                   key: const ValueKey('builder_create_server_select'),
-                  value:
-                      servers.any(
-                        (s) => s.id == _builderServerIdController.text.trim(),
-                      )
-                      ? _builderServerIdController.text.trim()
+                  value: multiServer
+                      ? null
+                      : servers.any(
+                          (s) => s.id == selectedServerIds.firstOrNull,
+                        )
+                      ? selectedServerIds.first
                       : null,
-                  decoration: const InputDecoration(
-                    labelText: 'Target server',
-                    prefixIcon: Icon(AppIcons.server),
+                  decoration: InputDecoration(
+                    labelText: multiServer ? 'Add server' : 'Target server',
+                    prefixIcon: const Icon(AppIcons.server),
                   ),
                   items: [
                     for (final server in servers)
@@ -608,11 +617,17 @@ class _ResourceCreationViewState extends ConsumerState<ResourceCreationView> {
                   onChanged: _saving
                       ? null
                       : (value) {
-                          if (value != null) {
-                            setState(() {
+                          if (value == null) return;
+                          setState(() {
+                            if (!multiServer) {
                               _builderServerIdController.text = value;
-                            });
-                          }
+                            } else if (!selectedServerIds.contains(value)) {
+                              _builderServerIdController.text = [
+                                ...selectedServerIds,
+                                value,
+                              ].join(', ');
+                            }
+                          });
                         },
                 ),
                 const Gap(12),
@@ -621,10 +636,13 @@ class _ResourceCreationViewState extends ConsumerState<ResourceCreationView> {
                 key: const ValueKey('builder_create_server_ids'),
                 controller: _builderServerIdController,
                 enabled: !_saving,
-                decoration: const InputDecoration(
-                  labelText: 'Server ID(s)',
-                  hintText: 'Comma-separated server IDs',
-                  prefixIcon: Icon(AppIcons.server),
+                onChanged: (_) => setState(() {}),
+                decoration: InputDecoration(
+                  labelText: multiServer ? 'Server IDs' : 'Server ID',
+                  hintText: multiServer
+                      ? 'Comma-separated server IDs'
+                      : 'Server ID',
+                  prefixIcon: const Icon(AppIcons.server),
                 ),
               ),
             ],
