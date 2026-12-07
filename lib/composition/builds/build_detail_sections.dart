@@ -10,7 +10,6 @@ import 'package:komodo_go/core/widgets/menus/komodo_select_menu_field.dart';
 import 'package:komodo_go/features/builders/data/models/builder_list_item.dart';
 import 'package:komodo_go/features/builds/data/models/build.dart';
 import 'package:komodo_go/features/providers/data/models/docker_registry_account.dart';
-import 'package:komodo_go/features/providers/data/models/git_provider_account.dart';
 import 'package:komodo_go/features/repos/data/models/repo.dart';
 
 /// App bar status line for a build: state plus how long ago it was built.
@@ -132,7 +131,6 @@ class BuildConfigEditorContent extends StatefulWidget {
     this.onDirtyChanged,
     this.builders = const [],
     this.repos = const [],
-    this.gitProviders = const [],
     this.registryAccounts = const [],
     super.key,
   });
@@ -141,7 +139,6 @@ class BuildConfigEditorContent extends StatefulWidget {
   final ValueChanged<bool>? onDirtyChanged;
   final List<BuilderListItem> builders;
   final List<RepoListItem> repos;
-  final List<GitProviderAccount> gitProviders;
   final List<DockerRegistryAccount> registryAccounts;
 
   @override
@@ -205,6 +202,7 @@ class BuildConfigEditorContentState extends State<BuildConfigEditorContent> {
   late final TextEditingController _branch;
   late final TextEditingController _commit;
   late final TextEditingController _webhookSecret;
+  bool _obscureWebhookSecret = true;
   late final TextEditingController _buildPath;
   late final TextEditingController _dockerfilePath;
   late final TextEditingController _extraArgs;
@@ -895,9 +893,19 @@ class BuildConfigEditorContentState extends State<BuildConfigEditorContent> {
               TextFormField(
                 key: const ValueKey('build_webhook_secret_field'),
                 controller: _webhookSecret,
-                decoration: const InputDecoration(
+                obscureText: _obscureWebhookSecret,
+                decoration: InputDecoration(
                   labelText: 'Webhook secret (optional)',
-                  prefixIcon: Icon(AppIcons.lock),
+                  prefixIcon: const Icon(AppIcons.lock),
+                  suffixIcon: IconButton(
+                    tooltip: _obscureWebhookSecret ? 'Show' : 'Hide',
+                    icon: Icon(
+                      _obscureWebhookSecret ? AppIcons.eye : AppIcons.eyeOff,
+                    ),
+                    onPressed: () => setState(
+                      () => _obscureWebhookSecret = !_obscureWebhookSecret,
+                    ),
+                  ),
                 ),
               ),
             ],

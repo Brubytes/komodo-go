@@ -26,7 +26,6 @@ import 'package:komodo_go/features/builds/data/models/build.dart';
 import 'package:komodo_go/features/builds/presentation/providers/builds_provider.dart';
 import 'package:komodo_go/features/builds/presentation/widgets/build_card.dart';
 import 'package:komodo_go/features/providers/presentation/providers/docker_registry_provider.dart';
-import 'package:komodo_go/features/providers/presentation/providers/git_providers_provider.dart';
 import 'package:komodo_go/features/repos/presentation/providers/repos_provider.dart';
 import 'package:komodo_go/shared/resources/models/resource_kind.dart';
 import 'package:komodo_go/shared/resources/models/resource_metadata.dart';
@@ -107,7 +106,6 @@ class _BuildDetailViewState extends ConsumerState<BuildDetailView>
     final actionsState = ref.watch(buildActionsProvider);
     final buildersAsync = ref.watch(buildersProvider);
     final reposAsync = ref.watch(reposProvider);
-    final gitProvidersAsync = ref.watch(gitProvidersProvider);
     final registriesAsync = ref.watch(dockerRegistryAccountsProvider);
     final build = buildAsync.value;
     final builderId = build?.config.builderId ?? '';
@@ -271,8 +269,6 @@ class _BuildDetailViewState extends ConsumerState<BuildDetailView>
                         builder: (context, build) {
                           final builders = buildersAsync.value ?? const [];
                           final repos = reposAsync.value ?? const [];
-                          final gitProviders =
-                              gitProvidersAsync.value ?? const [];
                           final registries = registriesAsync.value ?? const [];
                           return Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -282,7 +278,6 @@ class _BuildDetailViewState extends ConsumerState<BuildDetailView>
                                 initialConfig: build.config,
                                 builders: builders,
                                 repos: repos,
-                                gitProviders: gitProviders,
                                 registryAccounts: registries,
                                 onDirtyChanged: (dirty) =>
                                     _onDirtyChanged(dirty, build),
@@ -364,7 +359,7 @@ class _BuildDetailViewState extends ConsumerState<BuildDetailView>
         build.config.repo.trim().isNotEmpty ||
         build.config.linkedRepo.trim().isNotEmpty;
     final initial = isRemote
-        ? (build.info.remoteContents ?? build.config.dockerfile)
+        ? (build.info.remoteContents ?? '')
         : build.config.dockerfile;
     final updatedContents = await BuildDockerfileEditorSheet.show(
       context,

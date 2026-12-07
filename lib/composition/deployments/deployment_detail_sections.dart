@@ -850,6 +850,10 @@ class DeploymentConfigEditorContentState
     if (timeoutText.isNotEmpty && int.tryParse(timeoutText) == null) {
       return 'Termination timeout must be an integer.';
     }
+    if (_imageMode == DeploymentImageMode.build &&
+        _buildId.text.trim().isEmpty) {
+      return 'Select a build to link, or switch the image source back to Image.';
+    }
     return null;
   }
 
