@@ -1528,6 +1528,35 @@ class DemoBackend {
         }
         return <String, dynamic>{};
 
+      case 'UpdateProcedure':
+        final id = params['id']?.toString() ?? '';
+        final config = params['config'];
+        final index = _procedures.indexWhere((p) => p['id'] == id);
+        if (index != -1 && config is Map) {
+          final existing = _procedureDetail(id: id);
+          final existingConfig = existing['config'] is Map
+              ? Map<String, dynamic>.from(existing['config'] as Map)
+              : <String, dynamic>{};
+          final mergedConfig = <String, dynamic>{
+            ...existingConfig,
+            ...config.map((k, v) => MapEntry(k.toString(), v)),
+          };
+          final stages = mergedConfig['stages'];
+          final info = _procedures[index]['info'] is Map
+              ? Map<String, dynamic>.from(_procedures[index]['info'] as Map)
+              : <String, dynamic>{};
+          if (stages is List) {
+            info['stages'] = stages.length;
+          }
+          _procedures[index] = <String, dynamic>{
+            ..._procedures[index],
+            'info': info,
+            'config': mergedConfig,
+          };
+          return _procedureDetail(id: id);
+        }
+        return _procedureDetail(id: id);
+
       case 'CreateBuild':
         final name = params['name']?.toString().trim() ?? 'new-build';
         final id = 'build-${DateTime.now().millisecondsSinceEpoch}';
@@ -2903,6 +2932,17 @@ Map<String, dynamic> _procedureListItem({
 Map<String, dynamic> _procedureDetail({required String? id}) {
   final match = id == null ? null : _procedureById(id) ?? _procedureByName(id);
   final procedure = match ?? _procedures.first;
+  final storedConfig = procedure['config'];
+  if (storedConfig is Map) {
+    return <String, dynamic>{
+      'id': procedure['id'],
+      'name': procedure['name'],
+      'description': procedure['description'] ?? 'Routine maintenance',
+      'template': procedure['template'] ?? false,
+      'tags': procedure['tags'] ?? <String>[],
+      'config': storedConfig.map((k, v) => MapEntry(k.toString(), v)),
+    };
+  }
   final stages = _procedureStagesFor(
     id: procedure['id']?.toString(),
     name: procedure['name']?.toString(),

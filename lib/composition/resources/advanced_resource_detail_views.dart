@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:komodo_go/composition/resources/resource_catalog_provider.dart';
 import 'package:komodo_go/composition/resources/resource_manage_actions.dart';
 import 'package:komodo_go/composition/resources/resource_name_resolver_provider.dart';
 import 'package:komodo_go/features/actions/presentation/providers/actions_provider.dart';
@@ -10,6 +11,7 @@ import 'package:komodo_go/features/servers/presentation/providers/servers_provid
 import 'package:komodo_go/features/servers/presentation/views/server_detail_view.dart';
 import 'package:komodo_go/shared/resources/models/resource_kind.dart';
 import 'package:komodo_go/shared/resources/models/resource_metadata.dart';
+import 'package:komodo_go/shared/resources/models/resource_option.dart';
 import 'package:komodo_go/shared/resources/providers/resource_name_resolver_provider.dart';
 
 class AdvancedActionDetailView extends ConsumerWidget {
@@ -65,6 +67,8 @@ class AdvancedProcedureDetailView extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final procedure = ref.watch(procedureDetailProvider(procedureId)).value;
+    final resourceOptions =
+        ref.watch(resourceOptionsProvider).value ?? const <ResourceOption>[];
     return ProviderScope(
       overrides: [
         resourceNameResolverProvider.overrideWith(
@@ -74,6 +78,7 @@ class AdvancedProcedureDetailView extends ConsumerWidget {
       child: ProcedureDetailView(
         procedureId: procedureId,
         procedureName: procedureName,
+        resourceOptions: resourceOptions,
         manageGroups: [
           if (procedure != null)
             buildResourceManageGroup(

@@ -21,6 +21,7 @@ import 'package:komodo_go/core/widgets/menus/komodo_select_menu_field.dart';
 import 'package:komodo_go/features/procedures/data/models/procedure.dart';
 import 'package:komodo_go/features/procedures/presentation/providers/procedures_provider.dart';
 import 'package:komodo_go/features/procedures/presentation/widgets/procedure_stages_timeline.dart';
+import 'package:komodo_go/shared/resources/models/resource_option.dart';
 import 'package:komodo_go/shared/widgets/automation_toggles_block.dart';
 
 /// View displaying detailed procedure information.
@@ -30,6 +31,7 @@ class ProcedureDetailView extends ConsumerStatefulWidget {
     required this.procedureName,
     this.appBarActions = const <Widget>[],
     this.manageGroups = const <DetailActionGroup>[],
+    this.resourceOptions = const <ResourceOption>[],
     super.key,
   });
 
@@ -37,6 +39,7 @@ class ProcedureDetailView extends ConsumerStatefulWidget {
   final String procedureName;
   final List<Widget> appBarActions;
   final List<DetailActionGroup> manageGroups;
+  final List<ResourceOption> resourceOptions;
 
   @override
   ConsumerState<ProcedureDetailView> createState() =>
@@ -51,17 +54,35 @@ class _ProcedureDetailViewState extends ConsumerState<ProcedureDetailView>
   final _outerScrollController = ScrollController();
   final _nestedScrollKey = GlobalKey<NestedScrollViewState>();
   final _configEditorKey = GlobalKey<ProcedureConfigEditorContentState>();
+  final _stagesEditorKey = GlobalKey<ProcedureStagesEditorState>();
   var _configSaveInFlight = false;
   var _pulling = false;
-  var _dirty = false;
+  var _configDirty = false;
+  var _stagesDirty = false;
 
-  void _setDirty(bool dirty) {
-    if (_dirty == dirty) return;
-    _dirty = dirty;
-    // Lets the config EditorHost adopt data it held back while dirty.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) setState(() {});
-    });
+  bool get _dirty => _configDirty || _stagesDirty;
+
+  void _updateDirty({
+    required KomodoProcedure procedure,
+    bool? configDirty,
+    bool? stagesDirty,
+  }) {
+    final nextConfig = configDirty ?? _configDirty;
+    final nextStages = stagesDirty ?? _stagesDirty;
+    final changed = nextConfig != _configDirty || nextStages != _stagesDirty;
+    _configDirty = nextConfig;
+    _stagesDirty = nextStages;
+    syncDirtySnackBar(
+      dirty: _dirty,
+      onDiscard: () => _discardConfig(procedure),
+      onSave: () => _saveConfig(procedure: procedure),
+      saveEnabled: !_configSaveInFlight,
+    );
+    if (changed) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) setState(() {});
+      });
+    }
   }
 
   @override
@@ -235,15 +256,10 @@ class _ProcedureDetailViewState extends ConsumerState<ProcedureDetailView>
                           return ProcedureConfigEditorContent(
                             key: _configEditorKey,
                             initialConfig: procedure.config,
-                            onDirtyChanged: (dirty) {
-                              _setDirty(dirty);
-                              syncDirtySnackBar(
-                                dirty: dirty,
-                                onDiscard: () => _discardConfig(procedure),
-                                onSave: () => _saveConfig(procedure: procedure),
-                                saveEnabled: !_configSaveInFlight,
-                              );
-                            },
+                            onDirtyChanged: (dirty) => _updateDirty(
+                              configDirty: dirty,
+                              procedure: procedure,
+                            ),
                           );
                         },
                       ),
@@ -257,23 +273,27 @@ class _ProcedureDetailViewState extends ConsumerState<ProcedureDetailView>
                       scrollKey: PageStorageKey(
                         'procedure_${widget.procedureId}_stages',
                       ),
-                      child: AsyncContent<KomodoProcedure?>(
+                      child: EditorHost<KomodoProcedure>(
                         value: procedureAsync,
+                        isDirty: () => _stagesDirty,
                         errorTitle: 'Failed to load procedure',
                         onRetry: _reloadProcedure,
                         showProgress: false,
                         showStaleBanner: false,
                         skeletonBuilder: (_) => const DetailTabSkeleton(),
+                        emptyBuilder: (_) => const EmptyStateView.inline(
+                          icon: AppIcons.procedures,
+                          title: 'Procedure not found',
+                        ),
                         builder: (context, procedure) {
-                          if (procedure == null) {
-                            return const EmptyStateView.inline(
-                              icon: AppIcons.procedures,
-                              title: 'Procedure not found',
-                            );
-                          }
-
-                          return ProcedureStagesTimeline(
-                            stages: procedure.config.stages,
+                          return ProcedureStagesEditor(
+                            key: _stagesEditorKey,
+                            initialStages: procedure.config.stages,
+                            resourceOptions: widget.resourceOptions,
+                            onDirtyChanged: (dirty) => _updateDirty(
+                              stagesDirty: dirty,
+                              procedure: procedure,
+                            ),
                           );
                         },
                       ),
@@ -382,14 +402,19 @@ class _ProcedureDetailViewState extends ConsumerState<ProcedureDetailView>
         ref.read(procedureDetailProvider(widget.procedureId)).value ??
         procedure;
     _configEditorKey.currentState?.resetTo(latest.config);
+    _stagesEditorKey.currentState?.resetTo(latest.config.stages);
+    _configDirty = false;
+    _stagesDirty = false;
     hideDirtySnackBar();
+    setState(() {});
   }
 
   Future<void> _saveConfig({required KomodoProcedure procedure}) async {
     if (_configSaveInFlight) return;
 
-    final draft = _configEditorKey.currentState;
-    if (draft == null) {
+    final configDraft = _configEditorKey.currentState;
+    final stagesDraft = _stagesEditorKey.currentState;
+    if (configDraft == null && stagesDraft == null) {
       AppSnackBar.show(
         context,
         'Editor not ready',
@@ -398,7 +423,11 @@ class _ProcedureDetailViewState extends ConsumerState<ProcedureDetailView>
       return;
     }
 
-    final partialConfig = draft.buildPartialConfigParams();
+    final partialConfig = <String, dynamic>{
+      ...?configDraft?.buildPartialConfigParams(),
+      if (stagesDraft?.isDirty ?? false)
+        'stages': stagesDraft!.buildStagesPayload(),
+    };
     if (partialConfig.isEmpty) {
       hideDirtySnackBar();
       return;
@@ -421,6 +450,9 @@ class _ProcedureDetailViewState extends ConsumerState<ProcedureDetailView>
         ..invalidate(proceduresProvider);
 
       _configEditorKey.currentState?.resetTo(updated.config);
+      _stagesEditorKey.currentState?.resetTo(updated.config.stages);
+      _configDirty = false;
+      _stagesDirty = false;
       hideDirtySnackBar();
       AppSnackBar.show(
         context,
@@ -439,10 +471,14 @@ class _ProcedureDetailViewState extends ConsumerState<ProcedureDetailView>
 
     reShowDirtySnackBarIfStillDirty(
       isStillDirty: () {
-        return _configEditorKey.currentState
+        final configStillDirty =
+            _configEditorKey.currentState
                 ?.buildPartialConfigParams()
                 .isNotEmpty ??
             false;
+        final stagesStillDirty =
+            _stagesEditorKey.currentState?.isDirty ?? false;
+        return configStillDirty || stagesStillDirty;
       },
       onDiscard: () => _discardConfig(procedure),
       onSave: () => _saveConfig(procedure: procedure),
