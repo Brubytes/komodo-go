@@ -162,9 +162,9 @@ class ProcedureStagesEditorState extends State<ProcedureStagesEditor> {
       actionLabel: 'Save',
       initialValue: current.name,
     );
-    if (name == null || !mounted) return;
+    if (name == null || !mounted || index >= _stages.length) return;
     _updateStages(() {
-      _stages[index] = current.copyWith(name: name);
+      _stages[index] = _stages[index].copyWith(name: name);
     });
   }
 
@@ -180,7 +180,7 @@ class ProcedureStagesEditorState extends State<ProcedureStagesEditor> {
             '${stage.executions.length == 1 ? 'execution' : 'executions'}?',
         confirmLabel: 'Delete',
       );
-      if (!confirmed || !mounted) return;
+      if (!confirmed || !mounted || index >= _stages.length) return;
     }
     _updateStages(() {
       _stages.removeAt(index);
@@ -207,7 +207,7 @@ class ProcedureStagesEditorState extends State<ProcedureStagesEditor> {
       context,
       resourceOptions: widget.resourceOptions,
     );
-    if (created == null || !mounted) return;
+    if (created == null || !mounted || stageIndex >= _stages.length) return;
     _updateStages(() {
       final stage = _stages[stageIndex];
       _stages[stageIndex] = stage.copyWith(
@@ -224,6 +224,10 @@ class ProcedureStagesEditorState extends State<ProcedureStagesEditor> {
       initial: stage.executions[execIndex],
     );
     if (updated == null || !mounted) return;
+    if (stageIndex >= _stages.length ||
+        execIndex >= _stages[stageIndex].executions.length) {
+      return;
+    }
     _updateStages(() {
       final list = List<EnabledExecution>.from(_stages[stageIndex].executions);
       list[execIndex] = updated;

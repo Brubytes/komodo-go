@@ -120,6 +120,55 @@ class _ProcedureExecutionEditorSheetState
     super.dispose();
   }
 
+  Map<String, dynamic>? _tryDecodeExtra() {
+    final text = _extraParamsController.text.trim();
+    if (text.isEmpty) return <String, dynamic>{};
+    try {
+      final decoded = jsonDecode(text);
+      if (decoded is Map) {
+        return decoded.map((k, v) => MapEntry(k.toString(), v));
+      }
+    } on FormatException {
+      // Leave invalid JSON untouched; _save reports it.
+    }
+    return null;
+  }
+
+  void _writeExtra(Map<String, dynamic> extra) {
+    _extraParamsController.text = extra.isEmpty
+        ? ''
+        : const JsonEncoder.withIndent('  ').convert(extra);
+  }
+
+  void _moveGuidedFieldsIntoExtra(ProcedureExecutionSpec? spec) {
+    if (spec == null) return;
+    final extra = _tryDecodeExtra();
+    if (extra == null) return;
+    final target = _targetController.text.trim();
+    if (spec.targetParamKey != null && target.isNotEmpty) {
+      extra[spec.targetParamKey!] = target;
+    }
+    if (spec.isSleep) {
+      final duration = int.tryParse(_durationMsController.text.trim());
+      if (duration != null) extra['duration_ms'] = duration;
+    }
+    _writeExtra(extra);
+  }
+
+  void _moveExtraIntoGuidedFields(ProcedureExecutionSpec? spec) {
+    if (spec == null) return;
+    final extra = _tryDecodeExtra();
+    if (extra == null) return;
+    final key = spec.targetParamKey;
+    if (key != null && extra.containsKey(key)) {
+      _targetController.text = extra.remove(key)?.toString() ?? '';
+    }
+    if (spec.isSleep && extra.containsKey('duration_ms')) {
+      _durationMsController.text = extra.remove('duration_ms').toString();
+    }
+    _writeExtra(extra);
+  }
+
   ProcedureExecutionSpec? get _currentSpec =>
       _isCustomType ? null : specForExecutionType(_executionType);
 
@@ -171,17 +220,27 @@ class _ProcedureExecutionEditorSheetState
             value: _isCustomType,
             onChanged: (value) {
               setState(() {
-                _isCustomType = value;
                 _error = null;
-                if (!value) {
-                  final existing = specForExecutionType(_executionType);
-                  if (existing == null) {
+                if (value) {
+                  // Carry the guided target/duration into the JSON params so
+                  // they are not lost in custom mode.
+                  _moveGuidedFieldsIntoExtra(_currentSpec);
+                  _customTypeController.text = _executionType;
+                  _isCustomType = true;
+                  _extraExpanded = true;
+                } else {
+                  final typed = specForExecutionType(
+                    _customTypeController.text.trim(),
+                  );
+                  if (typed != null) {
+                    _category = typed.category;
+                    _executionType = typed.type;
+                  } else if (specForExecutionType(_executionType) == null) {
                     _category = ProcedureExecutionCategory.stacks;
                     _executionType = kProcedureExecutionSpecs.first.type;
                   }
-                } else {
-                  _customTypeController.text = _executionType;
-                  _extraExpanded = true;
+                  _isCustomType = false;
+                  _moveExtraIntoGuidedFields(_currentSpec);
                 }
               });
             },
@@ -302,35 +361,44 @@ class _ProcedureExecutionEditorSheetState
             ),
           ],
           const Gap(AppSpacing.sm),
-          Theme(
-            data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
-            child: ExpansionTile(
-              key: const ValueKey('execution_extra_params_tile'),
-              tilePadding: EdgeInsets.zero,
-              childrenPadding: EdgeInsets.zero,
-              initiallyExpanded: _extraExpanded,
-              onExpansionChanged: (value) =>
-                  setState(() => _extraExpanded = value),
-              title: const Text('Additional params (JSON)'),
-              subtitle: const Text(
-                'Optional extra fields such as services, stop_time, or args.',
-              ),
-              children: [
-                const Gap(AppSpacing.xs),
-                TextField(
-                  key: const ValueKey('execution_extra_params_field'),
-                  controller: _extraParamsController,
-                  autocorrect: false,
-                  enableSuggestions: false,
-                  minLines: 3,
-                  maxLines: 8,
-                  style: const TextStyle(fontFamily: 'monospace', fontSize: 13),
-                  decoration: const InputDecoration(
-                    hintText: '{"services": ["web"]}',
-                    alignLabelWithHint: true,
-                  ),
+          KeyedSubtree(
+            // Recreate the tile when custom mode flips so it picks up
+            // [_extraExpanded] as its initial state.
+            key: ValueKey('execution_extra_params_custom_$_isCustomType'),
+            child: Theme(
+              data: Theme.of(context)
+                  .copyWith(dividerColor: Colors.transparent),
+              child: ExpansionTile(
+                key: const ValueKey('execution_extra_params_tile'),
+                tilePadding: EdgeInsets.zero,
+                childrenPadding: EdgeInsets.zero,
+                initiallyExpanded: _extraExpanded,
+                onExpansionChanged: (value) =>
+                    setState(() => _extraExpanded = value),
+                title: const Text('Additional params (JSON)'),
+                subtitle: const Text(
+                  'Optional extra fields such as services, stop_time, or args.',
                 ),
-              ],
+                children: [
+                  const Gap(AppSpacing.xs),
+                  TextField(
+                    key: const ValueKey('execution_extra_params_field'),
+                    controller: _extraParamsController,
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    minLines: 3,
+                    maxLines: 8,
+                    style: const TextStyle(
+                      fontFamily: 'monospace',
+                      fontSize: 13,
+                    ),
+                    decoration: const InputDecoration(
+                      hintText: '{"services": ["web"]}',
+                      alignLabelWithHint: true,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
           if (_error != null) ...[

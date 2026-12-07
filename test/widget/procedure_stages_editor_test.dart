@@ -177,5 +177,44 @@ void main() {
         'enabled': true,
       });
     });
+
+    testWidgets('custom execution type keeps the guided target', (
+      tester,
+    ) async {
+      final editorKey = GlobalKey<ProcedureStagesEditorState>();
+
+      await tester.pumpWidget(
+        wrap(
+          ProcedureStagesEditor(
+            key: editorKey,
+            initialStages: const [ProcedureStage(name: 'Only')],
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey('stage_add_execution_0')));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('execution_target_field')),
+        'stack-9',
+      );
+      await tester.tap(
+        find.byKey(const ValueKey('execution_custom_type_switch')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Add'));
+      await tester.pumpAndSettle();
+
+      final execs =
+          editorKey.currentState!.buildStagesPayload()[0]['executions'] as List;
+      expect(execs.single, {
+        'execution': {
+          'type': 'DeployStack',
+          'params': {'stack': 'stack-9'},
+        },
+        'enabled': true,
+      });
+    });
   });
 }
