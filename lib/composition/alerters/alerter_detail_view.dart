@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:komodo_go/composition/alerters/resource_targets_editor_sheet.dart';
+import 'package:komodo_go/composition/resources/resource_advanced_menu.dart';
 import 'package:komodo_go/composition/resources/resource_catalog_provider.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
 import 'package:komodo_go/core/ui/app_snack_bar.dart';
@@ -18,6 +19,7 @@ import 'package:komodo_go/features/alerters/presentation/views/alerter_detail/al
 import 'package:komodo_go/features/alerters/presentation/views/alerter_detail/alerter_detail_sections.dart';
 import 'package:komodo_go/features/alerters/presentation/views/alerter_detail/maintenance_windows_editor_sheet.dart';
 import 'package:komodo_go/shared/resources/models/resource_kind.dart';
+import 'package:komodo_go/shared/resources/models/resource_metadata.dart';
 import 'package:komodo_go/shared/resources/models/resource_ref.dart';
 import 'package:komodo_go/shared/resources/resource_helpers.dart';
 
@@ -111,6 +113,22 @@ class _AlerterDetailViewState extends ConsumerState<AlerterDetailView>
                       _testAlerter(context, alerterAsync.value!.id),
                     ),
             ),
+            if (alerterAsync.value case final detail?)
+              ResourceAdvancedMenuButton(
+                metadata: ResourceMetadata(
+                  kind: ResourceKind.alerters,
+                  id: detail.id,
+                  name: detail.name,
+                  description: detail.description,
+                  template: detail.template,
+                  tags: detail.tags,
+                ),
+                onMutated: () {
+                  ref
+                    ..invalidate(alerterDetailProvider(widget.alerterIdOrName))
+                    ..invalidate(alertersProvider);
+                },
+              ),
           ],
         ),
         body: AsyncContent<AlerterDetail?>(

@@ -26,7 +26,7 @@ class BuildersEmptyState extends StatelessWidget {
         ),
         const Gap(8),
         Text(
-          'Create and configure builders in the Komodo web interface.',
+          'Tap + to create and configure a new builder.',
           style: Theme.of(context).textTheme.bodyMedium?.copyWith(
             color: scheme.onSurface.withValues(alpha: 0.7),
           ),

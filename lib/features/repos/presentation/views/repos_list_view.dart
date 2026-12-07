@@ -63,6 +63,7 @@ final _reposListConfig = ResourceListConfig<RepoListItem>(
   stateLabelOf: (item) => resourceStateLabel(item.info.state),
   updatedAtOf: (item) => item.info.lastPulledAt,
   batchItemOf: (item) => ResourceBatchItem(id: item.id, name: item.name),
+  onCreate: (context) => context.openDetail('${AppRoutes.repos}/new'),
   cardBuilder: (context, ref, item, displayTags) => RepoCard(
     repo: item,
     displayTags: displayTags,

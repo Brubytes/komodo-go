@@ -48,10 +48,19 @@ class _AlertersViewState extends ConsumerState<AlertersView> {
     final actionsState = ref.watch(alerterActionsProvider);
 
     return Scaffold(
-      appBar: const MainAppBar(
+      appBar: MainAppBar(
         title: 'Alerters',
         icon: AppIcons.notifications,
         centerTitle: true,
+        actions: [
+          IconButton(
+            key: const ValueKey('alerters_create_button'),
+            tooltip: 'Create alerter',
+            icon: const Icon(AppIcons.add),
+            onPressed: () =>
+                context.openDetail('${AppRoutes.komodoAlerters}/new'),
+          ),
+        ],
       ),
       body: Stack(
         children: [
@@ -434,7 +443,7 @@ class _EmptyState extends StatelessWidget {
         ),
         const Gap(8),
         Text(
-          'Create and configure alerters in the Komodo web interface.',
+          'Tap + to create and configure a new alerter.',
           style: Theme.of(context).textTheme.bodyMedium?.copyWith(
             color: scheme.onSurface.withValues(alpha: 0.7),
           ),
