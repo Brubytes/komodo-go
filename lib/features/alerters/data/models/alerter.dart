@@ -9,6 +9,9 @@ sealed class AlerterDetail with _$AlerterDetail {
     required String name,
     required String updatedAt,
     required AlerterConfig config,
+    @Default('') String description,
+    @Default(false) bool template,
+    @Default(<String>[]) List<String> tags,
   }) = _AlerterDetail;
 
   const AlerterDetail._();
@@ -27,6 +30,11 @@ sealed class AlerterDetail with _$AlerterDetail {
             .trim();
     final updatedAt = (json['updated_at'] ?? nestedMap?['updated_at'] ?? '')
         .toString();
+    final description = (json['description'] ?? nestedMap?['description'] ?? '')
+        .toString();
+    final template =
+        _toBool(json['template'] ?? nestedMap?['template']) ?? false;
+    final tags = _readStringList(json['tags'] ?? nestedMap?['tags']);
     final configRaw = json['config'];
     final configMap = configRaw is Map
         ? Map<String, dynamic>.from(configRaw)
@@ -35,6 +43,9 @@ sealed class AlerterDetail with _$AlerterDetail {
       id: id,
       name: name,
       updatedAt: updatedAt,
+      description: description,
+      template: template,
+      tags: tags,
       config: AlerterConfig.fromApiMap(configMap),
     );
   }

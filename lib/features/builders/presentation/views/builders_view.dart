@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-
+import 'package:komodo_go/core/router/app_router.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
 import 'package:komodo_go/core/ui/app_motion.dart';
 import 'package:komodo_go/core/widgets/async/action_busy_overlay.dart';
 import 'package:komodo_go/core/widgets/async/async_content.dart';
 import 'package:komodo_go/core/widgets/async/refresh_helpers.dart';
+import 'package:komodo_go/core/widgets/layout/list_detail_layout.dart';
 import 'package:komodo_go/core/widgets/main_app_bar.dart';
 import 'package:komodo_go/core/widgets/resource_list/resource_card_support.dart';
 import 'package:komodo_go/features/builders/data/models/builder_list_item.dart';
@@ -15,7 +16,10 @@ import 'package:komodo_go/features/builders/presentation/views/builders/builder_
 import 'package:komodo_go/features/builders/presentation/views/builders/builders_view_states.dart';
 
 class BuildersView extends ConsumerStatefulWidget {
-  const BuildersView({super.key});
+  const BuildersView({this.onEditMetadata, this.onCopy, super.key});
+
+  final Future<void> Function(BuilderListItem item)? onEditMetadata;
+  final Future<void> Function(BuilderListItem item)? onCopy;
 
   @override
   ConsumerState<BuildersView> createState() => _BuildersViewState();
@@ -30,10 +34,19 @@ class _BuildersViewState extends ConsumerState<BuildersView> {
     final actionsState = ref.watch(builderActionsProvider);
 
     return Scaffold(
-      appBar: const MainAppBar(
+      appBar: MainAppBar(
         title: 'Builders',
         icon: AppIcons.factory,
         centerTitle: true,
+        actions: [
+          IconButton(
+            key: const ValueKey('builders_create_button'),
+            tooltip: 'Create builder',
+            icon: const Icon(AppIcons.add),
+            onPressed: () =>
+                context.openDetail('${AppRoutes.komodoBuilders}/new'),
+          ),
+        ],
       ),
       body: Stack(
         children: [
@@ -58,7 +71,15 @@ class _BuildersViewState extends ConsumerState<BuildersView> {
                   separatorBuilder: (_, _) => const Gap(12),
                   itemBuilder: (context, index) => _intro.wrap(
                     index,
-                    BuilderTile(item: items[index]),
+                    BuilderTile(
+                      item: items[index],
+                      onEditMetadata: widget.onEditMetadata == null
+                          ? null
+                          : () => widget.onEditMetadata!(items[index]),
+                      onCopy: widget.onCopy == null
+                          ? null
+                          : () => widget.onCopy!(items[index]),
+                    ),
                     id: items[index].id,
                   ),
                 );

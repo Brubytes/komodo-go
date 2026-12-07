@@ -1557,6 +1557,221 @@ class DemoBackend {
         }
         return _procedureDetail(id: id);
 
+      case 'CreateBuild':
+        final name = params['name']?.toString().trim() ?? 'new-build';
+        final id = 'build-${DateTime.now().millisecondsSinceEpoch}';
+        final config = params['config'] is Map
+            ? Map<String, dynamic>.from(params['config'] as Map)
+            : <String, dynamic>{};
+        final created = <String, dynamic>{
+          'id': id,
+          'name': name,
+          'template': false,
+          'tags': <String>[],
+          'description': '',
+          'info': <String, dynamic>{
+            'state': 'Ok',
+            'last_built_at': 0,
+            'version': <String, dynamic>{'major': 0, 'minor': 0, 'patch': 0},
+            'builder_id': config['builder_id']?.toString() ?? '',
+            'repo': config['repo']?.toString() ?? '',
+            'branch': config['branch']?.toString() ?? 'main',
+          },
+          'config': config,
+        };
+        _builds.add(created);
+        return <String, dynamic>{'id': id, 'name': name};
+      case 'CopyBuild':
+        final id = params['id']?.toString() ?? '';
+        final name = params['name']?.toString().trim() ?? 'build-copy';
+        final source = _buildById(id) ?? _builds.first;
+        final copyId = 'build-${DateTime.now().millisecondsSinceEpoch}';
+        _builds.add(<String, dynamic>{
+          ...source,
+          'id': copyId,
+          'name': name,
+          'template': false,
+        });
+        return <String, dynamic>{'id': copyId, 'name': name};
+
+      case 'CreateRepo':
+        final name = params['name']?.toString().trim() ?? 'new-repo';
+        final id = 'repo-${DateTime.now().millisecondsSinceEpoch}';
+        final config = params['config'] is Map
+            ? Map<String, dynamic>.from(params['config'] as Map)
+            : <String, dynamic>{};
+        _repos.add(<String, dynamic>{
+          'id': id,
+          'name': name,
+          'template': false,
+          'tags': <String>[],
+          'description': '',
+          'info': <String, dynamic>{
+            'state': 'Ok',
+            'last_pulled_at': 0,
+            'git_provider': config['git_provider']?.toString() ?? 'github.com',
+            'repo': config['repo']?.toString() ?? '',
+            'branch': config['branch']?.toString() ?? 'main',
+            'repo_link': '',
+          },
+          'config': config,
+        });
+        return <String, dynamic>{'id': id, 'name': name};
+      case 'CopyRepo':
+        final id = params['id']?.toString() ?? '';
+        final name = params['name']?.toString().trim() ?? 'repo-copy';
+        final source = _repoById(id) ?? _repos.first;
+        final copyId = 'repo-${DateTime.now().millisecondsSinceEpoch}';
+        _repos.add(<String, dynamic>{
+          ...source,
+          'id': copyId,
+          'name': name,
+          'template': false,
+        });
+        return <String, dynamic>{'id': copyId, 'name': name};
+
+      case 'CreateResourceSync':
+        final name = params['name']?.toString().trim() ?? 'new-sync';
+        final id = 'sync-${DateTime.now().millisecondsSinceEpoch}';
+        final config = params['config'] is Map
+            ? Map<String, dynamic>.from(params['config'] as Map)
+            : <String, dynamic>{};
+        _syncs.add(<String, dynamic>{
+          'id': id,
+          'name': name,
+          'template': false,
+          'tags': <String>[],
+          'description': '',
+          'info': <String, dynamic>{
+            'state': 'Ok',
+            'last_sync_ts': 0,
+            'git_provider': config['git_provider']?.toString() ?? 'github.com',
+            'repo': config['repo']?.toString() ?? '',
+            'branch': config['branch']?.toString() ?? 'main',
+            'linked_repo': config['linked_repo']?.toString() ?? '',
+            'resource_path': <String>[],
+          },
+          'config': config,
+        });
+        return <String, dynamic>{'id': id, 'name': name};
+      case 'CopyResourceSync':
+        final id = params['id']?.toString() ?? '';
+        final name = params['name']?.toString().trim() ?? 'sync-copy';
+        final source = _syncById(id) ?? _syncs.first;
+        final copyId = 'sync-${DateTime.now().millisecondsSinceEpoch}';
+        _syncs.add(<String, dynamic>{
+          ...source,
+          'id': copyId,
+          'name': name,
+          'template': false,
+        });
+        return <String, dynamic>{'id': copyId, 'name': name};
+
+      case 'CreateAlerter':
+        final name = params['name']?.toString().trim() ?? 'new-alerter';
+        final id = 'alerter-${DateTime.now().millisecondsSinceEpoch}';
+        final config = params['config'] is Map
+            ? Map<String, dynamic>.from(params['config'] as Map)
+            : <String, dynamic>{};
+        final endpoint = config['endpoint'] is Map
+            ? Map<String, dynamic>.from(config['endpoint'] as Map)
+            : <String, dynamic>{};
+        _alerters.add(<String, dynamic>{
+          'id': id,
+          'name': name,
+          'template': false,
+          'tags': <String>[],
+          'description': '',
+          'info': <String, dynamic>{
+            'enabled': config['enabled'] == true,
+            'endpoint_type': endpoint['type']?.toString() ?? 'Custom',
+          },
+          'config': config,
+          'updated_at': DateTime.now().toUtc().toIso8601String(),
+        });
+        return <String, dynamic>{'id': id, 'name': name};
+      case 'CopyAlerter':
+        final id = params['id']?.toString() ?? '';
+        final name = params['name']?.toString().trim() ?? 'alerter-copy';
+        final source = _alerterById(id) ?? _alerters.first;
+        final copyId = 'alerter-${DateTime.now().millisecondsSinceEpoch}';
+        _alerters.add(<String, dynamic>{
+          ...source,
+          'id': copyId,
+          'name': name,
+          'template': false,
+        });
+        return <String, dynamic>{'id': copyId, 'name': name};
+
+      case 'CreateBuilder':
+        final name = params['name']?.toString().trim() ?? 'new-builder';
+        final id = 'builder-${DateTime.now().millisecondsSinceEpoch}';
+        final config = params['config'] is Map
+            ? Map<String, dynamic>.from(params['config'] as Map)
+            : <String, dynamic>{
+                'type': 'Server',
+                'params': <String, dynamic>{},
+              };
+        final bType = config['type']?.toString() ?? 'Server';
+        final bParams = config['params'] is Map
+            ? Map<String, dynamic>.from(config['params'] as Map)
+            : <String, dynamic>{};
+        _builders.add(<String, dynamic>{
+          'id': id,
+          'name': name,
+          'template': false,
+          'tags': <String>[],
+          'description': '',
+          'info': <String, dynamic>{
+            'builder_type': bType,
+            if (bParams['instance_type'] != null)
+              'instance_type': bParams['instance_type'].toString(),
+          },
+          'config': config,
+        });
+        return <String, dynamic>{'id': id, 'name': name};
+      case 'CopyBuilder':
+        final id = params['id']?.toString() ?? '';
+        final name = params['name']?.toString().trim() ?? 'builder-copy';
+        final source = _builderById(id) ?? _builders.first;
+        final copyId = 'builder-${DateTime.now().millisecondsSinceEpoch}';
+        _builders.add(<String, dynamic>{
+          ...source,
+          'id': copyId,
+          'name': name,
+          'template': false,
+        });
+        return <String, dynamic>{'id': copyId, 'name': name};
+
+      case 'UpdateResourceMeta':
+        final target = params['target'];
+        if (target is Map) {
+          final targetType = target['type']?.toString() ?? '';
+          final targetId = target['id']?.toString() ?? '';
+          final list = switch (targetType) {
+            'Build' => _builds,
+            'Repo' => _repos,
+            'ResourceSync' => _syncs,
+            'Alerter' => _alerters,
+            'Builder' => _builders,
+            _ => null,
+          };
+          if (list != null) {
+            final idx = list.indexWhere((e) => e['id'] == targetId);
+            if (idx != -1) {
+              list[idx] = <String, dynamic>{
+                ...list[idx],
+                if (params.containsKey('description'))
+                  'description': params['description'],
+                if (params.containsKey('template'))
+                  'template': params['template'],
+                if (params.containsKey('tags')) 'tags': params['tags'],
+              };
+            }
+          }
+        }
+        return <String, dynamic>{};
+
       case 'CloseAlert':
         final id = params['id']?.toString() ?? '';
         final index = _alerts.indexWhere((a) => a['id'] == id);
@@ -2551,6 +2766,9 @@ Map<String, dynamic> _alerterDetail({required String? id}) {
       'alerter': <String, dynamic>{
         'id': alerter['id'],
         'name': alerter['name'],
+        'description': alerter['description'] ?? '',
+        'template': alerter['template'] ?? false,
+        'tags': alerter['tags'] ?? <String>[],
         'updated_at': alerter['updated_at'] ?? now,
       },
       'updated_at': alerter['updated_at'] ?? now,
@@ -2582,6 +2800,9 @@ Map<String, dynamic> _alerterDetail({required String? id}) {
     'alerter': <String, dynamic>{
       'id': alerter['id'],
       'name': alerter['name'],
+      'description': alerter['description'] ?? '',
+      'template': alerter['template'] ?? false,
+      'tags': alerter['tags'] ?? <String>[],
       'updated_at': now,
     },
     'updated_at': now,

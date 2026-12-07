@@ -24,6 +24,7 @@ const _compositionAllowList = {
   'lib/composition/stacks/stack_updates_tab.dart',
   'lib/composition/alerters/alerter_detail_view.dart',
   'lib/composition/alerters/resource_targets_editor_sheet.dart',
+  'lib/composition/builders/builders_list_view.dart',
   'lib/composition/builds/build_detail_view.dart',
   'lib/composition/builds/build_detail_sections.dart',
   'lib/composition/containers/containers_provider.dart',

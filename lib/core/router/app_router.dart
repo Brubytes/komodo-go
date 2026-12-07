@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:komodo_go/composition/alerters/alerter_detail_view.dart';
+import 'package:komodo_go/composition/builders/builders_list_view.dart';
 import 'package:komodo_go/composition/builds/build_detail_view.dart';
 import 'package:komodo_go/composition/containers/containers_provider.dart';
 import 'package:komodo_go/composition/containers/containers_view.dart';
@@ -40,7 +41,6 @@ import 'package:komodo_go/features/auth/data/models/auth_state.dart';
 import 'package:komodo_go/features/auth/presentation/providers/auth_provider.dart';
 import 'package:komodo_go/features/auth/presentation/views/auth_loading_view.dart';
 import 'package:komodo_go/features/auth/presentation/views/login_view.dart';
-import 'package:komodo_go/features/builders/presentation/views/builders_view.dart';
 import 'package:komodo_go/features/builds/presentation/views/builds_list_view.dart';
 import 'package:komodo_go/features/containers/presentation/views/container_detail_view.dart';
 import 'package:komodo_go/features/notifications/presentation/providers/alerts_provider.dart';
@@ -407,6 +407,7 @@ GoRouter appRouter(Ref ref) {
                     icon: AppIcons.repos,
                     noun: 'repo',
                     fallbackName: 'Repo',
+                    createKind: ResourceKind.repos,
                     list: (selectedId) => ReposListView(selectedId: selectedId),
                     detail: (id, name) =>
                         RepoDetailView(repoId: id, repoName: name),
@@ -416,6 +417,7 @@ GoRouter appRouter(Ref ref) {
                     icon: AppIcons.syncs,
                     noun: 'sync',
                     fallbackName: 'Sync',
+                    createKind: ResourceKind.syncs,
                     list: (selectedId) => SyncsListView(selectedId: selectedId),
                     detail: (id, name) =>
                         SyncDetailView(syncId: id, syncName: name),
@@ -425,6 +427,7 @@ GoRouter appRouter(Ref ref) {
                     icon: AppIcons.builds,
                     noun: 'build',
                     fallbackName: 'Build',
+                    createKind: ResourceKind.builds,
                     list: (selectedId) =>
                         BuildsListView(selectedId: selectedId),
                     detail: (id, name) =>
@@ -605,13 +608,39 @@ GoRouter appRouter(Ref ref) {
                   _settingsRoute(
                     path: 'komodo/builders',
                     location: AppRoutes.komodoBuilders,
-                    page: const BuildersView(),
+                    page: const CompositionBuildersView(),
+                    routes: [
+                      GoRoute(
+                        path: 'new',
+                        pageBuilder: (context, state) => _splitPage(
+                          state,
+                          list: const CompositionBuildersView(),
+                          detail: const ResourceCreationView(
+                            kind: ResourceKind.builders,
+                          ),
+                          icon: AppIcons.factory,
+                          label: 'Select a builder',
+                        ),
+                      ),
+                    ],
                   ),
                   _settingsRoute(
                     path: 'komodo/alerters',
                     location: AppRoutes.komodoAlerters,
                     page: const AlertersView(),
                     routes: [
+                      GoRoute(
+                        path: 'new',
+                        pageBuilder: (context, state) => _splitPage(
+                          state,
+                          list: const AlertersView(),
+                          detail: const ResourceCreationView(
+                            kind: ResourceKind.alerters,
+                          ),
+                          icon: AppIcons.notifications,
+                          label: 'Select an alerter',
+                        ),
+                      ),
                       GoRoute(
                         path: ':id',
                         pageBuilder: (context, state) {
