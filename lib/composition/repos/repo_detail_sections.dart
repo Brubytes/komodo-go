@@ -44,6 +44,12 @@ class RepoConfigEditorContentState extends State<RepoConfigEditorContent> {
   late final TextEditingController _branch;
   late final TextEditingController _commit;
   late final TextEditingController _path;
+  late final TextEditingController _onClonePath;
+  late final TextEditingController _onCloneCommand;
+  late final TextEditingController _onPullPath;
+  late final TextEditingController _onPullCommand;
+  late final TextEditingController _envFilePath;
+  late final TextEditingController _environment;
 
   var _webhookEnabled = false;
   var _gitHttps = false;
@@ -62,6 +68,12 @@ class RepoConfigEditorContentState extends State<RepoConfigEditorContent> {
     _branch = TextEditingController(text: _initial.branch);
     _commit = TextEditingController(text: _initial.commit);
     _path = TextEditingController(text: _initial.path);
+    _onClonePath = TextEditingController(text: _initial.onClone.path);
+    _onCloneCommand = TextEditingController(text: _initial.onClone.command);
+    _onPullPath = TextEditingController(text: _initial.onPull.path);
+    _onPullCommand = TextEditingController(text: _initial.onPull.command);
+    _envFilePath = TextEditingController(text: _initial.envFilePath);
+    _environment = TextEditingController(text: _initial.environment);
 
     _webhookEnabled = _initial.webhookEnabled;
     _gitHttps = _initial.gitHttps;
@@ -76,6 +88,12 @@ class RepoConfigEditorContentState extends State<RepoConfigEditorContent> {
       _branch,
       _commit,
       _path,
+      _onClonePath,
+      _onCloneCommand,
+      _onPullPath,
+      _onPullCommand,
+      _envFilePath,
+      _environment,
     ]) {
       c.addListener(_notifyDirtyIfChanged);
     }
@@ -104,6 +122,12 @@ class RepoConfigEditorContentState extends State<RepoConfigEditorContent> {
       _branch,
       _commit,
       _path,
+      _onClonePath,
+      _onCloneCommand,
+      _onPullPath,
+      _onPullCommand,
+      _envFilePath,
+      _environment,
     ]) {
       c.removeListener(_notifyDirtyIfChanged);
     }
@@ -116,6 +140,12 @@ class RepoConfigEditorContentState extends State<RepoConfigEditorContent> {
     _branch.dispose();
     _commit.dispose();
     _path.dispose();
+    _onClonePath.dispose();
+    _onCloneCommand.dispose();
+    _onPullPath.dispose();
+    _onPullCommand.dispose();
+    _envFilePath.dispose();
+    _environment.dispose();
     super.dispose();
   }
 
@@ -132,6 +162,12 @@ class RepoConfigEditorContentState extends State<RepoConfigEditorContent> {
       _branch.text = config.branch;
       _commit.text = config.commit;
       _path.text = config.path;
+      _onClonePath.text = config.onClone.path;
+      _onCloneCommand.text = config.onClone.command;
+      _onPullPath.text = config.onPull.path;
+      _onPullCommand.text = config.onPull.command;
+      _envFilePath.text = config.envFilePath;
+      _environment.text = config.environment;
 
       _webhookEnabled = config.webhookEnabled;
       _gitHttps = config.gitHttps;
@@ -195,6 +231,33 @@ class RepoConfigEditorContentState extends State<RepoConfigEditorContent> {
       _skipSecretInterp,
       _initial.skipSecretInterp,
     );
+
+    final onClonePath = _onClonePath.text.trim();
+    final onCloneCommand = _onCloneCommand.text;
+    if (onClonePath != _initial.onClone.path ||
+        onCloneCommand != _initial.onClone.command) {
+      params['on_clone'] = <String, dynamic>{
+        'path': onClonePath,
+        'command': onCloneCommand,
+      };
+    }
+
+    final onPullPath = _onPullPath.text.trim();
+    final onPullCommand = _onPullCommand.text;
+    if (onPullPath != _initial.onPull.path ||
+        onPullCommand != _initial.onPull.command) {
+      params['on_pull'] = <String, dynamic>{
+        'path': onPullPath,
+        'command': onPullCommand,
+      };
+    }
+
+    setIfChanged(
+      'env_file_path',
+      _envFilePath.text.trim(),
+      _initial.envFilePath,
+    );
+    setIfChanged('environment', _environment.text, _initial.environment);
 
     return params;
   }
@@ -532,7 +595,137 @@ class RepoConfigEditorContentState extends State<RepoConfigEditorContent> {
             ],
           ),
         ),
+        const Gap(12),
+        DetailSubCard(
+          key: const ValueKey('repo_hooks_card'),
+          title: 'Hooks',
+          icon: AppIcons.bolt,
+          collapsible: true,
+          initiallyExpanded: false,
+          summary: _hooksSummary(),
+          modified: _modified(const ['on_clone', 'on_pull']),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'On clone',
+                style: Theme.of(
+                  context,
+                ).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700),
+              ),
+              const Gap(8),
+              TextFormField(
+                key: const ValueKey('repo_on_clone_path'),
+                controller: _onClonePath,
+                decoration: const InputDecoration(
+                  labelText: 'Working path',
+                  hintText: '.',
+                  prefixIcon: Icon(AppIcons.package),
+                ),
+              ),
+              const Gap(8),
+              TextFormField(
+                key: const ValueKey('repo_on_clone_command'),
+                controller: _onCloneCommand,
+                minLines: 2,
+                maxLines: 5,
+                style: const TextStyle(fontFamily: 'monospace', fontSize: 13),
+                decoration: const InputDecoration(
+                  labelText: 'Command',
+                  hintText: 'Shell command to run after clone',
+                  alignLabelWithHint: true,
+                ),
+              ),
+              const Gap(14),
+              Text(
+                'On pull',
+                style: Theme.of(
+                  context,
+                ).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700),
+              ),
+              const Gap(8),
+              TextFormField(
+                key: const ValueKey('repo_on_pull_path'),
+                controller: _onPullPath,
+                decoration: const InputDecoration(
+                  labelText: 'Working path',
+                  hintText: '.',
+                  prefixIcon: Icon(AppIcons.package),
+                ),
+              ),
+              const Gap(8),
+              TextFormField(
+                key: const ValueKey('repo_on_pull_command'),
+                controller: _onPullCommand,
+                minLines: 2,
+                maxLines: 5,
+                style: const TextStyle(fontFamily: 'monospace', fontSize: 13),
+                decoration: const InputDecoration(
+                  labelText: 'Command',
+                  hintText: 'Shell command to run after pull',
+                  alignLabelWithHint: true,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const Gap(12),
+        DetailSubCard(
+          key: const ValueKey('repo_environment_card'),
+          title: 'Environment',
+          icon: AppIcons.settings,
+          collapsible: true,
+          initiallyExpanded: false,
+          summary: _environmentSummary(),
+          modified: _modified(const ['environment', 'env_file_path']),
+          child: Column(
+            children: [
+              TextFormField(
+                key: const ValueKey('repo_env_file_path'),
+                controller: _envFilePath,
+                decoration: const InputDecoration(
+                  labelText: 'Env file path',
+                  hintText: '.env',
+                  prefixIcon: Icon(AppIcons.package),
+                ),
+              ),
+              const Gap(12),
+              TextFormField(
+                key: const ValueKey('repo_environment_field'),
+                controller: _environment,
+                minLines: 3,
+                maxLines: 10,
+                style: const TextStyle(fontFamily: 'monospace', fontSize: 13),
+                decoration: const InputDecoration(
+                  labelText: 'Environment variables',
+                  hintText: 'KEY=value',
+                  alignLabelWithHint: true,
+                ),
+              ),
+            ],
+          ),
+        ),
       ],
     );
+  }
+
+  String _hooksSummary() {
+    final active = [
+      if (_onCloneCommand.text.trim().isNotEmpty) 'on_clone',
+      if (_onPullCommand.text.trim().isNotEmpty) 'on_pull',
+    ];
+    return active.isEmpty ? 'None' : active.join(' · ');
+  }
+
+  String _environmentSummary() {
+    final lines = _environment.text
+        .split('\n')
+        .map((l) => l.trim())
+        .where((l) => l.isNotEmpty && !l.startsWith('#'))
+        .length;
+    final path = _envFilePath.text.trim();
+    if (lines == 0) return path.isEmpty ? 'Empty' : path;
+    return '$lines ${lines == 1 ? 'var' : 'vars'}'
+        '${path.isNotEmpty ? ' · $path' : ''}';
   }
 }

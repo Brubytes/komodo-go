@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-
+import 'package:komodo_go/core/router/app_router.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
 import 'package:komodo_go/core/ui/app_motion.dart';
 import 'package:komodo_go/core/widgets/async/action_busy_overlay.dart';
@@ -16,10 +16,17 @@ import 'package:komodo_go/features/builders/presentation/views/builders/builder_
 import 'package:komodo_go/features/builders/presentation/views/builders/builders_view_states.dart';
 
 class BuildersView extends ConsumerStatefulWidget {
-  const BuildersView({this.selectedId, super.key});
+  const BuildersView({
+    this.selectedId,
+    this.onEditMetadata,
+    this.onCopy,
+    super.key,
+  });
 
   /// Id of the builder open in the detail pane, highlighted in the list.
   final String? selectedId;
+  final Future<void> Function(BuilderListItem item)? onEditMetadata;
+  final Future<void> Function(BuilderListItem item)? onCopy;
 
   @override
   ConsumerState<BuildersView> createState() => _BuildersViewState();
@@ -34,10 +41,19 @@ class _BuildersViewState extends ConsumerState<BuildersView> {
     final actionsState = ref.watch(builderActionsProvider);
 
     return Scaffold(
-      appBar: const MainAppBar(
+      appBar: MainAppBar(
         title: 'Builders',
         icon: AppIcons.factory,
         centerTitle: true,
+        actions: [
+          IconButton(
+            key: const ValueKey('builders_create_button'),
+            tooltip: 'Create builder',
+            icon: const Icon(AppIcons.add),
+            onPressed: () =>
+                context.openDetail('${AppRoutes.komodoBuilders}/new'),
+          ),
+        ],
       ),
       body: Stack(
         children: [
@@ -64,7 +80,15 @@ class _BuildersViewState extends ConsumerState<BuildersView> {
                     index,
                     SelectionHighlight(
                       selected: items[index].id == widget.selectedId,
-                      child: BuilderTile(item: items[index]),
+                      child: BuilderTile(
+                        item: items[index],
+                        onEditMetadata: widget.onEditMetadata == null
+                            ? null
+                            : () => widget.onEditMetadata!(items[index]),
+                        onCopy: widget.onCopy == null
+                            ? null
+                            : () => widget.onCopy!(items[index]),
+                      ),
                     ),
                     id: items[index].id,
                   ),

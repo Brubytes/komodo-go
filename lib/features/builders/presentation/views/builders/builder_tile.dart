@@ -17,9 +17,16 @@ import 'package:komodo_go/features/builders/presentation/providers/builders_prov
 import 'package:komodo_go/features/builders/presentation/views/builders/builder_config_editor_sheet.dart';
 
 class BuilderTile extends ConsumerWidget {
-  const BuilderTile({required this.item, super.key});
+  const BuilderTile({
+    required this.item,
+    this.onEditMetadata,
+    this.onCopy,
+    super.key,
+  });
 
   final BuilderListItem item;
+  final Future<void> Function()? onEditMetadata;
+  final Future<void> Function()? onCopy;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -58,6 +65,18 @@ class BuilderTile extends ConsumerWidget {
               icon: AppIcons.edit,
               onSelected: () => unawaited(_editConfig(context, ref)),
             ),
+            if (onEditMetadata != null)
+              DetailActionItem(
+                label: 'Edit metadata',
+                icon: AppIcons.tag,
+                onSelected: () => unawaited(onEditMetadata!()),
+              ),
+            if (onCopy != null)
+              DetailActionItem(
+                label: 'Copy builder',
+                icon: AppIcons.copy,
+                onSelected: () => unawaited(onCopy!()),
+              ),
             DetailActionItem(
               label: 'Delete',
               icon: AppIcons.delete,
