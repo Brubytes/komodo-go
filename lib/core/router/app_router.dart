@@ -843,10 +843,17 @@ class _MainShellState extends ConsumerState<MainShell> {
             : 0.0;
 
         // The strip is the rail's; screens must not pad for it again.
-        final content = MediaQuery.removePadding(
-          context: context,
-          removeLeft: railInStrip && !stripOnRight,
-          removeRight: railInStrip && stripOnRight,
+        // `media` is read above the Scaffold, so it still carries the
+        // keyboard inset the Scaffold already resizes its body for; drop it
+        // or every screen with its own Scaffold shrinks for the keyboard
+        // twice (e.g. the log search field gets squeezed out of sight).
+        final content = MediaQuery(
+          data: media
+              .removePadding(
+                removeLeft: railInStrip && !stripOnRight,
+                removeRight: railInStrip && stripOnRight,
+              )
+              .removeViewInsets(removeBottom: true),
           child: KeyedSubtree(key: _shellKey, child: _shell),
         );
 
