@@ -7,6 +7,7 @@ import 'package:komodo_go/composition/builds/build_detail_sections.dart';
 import 'package:komodo_go/composition/deployments/deployment_detail_sections.dart';
 import 'package:komodo_go/composition/resources/resource_manage_actions.dart';
 import 'package:komodo_go/core/error/failures.dart';
+import 'package:komodo_go/core/providers/dio_provider.dart';
 import 'package:komodo_go/core/router/app_router.dart';
 import 'package:komodo_go/core/router/polling_route_aware_state.dart';
 import 'package:komodo_go/core/router/resource_routes.dart';
@@ -247,6 +248,9 @@ class _DeploymentDetailViewState
                             DeploymentActionBar(
                               deployment: deployment,
                               onAction: _handleAction,
+                              canCancelDeploy: ref
+                                  .watch(komodoApiCapabilitiesProvider)
+                                  .isAtLeastV24,
                               manageGroup: buildResourceManageGroup(
                                 context: context,
                                 ref: ref,
@@ -571,6 +575,18 @@ class _DeploymentDetailViewState
       if (!confirmed || !mounted) return;
     }
 
+    if (action == DeploymentAction.cancelDeploy) {
+      final confirmed = await confirmDestructive(
+        context,
+        title: 'Cancel deploy of $name?',
+        message:
+            'The deploy stops where it is. If the old container was already '
+            'removed, "$name" stays down until the next deploy. Continue?',
+        confirmLabel: 'Cancel deploy',
+      );
+      if (!confirmed || !mounted) return;
+    }
+
     if (action == DeploymentAction.destroy) {
       final confirmed = await confirmDestructive(
         context,
@@ -589,6 +605,7 @@ class _DeploymentDetailViewState
       DeploymentAction.unpause => actions.unpause(deploymentId),
       DeploymentAction.destroy => actions.destroy(deploymentId),
       DeploymentAction.deploy => actions.deploy(deploymentId),
+      DeploymentAction.cancelDeploy => actions.cancelDeploy(deploymentId),
       DeploymentAction.pullImages => actions.pullImages(deploymentId),
       DeploymentAction.checkUpdates => Future<bool>.syncValue(false),
     };

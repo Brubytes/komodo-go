@@ -146,6 +146,7 @@ Future<void> _handleDeploymentAction(
   final success = await switch (action) {
     DeploymentAction.checkUpdates => Future<bool>.syncValue(false),
     DeploymentAction.deploy => actions.deploy(deploymentId),
+    DeploymentAction.cancelDeploy => actions.cancelDeploy(deploymentId),
     DeploymentAction.pullImages => actions.pullImages(deploymentId),
     DeploymentAction.start => actions.start(deploymentId),
     DeploymentAction.stop => actions.stop(deploymentId),

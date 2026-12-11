@@ -25,6 +25,7 @@ class StackConfigEditorContent extends StatefulWidget {
     this.repos = const [],
     this.registryAccounts = const [],
     this.onDirtyChanged,
+    this.showKomodo24Options = false,
     super.key,
   });
 
@@ -35,6 +36,10 @@ class StackConfigEditorContent extends StatefulWidget {
   final List<RepoListItem> repos;
   final List<DockerRegistryAccount> registryAccounts;
   final ValueChanged<bool>? onDirtyChanged;
+
+  /// Show the options added in Komodo Core 2.4 (force recreate, unhealthy
+  /// alerts). Older Cores don't know these fields.
+  final bool showKomodo24Options;
 
   @override
   State<StackConfigEditorContent> createState() =>
@@ -86,9 +91,11 @@ class StackConfigEditorContentState extends State<StackConfigEditorContent> {
   late bool _autoUpdate;
   late bool _pollForUpdates;
   late bool _sendAlerts;
+  late bool _sendUnhealthyAlerts;
 
   late bool _runBuild;
   late bool _destroyBeforeDeploy;
+  late bool _forceRecreate;
   late bool _skipSecretInterp;
 
   late bool _reclone;
@@ -150,9 +157,11 @@ class StackConfigEditorContentState extends State<StackConfigEditorContent> {
     _autoUpdate = _initial.autoUpdate;
     _pollForUpdates = _initial.pollForUpdates;
     _sendAlerts = _initial.sendAlerts;
+    _sendUnhealthyAlerts = _initial.sendUnhealthyAlerts;
 
     _runBuild = _initial.runBuild;
     _destroyBeforeDeploy = _initial.destroyBeforeDeploy;
+    _forceRecreate = _initial.forceRecreate;
     _skipSecretInterp = _initial.skipSecretInterp;
 
     _reclone = _initial.reclone;
@@ -434,9 +443,11 @@ class StackConfigEditorContentState extends State<StackConfigEditorContent> {
       _autoUpdate = config.autoUpdate;
       _pollForUpdates = config.pollForUpdates;
       _sendAlerts = config.sendAlerts;
+      _sendUnhealthyAlerts = config.sendUnhealthyAlerts;
 
       _runBuild = config.runBuild;
       _destroyBeforeDeploy = config.destroyBeforeDeploy;
+      _forceRecreate = config.forceRecreate;
       _skipSecretInterp = config.skipSecretInterp;
 
       _reclone = config.reclone;
@@ -596,6 +607,12 @@ class StackConfigEditorContentState extends State<StackConfigEditorContent> {
     setIfChanged('auto_update', _autoUpdate, _initial.autoUpdate);
     setIfChanged('poll_for_updates', _pollForUpdates, _initial.pollForUpdates);
     setIfChanged('send_alerts', _sendAlerts, _initial.sendAlerts);
+    setIfChanged(
+      'send_unhealthy_alerts',
+      _sendUnhealthyAlerts,
+      _initial.sendUnhealthyAlerts,
+    );
+    setIfChanged('force_recreate', _forceRecreate, _initial.forceRecreate);
 
     setIfChanged(
       'destroy_before_deploy',
@@ -768,6 +785,7 @@ class StackConfigEditorContentState extends State<StackConfigEditorContent> {
       if (_autoPull) 'Pre-pull',
       if (_runBuild) 'Pre-build',
       if (_destroyBeforeDeploy) 'Destroy before deploy',
+      if (widget.showKomodo24Options && _forceRecreate) 'Force recreate',
       if (_registryAccount.text.trim().isNotEmpty) 'Registry',
       if (_extraArgControllers.any((c) => c.text.trim().isNotEmpty))
         'Extra args',
@@ -1387,6 +1405,7 @@ class StackConfigEditorContentState extends State<StackConfigEditorContent> {
             'auto_update',
             'poll_for_updates',
             'send_alerts',
+            'send_unhealthy_alerts',
           ]),
           icon: AppIcons.refresh,
           child: Column(
@@ -1422,6 +1441,20 @@ class StackConfigEditorContentState extends State<StackConfigEditorContent> {
                   _notifyDirtyIfChanged();
                 },
               ),
+              if (widget.showKomodo24Options)
+                SwitchListTile.adaptive(
+                  key: const ValueKey('stack_cfg_send_unhealthy_alerts'),
+                  contentPadding: EdgeInsets.zero,
+                  value: _sendUnhealthyAlerts,
+                  title: const Text('Send unhealthy alerts'),
+                  subtitle: const Text(
+                    "Alert when a service's container fails its healthcheck.",
+                  ),
+                  onChanged: (v) {
+                    setState(() => _sendUnhealthyAlerts = v);
+                    _notifyDirtyIfChanged();
+                  },
+                ),
             ],
           ),
         ),
@@ -1672,6 +1705,7 @@ class StackConfigEditorContentState extends State<StackConfigEditorContent> {
             'auto_pull',
             'run_build',
             'destroy_before_deploy',
+            'force_recreate',
             'registry_account',
             'extra_args',
             'build_extra_args',
@@ -1740,6 +1774,20 @@ class StackConfigEditorContentState extends State<StackConfigEditorContent> {
                   _notifyDirtyIfChanged();
                 },
               ),
+              if (widget.showKomodo24Options)
+                SwitchListTile.adaptive(
+                  key: const ValueKey('stack_cfg_force_recreate'),
+                  contentPadding: EdgeInsets.zero,
+                  value: _forceRecreate,
+                  title: const Text('Force recreate'),
+                  subtitle: const Text(
+                    'Recreate all containers on deploy, even unchanged ones.',
+                  ),
+                  onChanged: (v) {
+                    setState(() => _forceRecreate = v);
+                    _notifyDirtyIfChanged();
+                  },
+                ),
               const Gap(AppSpacing.md),
               Align(
                 alignment: Alignment.centerLeft,

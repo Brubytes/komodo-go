@@ -13,6 +13,7 @@ import 'package:komodo_go/core/widgets/resource_list/resource_card_support.dart'
 import 'package:komodo_go/core/widgets/surfaces/app_card_surface.dart';
 import 'package:komodo_go/features/containers/data/models/container.dart';
 import 'package:komodo_go/features/containers/presentation/widgets/container_card_parts.dart';
+import 'package:komodo_go/shared/docker/container_health.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Card widget displaying container information.
@@ -182,7 +183,19 @@ class ContainerCard extends StatelessWidget {
 ResourceStatusSpec containerStatusSpec(ContainerListItem container) {
   final state = container.state;
   final (label, tone, icon) = switch (state) {
-    ContainerState.running => ('Running', PillTone.success, AppIcons.ok),
+    ContainerState.running => switch (container.health) {
+      ContainerHealth.unhealthy => (
+        'Unhealthy',
+        PillTone.alert,
+        AppIcons.error,
+      ),
+      ContainerHealth.starting => (
+        'Starting',
+        PillTone.warning,
+        AppIcons.loading,
+      ),
+      _ => ('Running', PillTone.success, AppIcons.ok),
+    },
     ContainerState.dead => ('Dead', PillTone.alert, AppIcons.canceled),
     ContainerState.restarting => (
       'Restarting',

@@ -9,6 +9,7 @@ import 'package:komodo_go/composition/stacks/stack_updates_tab.dart';
 import 'package:komodo_go/core/async/async_value_x.dart';
 import 'package:komodo_go/core/error/failures.dart';
 import 'package:komodo_go/core/providers/core_info_provider.dart';
+import 'package:komodo_go/core/providers/dio_provider.dart';
 import 'package:komodo_go/core/router/app_router.dart';
 import 'package:komodo_go/core/router/polling_route_aware_state.dart';
 import 'package:komodo_go/core/router/resource_routes.dart';
@@ -256,6 +257,9 @@ class _StackDetailViewState extends PollingRouteAwareState<StackDetailView>
                                 const Gap(AppSpacing.md),
                                 StackActionBar(
                                   state: listItem?.info.state,
+                                  canCancelDeploy: ref
+                                      .watch(komodoApiCapabilitiesProvider)
+                                      .isAtLeastV24,
                                   needsDeploy: stackNeedsDeploy(
                                     stack: stack,
                                     listItem: listItem,
@@ -400,6 +404,9 @@ class _StackDetailViewState extends PollingRouteAwareState<StackDetailView>
                               registryAccounts: registryAccounts,
                               onDirtyChanged: (dirty) =>
                                   _onDirtyChanged(config: dirty),
+                              showKomodo24Options: ref
+                                  .watch(komodoApiCapabilitiesProvider)
+                                  .isAtLeastV24,
                             ),
                             AppExpand(
                               expanded: _shouldShowInfo(stack),
@@ -623,6 +630,18 @@ class _StackDetailViewState extends PollingRouteAwareState<StackDetailView>
       );
       if (!confirmed || !mounted) return;
     }
+    if (action == StackAction.cancelDeploy) {
+      final confirmed = await confirmDestructive(
+        context,
+        title: 'Cancel deploy of $name?',
+        message:
+            'The deploy stops where it is: services it already replaced run '
+            'the new version, others keep their old containers or stay '
+            'down. Continue?',
+        confirmLabel: 'Cancel deploy',
+      );
+      if (!confirmed || !mounted) return;
+    }
     if (action == StackAction.destroy) {
       final confirmed = await confirmDestructive(
         context,
@@ -640,6 +659,7 @@ class _StackDetailViewState extends PollingRouteAwareState<StackDetailView>
       StackAction.refreshCache => Future<bool>.syncValue(false),
       StackAction.deployIfChanged => actions.deployIfChanged(stackId),
       StackAction.redeploy => actions.deploy(stackId),
+      StackAction.cancelDeploy => actions.cancelDeploy(stackId),
       StackAction.pullImages => actions.pullImages(stackId),
       StackAction.restart => actions.restart(stackId),
       StackAction.pause => actions.pause(stackId),

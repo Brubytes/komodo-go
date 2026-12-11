@@ -278,6 +278,9 @@ class StackActions extends _$StackActions {
     (repo) => repo.destroyStack(stackIdOrName, services: services),
   );
 
+  Future<bool> cancelDeploy(String stackIdOrName) =>
+      _executeAction((repo) => repo.cancelStackDeploy(stackIdOrName));
+
   Future<bool> runService({
     required String stackIdOrName,
     required String service,

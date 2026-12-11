@@ -17,8 +17,13 @@ class StackActionBar extends StatelessWidget {
     required this.onAction,
     this.manageGroup,
     this.busy = false,
+    this.canCancelDeploy = false,
     super.key,
   });
+
+  /// Whether Core supports canceling a deploy (Komodo 2.4+). The Cancel
+  /// button only shows while a deploy is in progress.
+  final bool canCancelDeploy;
 
   final StackState? state;
 
@@ -90,6 +95,13 @@ class StackActionBar extends StatelessWidget {
     return DetailActionBar(
       padding: const EdgeInsets.only(bottom: AppSpacing.md),
       primary: primary,
+      secondary: canCancelDeploy && state == StackState.deploying
+          ? DetailActionButton(
+              label: 'Cancel deploy',
+              icon: AppIcons.canceled,
+              onPressed: call(StackAction.cancelDeploy),
+            )
+          : null,
       moreGroups: [
         ...resourceMenuGroups(
           lifecycle: lifecycle,

@@ -33,6 +33,7 @@ class UpdateListItem {
     required this.version,
     required this.otherData,
     this.target,
+    this.noOp = false,
   });
 
   factory UpdateListItem.fromJson(Map<String, dynamic> json) {
@@ -48,6 +49,7 @@ class UpdateListItem {
       status: updateStatusFromJson(json['status'], success: success),
       version: SemanticVersion.fromJson(json['version']),
       otherData: (json['other_data'] as String?) ?? '',
+      noOp: json['no_op'] == true,
     );
   }
 
@@ -61,6 +63,10 @@ class UpdateListItem {
   final UpdateStatus status;
   final SemanticVersion version;
   final String otherData;
+
+  /// The run found nothing to do (Komodo 2.4+), eg. a `DeployStackIfChanged`
+  /// that detected no changes.
+  final bool noOp;
 
   DateTime get timestamp => _unixToDateTime(startTs);
 }
