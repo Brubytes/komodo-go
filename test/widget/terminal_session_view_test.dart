@@ -1,12 +1,12 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:komodo_go/features/terminals/data/models/terminal_models.dart';
 import 'package:komodo_go/features/terminals/data/services/komodo_terminal_socket.dart';
 import 'package:komodo_go/features/terminals/presentation/providers/terminals_provider.dart';
 import 'package:komodo_go/features/terminals/presentation/views/terminal_session_view.dart';
+import 'package:material_ui/material_ui.dart';
 
 class _FakeTerminalConnection implements TerminalConnection {
   final _output = StreamController<String>.broadcast();

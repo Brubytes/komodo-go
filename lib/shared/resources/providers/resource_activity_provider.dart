@@ -54,7 +54,7 @@ final Provider<int> Function(ActivityScope) resourceScopeActivityProvider =
           (activity) => activity.versionOf(scope),
         ),
       ),
-    );
+    ).call;
 
 /// Counter that changes on every pulse (activity feeds).
 final Provider<int> resourceAnyActivityProvider = Provider<int>(

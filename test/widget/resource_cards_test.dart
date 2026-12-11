@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:komodo_go/composition/containers/containers_provider.dart';
 import 'package:komodo_go/core/widgets/detail/detail_pills.dart';
@@ -7,6 +6,7 @@ import 'package:komodo_go/features/containers/presentation/widgets/container_car
 import 'package:komodo_go/features/containers/presentation/widgets/container_card_parts.dart';
 import 'package:komodo_go/features/stacks/data/models/stack.dart';
 import 'package:komodo_go/features/stacks/presentation/widgets/stack_card.dart';
+import 'package:material_ui/material_ui.dart';
 
 Widget _wrap(Widget child) => MaterialApp(
   home: Scaffold(body: SingleChildScrollView(child: child)),

@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:komodo_go/core/widgets/loading/app_skeleton.dart';
+import 'package:material_ui/material_ui.dart';
 
 class AuthLoadingView extends StatelessWidget {
   const AuthLoadingView({super.key});

@@ -1,5 +1,4 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
@@ -24,6 +23,7 @@ import 'package:komodo_go/shared/resources/models/resource_list_config.dart';
 import 'package:komodo_go/shared/resources/providers/resource_filters_provider.dart';
 import 'package:komodo_go/shared/resources/resource_list_filtering.dart';
 import 'package:komodo_go/shared/resources/resource_sorting.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Generic list screen for Komodo resources.
 class ResourceListView<T> extends ConsumerStatefulWidget {

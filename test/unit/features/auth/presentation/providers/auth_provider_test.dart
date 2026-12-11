@@ -61,7 +61,7 @@ void main() {
       if (throwOnSecureRead) {
         throw Exception('Secure storage unavailable');
       }
-      return Future<String?>.value(
+      return Future<String?>.syncValue(
         secureValues[invocation.namedArguments[#key] as String],
       );
     });

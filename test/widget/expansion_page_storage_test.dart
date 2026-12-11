@@ -1,6 +1,6 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:komodo_go/core/widgets/detail/isolated_expansion_tile.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Regression: an ExpansionTile without its own PageStorageKey computes the
 /// same PageStorage identifier as an ancestor scrollable keyed with a

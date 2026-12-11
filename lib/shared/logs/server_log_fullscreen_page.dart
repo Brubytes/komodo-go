@@ -1,9 +1,9 @@
-import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
 import 'package:komodo_go/shared/logs/server_log_controller.dart';
 import 'package:komodo_go/shared/logs/widgets/server_log_toolbar.dart';
 import 'package:komodo_go/shared/logs/widgets/server_log_viewer.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Full-screen log reader sharing the inline explorer's controller, so
 /// search, filters and refresh state carry over in both directions.

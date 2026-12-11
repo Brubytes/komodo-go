@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -26,6 +25,7 @@ import 'package:komodo_go/features/actions/data/models/action.dart';
 import 'package:komodo_go/features/actions/presentation/providers/actions_provider.dart';
 import 'package:komodo_go/features/actions/presentation/utils/action_args_parser.dart';
 import 'package:komodo_go/shared/widgets/automation_toggles_block.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:syntax_highlight/syntax_highlight.dart';
 
 /// View displaying detailed action information.

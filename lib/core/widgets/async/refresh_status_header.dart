@@ -1,10 +1,10 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:komodo_go/core/async/async_value_x.dart';
 import 'package:komodo_go/core/widgets/async/refresh_progress_bar.dart';
 import 'package:komodo_go/core/widgets/async/stale_data_banner.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Background-refresh feedback for a list that keeps its content on screen:
 /// the thin [RefreshProgressBar] (hidden while [pulling]) followed by a

@@ -1,9 +1,8 @@
-import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
-
 import 'package:komodo_go/core/theme/app_tokens.dart';
 import 'package:komodo_go/core/widgets/detail/detail_pills.dart';
 import 'package:komodo_go/core/widgets/layout/list_detail_layout.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Status line shown under a detail page title: a colored dot plus label,
 /// e.g. "Running · 2 services" or "Ok · built 5m ago".

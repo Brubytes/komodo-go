@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart' hide Tags;
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:komodo_go/core/widgets/resource_list/resource_list_view.dart';
@@ -7,6 +6,7 @@ import 'package:komodo_go/features/repos/presentation/providers/repos_provider.d
 import 'package:komodo_go/features/repos/presentation/views/repos_list_view.dart';
 import 'package:komodo_go/features/tags/data/models/tag.dart';
 import 'package:komodo_go/features/tags/presentation/providers/tags_provider.dart';
+import 'package:material_ui/material_ui.dart';
 
 class _TestRepos extends Repos {
   _TestRepos(this._repos);

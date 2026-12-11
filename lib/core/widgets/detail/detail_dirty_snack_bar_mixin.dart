@@ -1,11 +1,11 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:komodo_go/core/review/app_review_provider.dart';
 import 'package:komodo_go/core/review/app_review_service.dart';
 import 'package:komodo_go/core/ui/app_motion.dart';
 import 'package:komodo_go/core/widgets/detail/detail_unsaved_changes.dart';
+import 'package:material_ui/material_ui.dart';
 
 mixin DetailDirtySnackBarMixin<T extends StatefulWidget> on State<T> {
   ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? _dirtySnackBar;

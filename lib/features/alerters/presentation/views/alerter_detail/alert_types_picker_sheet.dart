@@ -1,8 +1,8 @@
-import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
 import 'package:komodo_go/core/widgets/detail/detail_surface.dart';
 import 'package:komodo_go/core/widgets/sheets/editor_sheet_scaffold.dart';
+import 'package:material_ui/material_ui.dart';
 
 class AlertTypesPickerSheet extends StatefulWidget {
   const AlertTypesPickerSheet({required this.initial, super.key});

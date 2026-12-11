@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -40,6 +39,7 @@ import 'package:komodo_go/features/tags/presentation/providers/tags_provider.dar
 import 'package:komodo_go/shared/logs/server_log_explorer.dart';
 import 'package:komodo_go/shared/resources/models/resource_kind.dart';
 import 'package:komodo_go/shared/resources/models/resource_metadata.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// View displaying detailed stack information.
 class StackDetailView extends ConsumerStatefulWidget {
@@ -636,8 +636,8 @@ class _StackDetailViewState extends PollingRouteAwareState<StackDetailView>
     }
 
     final success = await switch (action) {
-      StackAction.checkUpdates => Future<bool>.value(false),
-      StackAction.refreshCache => Future<bool>.value(false),
+      StackAction.checkUpdates => Future<bool>.syncValue(false),
+      StackAction.refreshCache => Future<bool>.syncValue(false),
       StackAction.deployIfChanged => actions.deployIfChanged(stackId),
       StackAction.redeploy => actions.deploy(stackId),
       StackAction.pullImages => actions.pullImages(stackId),
@@ -717,7 +717,7 @@ class _StackDetailViewState extends PollingRouteAwareState<StackDetailView>
         stackId,
         services: services,
       ),
-      StackServiceAction.run => Future<bool>.value(false),
+      StackServiceAction.run => Future<bool>.syncValue(false),
     };
     if (!mounted) return;
     _showStackActionResult(success: success);

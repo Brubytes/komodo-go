@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:komodo_go/core/network/network_status.dart';
@@ -12,6 +11,7 @@ import 'package:komodo_go/shared/logs/server_log_controller.dart';
 import 'package:komodo_go/shared/logs/server_log_fullscreen_page.dart';
 import 'package:komodo_go/shared/logs/widgets/server_log_toolbar.dart';
 import 'package:komodo_go/shared/logs/widgets/server_log_viewer.dart';
+import 'package:material_ui/material_ui.dart';
 
 export 'package:komodo_go/shared/logs/server_log_controller.dart'
     show ServerLogLoader;

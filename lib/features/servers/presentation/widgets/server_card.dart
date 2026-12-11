@@ -1,9 +1,9 @@
-import 'package:flutter/material.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
 import 'package:komodo_go/core/widgets/detail/detail_pills.dart';
 import 'package:komodo_go/core/widgets/resource_list/resource_card.dart';
 import 'package:komodo_go/core/widgets/resource_list/resource_card_support.dart';
 import 'package:komodo_go/features/servers/data/models/server.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Card widget displaying server information.
 class ServerCard extends StatelessWidget {

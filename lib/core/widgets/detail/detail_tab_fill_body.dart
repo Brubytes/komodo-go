@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Tab body that fills the available height (e.g. a log viewer) inside a
 /// `DetailTabScaffold`, leaving room for the pinned tab bar.

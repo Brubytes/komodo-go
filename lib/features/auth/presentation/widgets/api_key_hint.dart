@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:komodo_go/core/theme/app_tokens.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Short "where to get the API key/secret" hint shown on connection forms.
 class ApiKeyHint extends StatelessWidget {

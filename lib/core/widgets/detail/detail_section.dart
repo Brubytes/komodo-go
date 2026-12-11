@@ -1,7 +1,6 @@
-import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
-
 import 'package:komodo_go/core/widgets/detail/detail_surface.dart';
+import 'package:material_ui/material_ui.dart';
 
 class DetailSection extends StatelessWidget {
   const DetailSection({

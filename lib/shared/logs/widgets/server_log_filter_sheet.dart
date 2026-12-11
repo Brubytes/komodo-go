@@ -1,12 +1,12 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
 import 'package:komodo_go/core/ui/app_motion.dart';
 import 'package:komodo_go/core/widgets/segmented/app_segmented_control.dart';
 import 'package:komodo_go/shared/logs/server_log.dart';
 import 'package:komodo_go/shared/logs/server_log_controller.dart';
+import 'package:material_ui/material_ui.dart';
 
 Future<void> showServerLogFilterSheet(
   BuildContext context, {

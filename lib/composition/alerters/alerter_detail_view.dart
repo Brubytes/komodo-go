@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:komodo_go/composition/alerters/resource_targets_editor_sheet.dart';
@@ -22,6 +21,7 @@ import 'package:komodo_go/shared/resources/models/resource_kind.dart';
 import 'package:komodo_go/shared/resources/models/resource_metadata.dart';
 import 'package:komodo_go/shared/resources/models/resource_ref.dart';
 import 'package:komodo_go/shared/resources/resource_helpers.dart';
+import 'package:material_ui/material_ui.dart';
 
 class AlerterDetailView extends ConsumerStatefulWidget {
   const AlerterDetailView({required this.alerterIdOrName, super.key});

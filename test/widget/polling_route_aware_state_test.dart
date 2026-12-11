@@ -1,7 +1,7 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:komodo_go/core/router/polling_route_aware_state.dart';
+import 'package:material_ui/material_ui.dart';
 
 class _TestPollingWidget extends ConsumerStatefulWidget {
   const _TestPollingWidget();

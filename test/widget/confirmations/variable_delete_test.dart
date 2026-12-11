@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -6,6 +5,7 @@ import 'package:komodo_go/features/variables/data/models/variable.dart';
 import 'package:komodo_go/features/variables/data/repositories/variable_repository.dart';
 import 'package:komodo_go/features/variables/presentation/providers/variables_provider.dart';
 import 'package:komodo_go/features/variables/presentation/views/variables_view.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
 
 class _MockVariableRepository extends Mock implements VariableRepository;

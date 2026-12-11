@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:komodo_go/composition/resources/resource_advanced_menu.dart';
 import 'package:komodo_go/core/error/failures.dart';
@@ -9,6 +8,7 @@ import 'package:komodo_go/features/builders/presentation/views/builders_view.dar
 import 'package:komodo_go/shared/resources/data/resource_management_repository.dart';
 import 'package:komodo_go/shared/resources/models/resource_kind.dart';
 import 'package:komodo_go/shared/resources/models/resource_metadata.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Composition wrapper for [BuildersView] that wires metadata editing and
 /// copy operations through [ResourceMetadataEditorSheet] and

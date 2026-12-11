@@ -1,8 +1,7 @@
-import 'package:flutter/material.dart';
-
 import 'package:komodo_go/core/ui/app_icons.dart';
 import 'package:komodo_go/core/widgets/detail/literal_code_editor.dart';
 import 'package:komodo_go/core/widgets/surfaces/app_card_surface.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:syntax_highlight/syntax_highlight.dart';
 
 /// A code editor surface with line numbers and syntax highlighting.

@@ -1,8 +1,8 @@
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:komodo_go/core/theme/app_page_transitions.dart';
 import 'package:komodo_go/core/ui/app_motion.dart';
+import 'package:material_ui/material_ui.dart';
 
 Widget _host(Widget child, {bool reduced = false}) {
   return MaterialApp(

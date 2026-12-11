@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart' hide Actions;
 import 'package:flutter_test/flutter_test.dart' hide Tags;
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:komodo_go/core/widgets/resource_list/resource_list_view.dart';
@@ -7,6 +6,7 @@ import 'package:komodo_go/features/actions/presentation/providers/actions_provid
 import 'package:komodo_go/features/actions/presentation/views/actions_list_view.dart';
 import 'package:komodo_go/features/tags/data/models/tag.dart';
 import 'package:komodo_go/features/tags/presentation/providers/tags_provider.dart';
+import 'package:material_ui/material_ui.dart' hide Actions;
 
 class _TestActions extends Actions {
   _TestActions(this._actions);

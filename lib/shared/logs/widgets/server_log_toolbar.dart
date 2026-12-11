@@ -1,11 +1,11 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
 import 'package:komodo_go/shared/logs/server_log.dart';
 import 'package:komodo_go/shared/logs/server_log_controller.dart';
 import 'package:komodo_go/shared/logs/widgets/server_log_filter_sheet.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Search field, filter button and live toggle, followed by chips that
 /// summarise every non-default setting.

@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -16,6 +15,7 @@ import 'package:komodo_go/core/widgets/main_app_bar.dart';
 import 'package:komodo_go/features/terminals/data/models/terminal_models.dart';
 import 'package:komodo_go/features/terminals/data/services/komodo_terminal_socket.dart';
 import 'package:komodo_go/features/terminals/presentation/providers/terminals_provider.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:xterm/xterm.dart';
 
 enum _ConnectionState { connecting, connected, disconnected, error }

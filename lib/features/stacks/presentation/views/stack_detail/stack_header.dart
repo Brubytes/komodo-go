@@ -1,9 +1,9 @@
-import 'package:flutter/material.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
 import 'package:komodo_go/core/widgets/detail/detail_widgets.dart';
 import 'package:komodo_go/core/widgets/main_app_bar.dart';
 import 'package:komodo_go/features/stacks/data/models/stack.dart';
 import 'package:komodo_go/features/stacks/presentation/widgets/stack_card.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// App bar status line for a stack: state plus service count.
 MainAppBarStatus? stackAppBarStatus({

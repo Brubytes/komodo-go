@@ -1,9 +1,9 @@
-import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 import 'package:komodo_go/core/theme/app_tokens.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
 import 'package:komodo_go/core/ui/app_motion.dart';
 import 'package:komodo_go/features/servers/data/models/server_docker.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Shows a bottom sheet allowing the user to pick a Docker prune action.
 ///

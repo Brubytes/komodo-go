@@ -1,9 +1,9 @@
-import 'package:flutter/material.dart';
 import 'package:komodo_go/core/theme/app_tokens.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
 import 'package:komodo_go/core/widgets/sheets/editor_sheet_scaffold.dart';
 import 'package:komodo_go/features/variables/data/models/variable.dart';
 import 'package:komodo_go/features/variables/domain/variable_validation.dart';
+import 'package:material_ui/material_ui.dart';
 
 class VariableEditorResult {
   const VariableEditorResult({

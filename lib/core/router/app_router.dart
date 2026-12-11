@@ -1,5 +1,4 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:komodo_go/composition/alerters/alerter_detail_view.dart';
@@ -63,6 +62,7 @@ import 'package:komodo_go/features/terminals/presentation/views/terminal_session
 import 'package:komodo_go/features/variables/presentation/views/variables_view.dart';
 import 'package:komodo_go/shared/resources/models/resource_kind.dart';
 import 'package:komodo_go/shared/resources/providers/resource_name_resolver_provider.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'app_router.g.dart';

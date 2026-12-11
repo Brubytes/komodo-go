@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:komodo_go/composition/resources/resource_catalog_provider.dart';
 import 'package:komodo_go/composition/resources/resource_manage_actions.dart';
@@ -13,6 +12,7 @@ import 'package:komodo_go/shared/resources/models/resource_kind.dart';
 import 'package:komodo_go/shared/resources/models/resource_metadata.dart';
 import 'package:komodo_go/shared/resources/models/resource_option.dart';
 import 'package:komodo_go/shared/resources/providers/resource_name_resolver_provider.dart';
+import 'package:material_ui/material_ui.dart';
 
 class AdvancedActionDetailView extends ConsumerWidget {
   const AdvancedActionDetailView({

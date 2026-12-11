@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Stacks [children] in one column, or flows them into two columns once the
 /// available (local) width reaches [twoColumnMinWidth].

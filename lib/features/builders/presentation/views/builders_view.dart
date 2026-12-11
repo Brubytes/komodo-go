@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:komodo_go/core/router/app_router.dart';
@@ -14,6 +13,7 @@ import 'package:komodo_go/features/builders/data/models/builder_list_item.dart';
 import 'package:komodo_go/features/builders/presentation/providers/builders_provider.dart';
 import 'package:komodo_go/features/builders/presentation/views/builders/builder_tile.dart';
 import 'package:komodo_go/features/builders/presentation/views/builders/builders_view_states.dart';
+import 'package:material_ui/material_ui.dart';
 
 class BuildersView extends ConsumerStatefulWidget {
   const BuildersView({

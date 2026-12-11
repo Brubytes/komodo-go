@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:komodo_go/core/ui/app_motion.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Lightweight "an action is running" overlay that blocks input.
 ///

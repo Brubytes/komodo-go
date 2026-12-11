@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -34,6 +33,7 @@ import 'package:komodo_go/features/servers/presentation/providers/servers_provid
 import 'package:komodo_go/shared/logs/server_log_explorer.dart';
 import 'package:komodo_go/shared/resources/models/resource_kind.dart';
 import 'package:komodo_go/shared/resources/models/resource_metadata.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// View displaying detailed deployment information.
 class DeploymentDetailView extends ConsumerStatefulWidget {
@@ -590,7 +590,7 @@ class _DeploymentDetailViewState
       DeploymentAction.destroy => actions.destroy(deploymentId),
       DeploymentAction.deploy => actions.deploy(deploymentId),
       DeploymentAction.pullImages => actions.pullImages(deploymentId),
-      DeploymentAction.checkUpdates => Future<bool>.value(false),
+      DeploymentAction.checkUpdates => Future<bool>.syncValue(false),
     };
 
     if (!mounted) return;

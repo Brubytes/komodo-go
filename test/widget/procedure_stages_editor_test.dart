@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:komodo_go/core/theme/app_theme.dart';
@@ -8,6 +7,7 @@ import 'package:komodo_go/features/procedures/presentation/widgets/procedure_sta
 import 'package:komodo_go/shared/resources/models/resource_kind.dart';
 import 'package:komodo_go/shared/resources/models/resource_option.dart';
 import 'package:komodo_go/shared/resources/models/resource_ref.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
   group('procedure_execution_catalog', () {

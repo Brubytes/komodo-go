@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:komodo_go/core/async/async_value_x.dart';
@@ -23,6 +22,7 @@ import 'package:komodo_go/features/providers/presentation/providers/docker_regis
 import 'package:komodo_go/features/providers/presentation/providers/git_providers_provider.dart';
 import 'package:komodo_go/features/providers/presentation/widgets/docker_registry_editor_sheet.dart';
 import 'package:komodo_go/features/providers/presentation/widgets/git_provider_editor_sheet.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 
 class ProvidersView extends ConsumerStatefulWidget {

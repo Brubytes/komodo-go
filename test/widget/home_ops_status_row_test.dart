@@ -1,7 +1,7 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:komodo_go/composition/home/home_ops_pulse.dart';
 import 'package:komodo_go/composition/home/widgets/home_sections.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
   testWidgets('shows compact non-zero status distribution at phone width', (

@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:komodo_go/core/ui/app_motion.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// An [ExpansionTile] that cannot collide with ancestor or descendant scroll
 /// positions in [PageStorage].

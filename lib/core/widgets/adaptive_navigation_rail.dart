@@ -1,6 +1,6 @@
-import 'package:flutter/material.dart';
 import 'package:komodo_go/core/ui/breakpoints.dart';
 import 'package:komodo_go/core/widgets/adaptive_bottom_navigation_bar.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Left navigation rail used instead of the bottom bar on medium and expanded
 /// windows. Takes the same [AdaptiveNavigationItem]s as the bottom bar so both

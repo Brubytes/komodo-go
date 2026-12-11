@@ -1,7 +1,7 @@
-import 'package:flutter/material.dart';
 import 'package:komodo_go/core/theme/app_tokens.dart';
 import 'package:komodo_go/core/ui/app_motion.dart';
 import 'package:komodo_go/core/widgets/dialogs/confirm_destructive_dialog.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Opens a modal bottom sheet configured for editors: scroll controlled,
 /// safe-area aware, with a drag handle.

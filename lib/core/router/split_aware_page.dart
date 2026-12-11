@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:komodo_go/core/widgets/layout/list_detail_layout.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Page for stack routes inside a shell branch.
 ///

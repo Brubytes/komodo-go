@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:komodo_go/composition/resources/resource_catalog_provider.dart';
@@ -8,6 +7,7 @@ import 'package:komodo_go/core/widgets/loading/app_skeleton.dart';
 import 'package:komodo_go/core/widgets/sheets/editor_sheet_scaffold.dart';
 import 'package:komodo_go/features/alerters/data/models/alerter.dart';
 import 'package:komodo_go/shared/resources/models/resource_option.dart';
+import 'package:material_ui/material_ui.dart';
 
 class ResourceTargetsEditorSheet extends ConsumerStatefulWidget {
   const ResourceTargetsEditorSheet({

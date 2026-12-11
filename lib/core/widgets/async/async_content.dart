@@ -1,6 +1,5 @@
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:komodo_go/core/async/async_value_x.dart';
 import 'package:komodo_go/core/ui/app_motion.dart';
@@ -8,6 +7,7 @@ import 'package:komodo_go/core/widgets/async/refresh_progress_bar.dart';
 import 'package:komodo_go/core/widgets/async/stale_data_banner.dart';
 import 'package:komodo_go/core/widgets/empty_error_state.dart';
 import 'package:komodo_go/core/widgets/loading/app_skeleton.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Renders an [AsyncValue] without ever replacing existing content.
 ///

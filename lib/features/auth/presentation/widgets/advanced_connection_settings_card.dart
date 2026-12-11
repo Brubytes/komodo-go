@@ -1,8 +1,8 @@
-import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 import 'package:komodo_go/core/api/custom_header.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
 import 'package:komodo_go/core/widgets/always_paste_context_menu.dart';
+import 'package:material_ui/material_ui.dart';
 
 class AdvancedConnectionSettingsCard extends StatelessWidget {
   const AdvancedConnectionSettingsCard({

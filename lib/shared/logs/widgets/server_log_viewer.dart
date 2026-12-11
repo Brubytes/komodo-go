@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:gap/gap.dart';
 import 'package:komodo_go/core/theme/app_tokens.dart';
@@ -13,6 +12,7 @@ import 'package:komodo_go/core/widgets/surfaces/app_card_surface.dart';
 import 'package:komodo_go/shared/logs/log_line.dart';
 import 'package:komodo_go/shared/logs/server_log_controller.dart';
 import 'package:komodo_go/shared/logs/widgets/log_line_row.dart';
+import 'package:material_ui/material_ui.dart';
 
 export 'package:komodo_go/shared/logs/widgets/log_line_row.dart'
     show highlightLogTerms;

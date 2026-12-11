@@ -1,6 +1,5 @@
 import 'dart:convert';
 
-import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -35,6 +34,7 @@ import 'package:komodo_go/features/containers/presentation/widgets/container_car
 import 'package:komodo_go/shared/logs/server_log_explorer.dart';
 import 'package:komodo_go/shared/resources/models/resource_kind.dart';
 import 'package:komodo_go/shared/resources/models/resource_ref.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:riverpod/misc.dart' show FutureProviderFamily;
 
 class ContainerDetailView extends ConsumerStatefulWidget {

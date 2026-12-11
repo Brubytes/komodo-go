@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:gap/gap.dart';
 import 'package:komodo_go/composition/containers/containers_provider.dart';
@@ -14,6 +13,7 @@ import 'package:komodo_go/core/widgets/resource_list/resource_card_support.dart'
 import 'package:komodo_go/core/widgets/surfaces/app_card_surface.dart';
 import 'package:komodo_go/features/containers/data/models/container.dart';
 import 'package:komodo_go/features/containers/presentation/widgets/container_card_parts.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Card widget displaying container information.
 ///

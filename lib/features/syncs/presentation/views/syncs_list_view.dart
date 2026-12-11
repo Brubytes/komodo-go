@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:komodo_go/composition/resources/resource_tag_options_provider.dart';
 import 'package:komodo_go/core/router/app_router.dart';
@@ -13,6 +12,7 @@ import 'package:komodo_go/features/syncs/presentation/widgets/sync_card.dart';
 import 'package:komodo_go/shared/resources/models/resource_kind.dart';
 import 'package:komodo_go/shared/resources/models/resource_list_config.dart';
 import 'package:komodo_go/shared/resources/resource_sorting.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// View displaying the list of all syncs.
 class SyncsListView extends StatelessWidget {

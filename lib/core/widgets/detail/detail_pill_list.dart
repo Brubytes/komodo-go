@@ -1,6 +1,5 @@
-import 'package:flutter/material.dart';
-
 import 'package:komodo_go/core/widgets/detail/detail_pills.dart';
+import 'package:material_ui/material_ui.dart';
 
 class DetailPillList extends StatelessWidget {
   const DetailPillList({

@@ -1,10 +1,10 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:komodo_go/features/servers/data/models/server_docker.dart';
 import 'package:komodo_go/features/servers/presentation/providers/servers_provider.dart';
 import 'package:komodo_go/features/servers/presentation/views/server_detail/server_docker_tab.dart';
 import 'package:komodo_go/features/servers/presentation/views/server_detail/server_maintenance_sheets.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
   final sampleImages = [

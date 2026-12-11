@@ -1,9 +1,9 @@
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:komodo_go/core/theme/app_theme.dart';
 import 'package:komodo_go/core/theme/status_colors.dart';
+import 'package:material_ui/material_ui.dart';
 
 double _contrast(Color first, Color second) {
   final a = first.computeLuminance();

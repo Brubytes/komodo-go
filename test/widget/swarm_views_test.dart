@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
@@ -8,6 +7,7 @@ import 'package:komodo_go/features/swarms/presentation/providers/swarms_provider
 import 'package:komodo_go/features/swarms/presentation/views/swarm_detail_view.dart';
 import 'package:komodo_go/features/swarms/presentation/views/swarms_list_view.dart';
 import 'package:komodo_go/shared/resources/providers/resource_name_resolver_provider.dart';
+import 'package:material_ui/material_ui.dart';
 
 class _FakeSwarms extends Swarms {
   _FakeSwarms(this._items);
