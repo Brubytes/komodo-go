@@ -239,7 +239,7 @@ void registerPopulatedShapesContractTests() {
           await createResource(
             'Alerter',
             'al-${type.toLowerCase()}',
-            _alerterConfig(type, serverId),
+            _alerterConfig(type, serverId, ids['Stack:stack']!),
           );
         }
 
@@ -352,7 +352,10 @@ void registerPopulatedShapesContractTests() {
         expect(cfg.externalAddress, 'ext.example.com');
         expect(cfg.region, 'eu');
         expect(cfg.enabled, isFalse);
-        expect(cfg.passkey, 'pass');
+        // Core 2.4 removed the passkey (Periphery uses public keys only).
+        if (!client.capabilities.isAtLeastV24) {
+          expect(cfg.passkey, 'pass');
+        }
         expect(cfg.ignoreMounts, <String>['/mnt/a', '/mnt/b']);
         expect(cfg.links, <String>['https://example.com']);
         expect(cfg.statsMonitoring, isFalse);
@@ -914,6 +917,7 @@ void registerPopulatedShapesContractTests() {
           expect(c.resources.single.variant, 'Server');
           expect(c.resources.single.value, serverId);
           expect(c.exceptResources.single.variant, 'Stack');
+          expect(c.exceptResources.single.value, id('Stack:stack'));
           final window = c.maintenanceWindows.single;
           expect(window.scheduleType, 'Weekly');
           expect(window.dayOfWeek, 'Friday');
@@ -1372,39 +1376,44 @@ Map<String, dynamic> _procedureConfig(
   };
 }
 
-Map<String, dynamic> _alerterConfig(String type, String serverId) =>
+// Core 2.4 rejects references to resources that do not exist, so the
+// excluded resource is the audit stack created before the alerters.
+Map<String, dynamic> _alerterConfig(
+  String type,
+  String serverId,
+  String excludedStackId,
+) => <String, dynamic>{
+  'enabled': true,
+  'endpoint': <String, dynamic>{
+    'type': type,
+    'params': <String, dynamic>{
+      'url': 'https://hooks.example.com/$type',
+      if (type == 'Ntfy') 'email': 'a@b.c',
+    },
+  },
+  'alert_types': <String>[
+    'ServerUnreachable',
+    'ServerCpu',
+    'StackStateChange',
+    'BuildFailed',
+  ],
+  'resources': <Map<String, dynamic>>[
+    <String, dynamic>{'type': 'Server', 'id': serverId},
+  ],
+  'except_resources': <Map<String, dynamic>>[
+    <String, dynamic>{'type': 'Stack', 'id': excludedStackId},
+  ],
+  'maintenance_windows': <Map<String, dynamic>>[
     <String, dynamic>{
+      'name': 'mw',
+      'description': 'd',
+      'schedule_type': 'Weekly',
+      'day_of_week': 'Friday',
+      'hour': 1,
+      'minute': 2,
+      'duration_minutes': 3,
+      'timezone': 'UTC',
       'enabled': true,
-      'endpoint': <String, dynamic>{
-        'type': type,
-        'params': <String, dynamic>{
-          'url': 'https://hooks.example.com/$type',
-          if (type == 'Ntfy') 'email': 'a@b.c',
-        },
-      },
-      'alert_types': <String>[
-        'ServerUnreachable',
-        'ServerCpu',
-        'StackStateChange',
-        'BuildFailed',
-      ],
-      'resources': <Map<String, dynamic>>[
-        <String, dynamic>{'type': 'Server', 'id': serverId},
-      ],
-      'except_resources': <Map<String, dynamic>>[
-        <String, dynamic>{'type': 'Stack', 'id': 'excluded'},
-      ],
-      'maintenance_windows': <Map<String, dynamic>>[
-        <String, dynamic>{
-          'name': 'mw',
-          'description': 'd',
-          'schedule_type': 'Weekly',
-          'day_of_week': 'Friday',
-          'hour': 1,
-          'minute': 2,
-          'duration_minutes': 3,
-          'timezone': 'UTC',
-          'enabled': true,
-        },
-      ],
-    };
+    },
+  ],
+};
