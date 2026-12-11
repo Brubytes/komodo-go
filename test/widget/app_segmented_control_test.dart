@@ -1,7 +1,7 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:komodo_go/core/widgets/detail/detail_pills.dart';
 import 'package:komodo_go/core/widgets/segmented/app_segmented_control.dart';
+import 'package:material_ui/material_ui.dart';
 
 Widget _wrap(Widget child, {bool reduced = false}) {
   return MaterialApp(

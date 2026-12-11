@@ -1,4 +1,4 @@
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:komodo_go/core/ui/app_motion.dart';
 
 /// Page transition used on every platform.

@@ -1,7 +1,7 @@
-import 'package:flutter/material.dart';
 import 'package:komodo_go/core/theme/status_colors.dart';
 import 'package:komodo_go/core/ui/app_motion.dart';
 import 'package:komodo_go/core/widgets/detail/detail_pills.dart';
+import 'package:material_ui/material_ui.dart';
 
 const double _kTrackHeight = 40;
 const double _kTrackPadding = 3;

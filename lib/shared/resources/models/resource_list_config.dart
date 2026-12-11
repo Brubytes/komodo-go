@@ -1,8 +1,8 @@
-import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:komodo_go/core/widgets/filters/tag_filter_sheet.dart';
 import 'package:komodo_go/shared/resources/models/resource_batch.dart';
 import 'package:komodo_go/shared/resources/models/resource_kind.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// A resource-specific on/off filter (e.g. "Pending updates") shown as a chip
 /// in the filters panel and as a removable chip in the active-filters row.

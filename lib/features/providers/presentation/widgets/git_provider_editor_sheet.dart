@@ -1,7 +1,7 @@
-import 'package:flutter/material.dart';
 import 'package:komodo_go/core/widgets/sheets/editor_sheet_scaffold.dart';
 import 'package:komodo_go/features/providers/data/models/git_provider_account.dart';
 import 'package:komodo_go/features/providers/presentation/widgets/account_editor_fields.dart';
+import 'package:material_ui/material_ui.dart';
 
 class GitProviderEditorResult {
   const GitProviderEditorResult({

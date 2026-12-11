@@ -1,10 +1,10 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:komodo_go/core/async/async_value_x.dart';
 import 'package:komodo_go/core/widgets/async/editor_host.dart';
 import 'package:komodo_go/core/widgets/async/refresh_progress_bar.dart';
 import 'package:komodo_go/core/widgets/async/stale_data_banner.dart';
+import 'package:material_ui/material_ui.dart';
 
 Widget _host(AsyncValue<String?> value, {required bool flags}) => MaterialApp(
   home: Scaffold(

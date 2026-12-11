@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// A compact "label + value" row used in detail pages.
 class DetailKeyValueRow extends StatelessWidget {

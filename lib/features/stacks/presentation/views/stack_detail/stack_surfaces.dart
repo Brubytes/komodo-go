@@ -1,5 +1,5 @@
-import 'package:flutter/material.dart';
 import 'package:komodo_go/core/widgets/detail/detail_widgets.dart';
+import 'package:material_ui/material_ui.dart';
 
 class StackMessageSurface extends StatelessWidget {
   const StackMessageSurface({required this.message, super.key});

@@ -1,6 +1,6 @@
-import 'package:flutter/material.dart';
 import 'package:komodo_go/shared/resources/models/resource_kind.dart';
 import 'package:komodo_go/shared/resources/models/resource_ref.dart';
+import 'package:material_ui/material_ui.dart';
 
 typedef ResourceNameResolver = Future<String> Function(ResourceRef ref);
 

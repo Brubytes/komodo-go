@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -34,6 +33,7 @@ import 'package:komodo_go/features/swarms/presentation/providers/swarms_provider
 import 'package:komodo_go/features/syncs/data/models/sync.dart';
 import 'package:komodo_go/features/syncs/presentation/providers/syncs_provider.dart';
 import 'package:komodo_go/shared/resources/providers/resources_target_provider.dart';
+import 'package:material_ui/material_ui.dart';
 
 class ResourcesView extends ConsumerStatefulWidget {
   const ResourcesView({super.key});

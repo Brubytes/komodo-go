@@ -1,8 +1,7 @@
-import 'package:flutter/material.dart';
-
 import 'package:komodo_go/core/theme/app_tokens.dart';
 import 'package:komodo_go/core/ui/app_motion.dart';
 import 'package:komodo_go/core/widgets/surfaces/app_card_surface.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Shared surface styling for detail pages.
 ///

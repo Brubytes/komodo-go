@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:fpdart/fpdart.dart' show Either;
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:komodo_go/composition/resources/resource_advanced_menu.dart';
@@ -10,6 +9,7 @@ import 'package:komodo_go/core/widgets/dialogs/confirm_destructive_dialog.dart';
 import 'package:komodo_go/shared/resources/data/resource_management_repository.dart';
 import 'package:komodo_go/shared/resources/models/resource_kind.dart';
 import 'package:komodo_go/shared/resources/models/resource_metadata.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Builds the "Manage" group of a detail screen's More menu: edit metadata,
 /// copy, rename and delete (same behaviour as [ResourceAdvancedMenuButton]).

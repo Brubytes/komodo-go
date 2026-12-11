@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:komodo_go/composition/containers/containers_provider.dart';
@@ -30,6 +29,7 @@ import 'package:komodo_go/features/servers/data/models/server.dart';
 import 'package:komodo_go/features/servers/presentation/providers/servers_provider.dart';
 import 'package:komodo_go/shared/resources/providers/resource_view_prefs_provider.dart';
 import 'package:komodo_go/shared/resources/resource_sorting.dart';
+import 'package:material_ui/material_ui.dart';
 
 class ContainersView extends ConsumerStatefulWidget {
   const ContainersView({this.selectedId, super.key});

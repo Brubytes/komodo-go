@@ -1,6 +1,6 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:komodo_go/core/ui/app_snack_bar.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
   Future<BuildContext> pumpHost(WidgetTester tester) async {

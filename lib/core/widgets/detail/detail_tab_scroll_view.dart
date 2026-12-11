@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Default readable width for detail tab content; wider panes center it.
 const double detailContentMaxWidth = 960;

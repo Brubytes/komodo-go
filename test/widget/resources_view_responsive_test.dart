@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:komodo_go/composition/resources/resources_view.dart';
@@ -11,6 +10,7 @@ import 'package:komodo_go/features/repos/data/repositories/repo_repository.dart'
 import 'package:komodo_go/features/servers/data/repositories/server_repository.dart';
 import 'package:komodo_go/features/stacks/data/repositories/stack_repository.dart';
 import 'package:komodo_go/features/syncs/data/repositories/sync_repository.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {

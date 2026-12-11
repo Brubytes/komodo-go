@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -18,6 +17,7 @@ import 'package:komodo_go/core/widgets/surfaces/app_card_surface.dart';
 import 'package:komodo_go/features/admin/data/models/admin_models.dart';
 import 'package:komodo_go/features/admin/presentation/providers/admin_provider.dart';
 import 'package:komodo_go/features/admin/presentation/widgets/admin_access.dart';
+import 'package:material_ui/material_ui.dart';
 
 class OnboardingKeysView extends ConsumerWidget {
   const OnboardingKeysView({super.key});

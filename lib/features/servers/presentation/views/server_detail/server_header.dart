@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
 import 'package:komodo_go/core/utils/byte_format.dart';
 import 'package:komodo_go/core/widgets/detail/detail_widgets.dart';
@@ -6,6 +5,7 @@ import 'package:komodo_go/core/widgets/main_app_bar.dart';
 import 'package:komodo_go/features/servers/data/models/server.dart';
 import 'package:komodo_go/features/servers/data/models/system_information.dart';
 import 'package:komodo_go/features/servers/data/models/system_stats.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// App bar status line for a server: state plus periphery version.
 MainAppBarStatus? serverAppBarStatus({

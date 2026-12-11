@@ -1,9 +1,9 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:komodo_go/core/theme/app_tokens.dart';
 import 'package:komodo_go/core/widgets/empty_state_view.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Local width from which [ListDetailLayout] shows list and detail side by
 /// side.

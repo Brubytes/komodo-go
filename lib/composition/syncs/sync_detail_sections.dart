@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
 import 'package:komodo_go/core/widgets/detail/detail_widgets.dart';
@@ -6,6 +5,7 @@ import 'package:komodo_go/core/widgets/menus/komodo_select_menu_field.dart';
 import 'package:komodo_go/features/providers/data/models/git_provider_account.dart';
 import 'package:komodo_go/features/repos/data/models/repo.dart';
 import 'package:komodo_go/features/syncs/data/models/sync.dart';
+import 'package:material_ui/material_ui.dart';
 
 class SyncConfigEditorContent extends StatefulWidget {
   const SyncConfigEditorContent({

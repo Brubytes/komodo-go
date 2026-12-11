@@ -1,10 +1,10 @@
-import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
 import 'package:komodo_go/core/widgets/filters/app_filter_chip.dart';
 import 'package:komodo_go/shared/resources/providers/resource_view_prefs_provider.dart';
 import 'package:komodo_go/shared/resources/resource_sorting.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Snapshot of the session-scoped sort and quick-filter choices of one list.
 class ResourceViewPrefs {

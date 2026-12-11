@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:komodo_go/composition/home/home_ops_pulse.dart';
@@ -10,6 +9,7 @@ import 'package:komodo_go/core/ui/app_motion.dart';
 import 'package:komodo_go/core/widgets/async/refresh_progress_bar.dart';
 import 'package:komodo_go/core/widgets/async/stale_data_banner.dart';
 import 'package:komodo_go/core/widgets/surfaces/app_card_surface.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 
 class HomeSectionHeader extends StatelessWidget {

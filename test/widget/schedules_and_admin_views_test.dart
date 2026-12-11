@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:komodo_go/features/admin/data/models/admin_models.dart';
@@ -9,6 +8,7 @@ import 'package:komodo_go/features/admin/presentation/views/users_groups_view.da
 import 'package:komodo_go/features/schedules/data/models/schedule.dart';
 import 'package:komodo_go/features/schedules/presentation/providers/schedules_provider.dart';
 import 'package:komodo_go/features/schedules/presentation/views/schedules_view.dart';
+import 'package:material_ui/material_ui.dart';
 
 class _FakeSchedules extends Schedules {
   _FakeSchedules(this._items);

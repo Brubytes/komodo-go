@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -12,6 +11,7 @@ import 'package:komodo_go/core/widgets/empty_state_view.dart';
 import 'package:komodo_go/features/builds/data/models/build.dart';
 import 'package:komodo_go/features/builds/presentation/providers/builds_provider.dart';
 import 'package:komodo_go/features/notifications/data/models/update_list_item.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Shows historical versions (`ListBuildVersions`) and 30-day build activity
 /// (`GetBuildMonthlyStats`).

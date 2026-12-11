@@ -1,7 +1,7 @@
-import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 import 'package:komodo_go/core/theme/app_tokens.dart';
 import 'package:komodo_go/core/ui/app_motion.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Keeps a newest-first list stable while the user is scrolled down.
 ///

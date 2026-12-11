@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:komodo_go/composition/resources/resource_name_resolver_provider.dart';
@@ -15,6 +14,7 @@ import 'package:komodo_go/features/notifications/presentation/providers/updates_
 import 'package:komodo_go/features/notifications/presentation/views/notifications/notifications_sections.dart'
     show NotificationsEmptyState, PaginationFooter, UpdateTile;
 import 'package:komodo_go/shared/resources/providers/resource_name_resolver_provider.dart';
+import 'package:material_ui/material_ui.dart';
 
 class StackUpdatesTab extends ConsumerStatefulWidget {
   const StackUpdatesTab({required this.stackId, super.key});

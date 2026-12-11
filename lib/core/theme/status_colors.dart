@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Semantic colors for health and attention, independent of resource accents.
 /// Error, working, and inactive states use error, primary, and

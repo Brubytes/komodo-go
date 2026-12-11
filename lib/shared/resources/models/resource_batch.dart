@@ -1,6 +1,6 @@
-import 'package:flutter/material.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
 import 'package:komodo_go/shared/resources/models/resource_kind.dart';
+import 'package:material_ui/material_ui.dart';
 
 class ResourceBatchItem {
   const ResourceBatchItem({required this.id, required this.name});

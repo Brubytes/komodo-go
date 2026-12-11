@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:komodo_go/core/providers/dio_provider.dart';
@@ -17,6 +16,7 @@ import 'package:komodo_go/features/deployments/presentation/widgets/deployment_c
 import 'package:komodo_go/features/providers/data/models/docker_registry_account.dart';
 import 'package:komodo_go/features/servers/data/models/server.dart';
 import 'package:komodo_go/features/servers/presentation/providers/servers_provider.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:syntax_highlight/syntax_highlight.dart';
 
 /// App bar status line for a deployment: its current state.

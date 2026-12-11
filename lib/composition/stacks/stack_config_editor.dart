@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:gap/gap.dart';
 import 'package:komodo_go/core/syntax_highlight/app_syntax_highlight.dart';
@@ -11,6 +10,7 @@ import 'package:komodo_go/features/providers/data/models/docker_registry_account
 import 'package:komodo_go/features/repos/data/models/repo.dart';
 import 'package:komodo_go/features/servers/data/models/server.dart';
 import 'package:komodo_go/features/stacks/data/models/stack.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:syntax_highlight/syntax_highlight.dart';
 
 /// Source mode controlling where a stack's compose files live.

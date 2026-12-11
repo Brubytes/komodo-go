@@ -1,9 +1,9 @@
-import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 import 'package:komodo_go/core/api/api_exception.dart';
 import 'package:komodo_go/core/error/failures.dart';
 import 'package:komodo_go/core/error/provider_error.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Converts any error object to a short, user-facing message.
 ///

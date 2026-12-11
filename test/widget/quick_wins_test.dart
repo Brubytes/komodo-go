@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart' hide Actions;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -50,6 +49,7 @@ import 'package:komodo_go/features/stacks/presentation/views/stack_detail/stack_
 import 'package:komodo_go/features/stacks/presentation/views/stack_detail/stack_service_card.dart';
 import 'package:komodo_go/features/stacks/presentation/widgets/stack_card.dart';
 import 'package:komodo_go/features/syncs/data/models/sync.dart';
+import 'package:material_ui/material_ui.dart' hide Actions;
 import 'package:mocktail/mocktail.dart';
 
 class _MockActionRepository extends Mock implements ActionRepository;

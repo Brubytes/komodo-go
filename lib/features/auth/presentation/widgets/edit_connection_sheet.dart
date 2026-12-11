@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:gap/gap.dart';
@@ -16,6 +15,7 @@ import 'package:komodo_go/core/widgets/server_url_warning.dart';
 import 'package:komodo_go/features/auth/presentation/utils/connection_input.dart';
 import 'package:komodo_go/features/auth/presentation/widgets/advanced_connection_settings_card.dart';
 import 'package:komodo_go/features/auth/presentation/widgets/api_key_hint.dart';
+import 'package:material_ui/material_ui.dart';
 
 class EditConnectionSheet extends HookConsumerWidget {
   const EditConnectionSheet({

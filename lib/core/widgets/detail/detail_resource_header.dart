@@ -1,6 +1,3 @@
-import 'dart:async';
-
-import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 import 'package:komodo_go/core/theme/status_colors.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
@@ -8,6 +5,7 @@ import 'package:komodo_go/core/ui/app_motion.dart';
 import 'package:komodo_go/core/widgets/detail/detail_pill_list.dart';
 import 'package:komodo_go/core/widgets/detail/detail_pills.dart';
 import 'package:komodo_go/core/widgets/surfaces/app_card_surface.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// One descriptive fact in a [DetailResourceHeader] (server, branch, path…).
 ///
@@ -369,20 +367,18 @@ class _FactRow extends StatelessWidget {
   }
 
   void _showFullValueDialog(BuildContext context, String title, String value) {
-    unawaited(
-      showDialog<void>(
-        context: context,
-        animationStyle: AppMotion.dialogStyle(context),
-        builder: (context) => AlertDialog(
-          title: Text(title),
-          content: SelectableText(value),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Close'),
-            ),
-          ],
-        ),
+    showDialog<void>(
+      context: context,
+      animationStyle: AppMotion.dialogStyle(context),
+      builder: (context) => AlertDialog(
+        title: Text(title),
+        content: SelectableText(value),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Close'),
+          ),
+        ],
       ),
     );
   }

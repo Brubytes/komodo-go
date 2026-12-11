@@ -1,6 +1,6 @@
-import 'package:flutter/material.dart';
 import 'package:komodo_go/core/theme/app_tokens.dart';
 import 'package:komodo_go/core/widgets/dialogs/confirm_destructive_dialog.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Sticky bar shown while a detail screen has unsaved edits.
 ///

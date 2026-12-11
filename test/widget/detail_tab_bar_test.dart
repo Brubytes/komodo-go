@@ -1,6 +1,6 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:komodo_go/core/widgets/detail/detail_tab_bar.dart';
+import 'package:material_ui/material_ui.dart';
 
 class _Host extends StatelessWidget {
   const _Host({required this.labels});

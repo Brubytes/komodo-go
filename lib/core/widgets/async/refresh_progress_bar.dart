@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:komodo_go/core/ui/app_motion.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Thin (2px) indeterminate progress bar for background refreshes.
 ///

@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:komodo_go/core/providers/dio_provider.dart';
 import 'package:komodo_go/core/theme/app_tokens.dart';
@@ -23,6 +22,7 @@ import 'package:komodo_go/features/procedures/presentation/providers/procedures_
 import 'package:komodo_go/features/procedures/presentation/widgets/procedure_stages_timeline.dart';
 import 'package:komodo_go/shared/resources/models/resource_option.dart';
 import 'package:komodo_go/shared/widgets/automation_toggles_block.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// View displaying detailed procedure information.
 class ProcedureDetailView extends ConsumerStatefulWidget {

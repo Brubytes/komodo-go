@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:gap/gap.dart';
 import 'package:go_router/go_router.dart';
@@ -28,6 +27,7 @@ import 'package:komodo_go/shared/resources/models/resource_kind.dart';
 import 'package:komodo_go/shared/resources/models/resource_ref.dart';
 import 'package:komodo_go/shared/resources/providers/resource_name_resolver_provider.dart';
 import 'package:komodo_go/shared/resources/resource_list_filtering.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Resolves a Komodo server name for a swarm's server id via the
 /// composition-provided name resolver.
@@ -619,37 +619,35 @@ class _SwarmDetailViewState extends ConsumerState<SwarmDetailView> {
   }
 
   void _openServiceSheet(SwarmServiceItem service) {
-    unawaited(
-      showModalBottomSheet<void>(
-        context: context,
-        useRootNavigator: true,
-        sheetAnimationStyle: AppMotion.sheetStyle(context),
-        useSafeArea: true,
-        isScrollControlled: true,
-        showDragHandle: true,
-        builder: (_) => _SwarmServiceSheet(
-          swarmId: widget.swarmId,
-          service: service,
-          onRemove: () async {
-            final confirmed = await confirmDestructive(
-              context,
-              title: 'Remove service?',
-              message:
-                  'Remove Swarm service "${service.name}" and stop all of its tasks?',
-              confirmLabel: 'Remove',
-            );
-            if (!confirmed || !mounted) return;
-            final ok = await ref
-                .read(swarmActionsProvider.notifier)
-                .removeService(swarmId: widget.swarmId, service: service.name);
-            if (!mounted) return;
-            _feedback(
-              ok,
-              'Removed service "${service.name}"',
-              'Failed to remove service',
-            );
-          },
-        ),
+    showModalBottomSheet<void>(
+      context: context,
+      useRootNavigator: true,
+      sheetAnimationStyle: AppMotion.sheetStyle(context),
+      useSafeArea: true,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => _SwarmServiceSheet(
+        swarmId: widget.swarmId,
+        service: service,
+        onRemove: () async {
+          final confirmed = await confirmDestructive(
+            context,
+            title: 'Remove service?',
+            message:
+                'Remove Swarm service "${service.name}" and stop all of its tasks?',
+            confirmLabel: 'Remove',
+          );
+          if (!confirmed || !mounted) return;
+          final ok = await ref
+              .read(swarmActionsProvider.notifier)
+              .removeService(swarmId: widget.swarmId, service: service.name);
+          if (!mounted) return;
+          _feedback(
+            ok,
+            'Removed service "${service.name}"',
+            'Failed to remove service',
+          );
+        },
       ),
     );
   }

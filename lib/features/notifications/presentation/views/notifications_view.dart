@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:komodo_go/core/async/async_value_x.dart';
@@ -16,6 +15,7 @@ import 'package:komodo_go/features/notifications/presentation/providers/notifica
 import 'package:komodo_go/features/notifications/presentation/providers/updates_provider.dart';
 import 'package:komodo_go/features/notifications/presentation/views/notifications/notifications_sections.dart';
 import 'package:komodo_go/features/notifications/presentation/views/notifications/send_alert_sheet.dart';
+import 'package:material_ui/material_ui.dart';
 
 class NotificationsView extends ConsumerStatefulWidget {
   const NotificationsView({

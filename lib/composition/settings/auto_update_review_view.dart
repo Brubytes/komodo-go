@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:komodo_go/core/error/failures.dart';
@@ -20,6 +19,7 @@ import 'package:komodo_go/features/deployments/presentation/providers/deployment
 import 'package:komodo_go/features/stacks/data/repositories/stack_repository.dart';
 import 'package:komodo_go/features/stacks/presentation/providers/stacks_provider.dart';
 import 'package:komodo_go/shared/resources/data/update_control_repository.dart';
+import 'package:material_ui/material_ui.dart';
 
 class AutoUpdateReviewView extends ConsumerStatefulWidget {
   const AutoUpdateReviewView({super.key});

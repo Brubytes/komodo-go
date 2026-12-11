@@ -1,9 +1,8 @@
-import 'package:flutter/cupertino.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
-
 import 'package:komodo_go/core/theme/app_page_transitions.dart';
 import 'package:komodo_go/core/theme/app_tokens.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// App theme configuration.
 class AppTheme {

@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart' hide Tags;
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:komodo_go/core/widgets/resource_list/resource_list_view.dart';
@@ -7,6 +6,7 @@ import 'package:komodo_go/features/builds/presentation/providers/builds_provider
 import 'package:komodo_go/features/builds/presentation/views/builds_list_view.dart';
 import 'package:komodo_go/features/tags/data/models/tag.dart';
 import 'package:komodo_go/features/tags/presentation/providers/tags_provider.dart';
+import 'package:material_ui/material_ui.dart';
 
 class _TestBuilds extends Builds {
   _TestBuilds(this._builds);

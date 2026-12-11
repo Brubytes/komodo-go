@@ -1,7 +1,7 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:komodo_go/core/async/async_value_x.dart';
 import 'package:komodo_go/core/widgets/async/async_content.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Keeps a config editor mounted across reloads, refreshes and failed
 /// refreshes, and only feeds it new server data while it is not dirty.

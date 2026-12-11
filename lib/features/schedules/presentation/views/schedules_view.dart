@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
 import 'package:gap/gap.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -17,6 +16,7 @@ import 'package:komodo_go/core/widgets/segmented/app_segmented_control.dart';
 import 'package:komodo_go/core/widgets/surfaces/app_card_surface.dart';
 import 'package:komodo_go/features/schedules/data/models/schedule.dart';
 import 'package:komodo_go/features/schedules/presentation/providers/schedules_provider.dart';
+import 'package:material_ui/material_ui.dart';
 
 enum _ScheduleFilter { all, enabled, issues }
 

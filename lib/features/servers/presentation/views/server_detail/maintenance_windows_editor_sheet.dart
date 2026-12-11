@@ -1,6 +1,6 @@
-import 'package:flutter/material.dart';
 import 'package:komodo_go/features/servers/data/models/server.dart';
 import 'package:komodo_go/shared/widgets/maintenance_windows_editor.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Server flavour of the shared maintenance windows editor.
 abstract final class ServerMaintenanceWindowsEditorSheet {
