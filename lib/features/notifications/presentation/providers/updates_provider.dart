@@ -67,7 +67,7 @@ class Updates extends _$Updates {
       return const UpdatesState(items: <UpdateListItem>[], nextPage: null);
     }
 
-    final result = await repository.listUpdates(page: 0);
+    final result = await repository.listUpdates(page: 0, hideNoOps: true);
     final page = unwrapOrThrow(result);
     return UpdatesState(items: page.updates, nextPage: page.nextPage);
   }
@@ -83,7 +83,9 @@ class Updates extends _$Updates {
     await refreshInPlace<UpdatesState>(
       current: current,
       fetch: () async {
-        final page = unwrapOrThrow(await repository.listUpdates(page: 0));
+        final page = unwrapOrThrow(
+          await repository.listUpdates(page: 0, hideNoOps: true),
+        );
         final freshIds = {for (final item in page.updates) item.id};
         final loadedMore = current.loadedPages > 1;
         return UpdatesState(
@@ -143,7 +145,10 @@ class Updates extends _$Updates {
 
     state = AsyncValue.data(current.copyWith(isLoadingMore: true));
 
-    final result = await repository.listUpdates(page: nextPage);
+    final result = await repository.listUpdates(
+      page: nextPage,
+      hideNoOps: true,
+    );
     if (!ref.mounted) return;
     state = result.fold(
       (_) {
@@ -181,6 +186,7 @@ class FilteredUpdates extends _$FilteredUpdates {
     final result = await repository.listUpdates(
       page: 0,
       query: filters.toApiQuery(),
+      hideNoOps: true,
     );
     final page = unwrapOrThrow(result);
     return UpdatesState(items: page.updates, nextPage: page.nextPage);
@@ -210,6 +216,7 @@ class FilteredUpdates extends _$FilteredUpdates {
     final result = await repository.listUpdates(
       page: nextPage,
       query: filters.toApiQuery(),
+      hideNoOps: true,
     );
     if (!ref.mounted) return;
     state = result.fold(

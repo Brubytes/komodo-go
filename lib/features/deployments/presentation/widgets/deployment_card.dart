@@ -137,6 +137,9 @@ List<DetailActionGroup> deploymentMenuGroups(
 enum DeploymentAction {
   checkUpdates,
   deploy,
+
+  /// Cancels the deploy in progress (Komodo 2.4+).
+  cancelDeploy,
   pullImages,
   restart,
   pause,

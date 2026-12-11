@@ -139,6 +139,9 @@ enum StackAction {
   refreshCache,
   deployIfChanged,
   redeploy,
+
+  /// Cancels the deploy in progress (Komodo 2.4+).
+  cancelDeploy,
   pullImages,
   restart,
   pause,

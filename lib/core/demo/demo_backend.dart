@@ -1022,7 +1022,7 @@ class DemoBackend {
   Object _handleRead(String type, Map<String, dynamic> params) {
     switch (type) {
       case 'GetVersion':
-        return <String, dynamic>{'version': '2.3.0-demo'};
+        return <String, dynamic>{'version': '2.4.0-demo'};
       case 'GetUsername':
         return <String, dynamic>{'username': 'Demo User'};
 
@@ -2039,6 +2039,8 @@ class DemoBackend {
       case 'CancelRepoBuild':
       case 'CancelAction':
       case 'CancelProcedure':
+      case 'CancelDeploy':
+      case 'CancelStackDeploy':
       case 'TestAlerter':
       case 'DeployStackIfChanged':
       case 'BatchDeployStackIfChanged':
@@ -2342,6 +2344,8 @@ List<Map<String, dynamic>> _stackServices() {
           'status': uptime[service],
           'image': _demoStackServiceImages[service],
           'id': 'container-stack-${index++}',
+          // Komodo 2.4 healthcheck status: web and api define one.
+          'health': service == 'web' || service == 'api' ? 'healthy' : 'none',
         },
       },
   ];

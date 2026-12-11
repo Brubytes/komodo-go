@@ -1,4 +1,5 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
+import 'package:komodo_go/shared/docker/container_health.dart';
 
 part 'container.freezed.dart';
 part 'container.g.dart';
@@ -16,6 +17,14 @@ sealed class ContainerListItem with _$ContainerListItem {
     @JsonKey(fromJson: _containerStateFromJson, toJson: _containerStateToJson)
     @Default(ContainerState.unknown)
     ContainerState state,
+
+    /// Healthcheck status (Komodo 2.4+; [ContainerHealth.none] before).
+    @JsonKey(
+      fromJson: ContainerHealth.fromJson,
+      toJson: ContainerHealth.toJson,
+    )
+    @Default(ContainerHealth.none)
+    ContainerHealth health,
     @Default([]) List<String> networks,
     @JsonKey(readValue: _readPorts) @Default([]) List<ContainerPort> ports,
     ContainerStats? stats,
