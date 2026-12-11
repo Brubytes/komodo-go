@@ -70,6 +70,8 @@ Use the interactive helper from the repository root:
 The helper can also optionally create a GitHub Release for `v*` tags when `gh` is installed and authenticated. If `release-notes/<version>.md` exists, the helper uses those curated notes; otherwise it generates notes from merged changes.
 On non-`main` branches, it can also open a PR to `main` for version-bump commits.
 
+[`CHANGELOG.md`](CHANGELOG.md) has a short summary of every release; add an entry for each new version.
+
 Release notes for each version come from one place and reach GitHub, the App Store, and Google Play:
 
 - `release-notes/<version>.md`: GitHub release body. Codemagic converts it to plain text for TestFlight "What to Test" and App Store "What's New" (max 4,000 characters).
