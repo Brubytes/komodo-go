@@ -2,7 +2,7 @@
 
 What changed in each Komodo Go release, in a few lines. The full notes for each version, as shown in the App Store and on GitHub, are in [`release-notes/`](release-notes/).
 
-## 0.9.0 (unreleased)
+## 0.9.0 (2026-12-11)
 
 Terminals, Docker and Swarm management, and creating and editing every kind of resource.
 
