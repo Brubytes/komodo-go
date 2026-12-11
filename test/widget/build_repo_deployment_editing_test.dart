@@ -24,7 +24,7 @@ void main() {
     return ProviderScope(
       overrides: [
         komodoApiCapabilitiesProvider.overrideWithValue(
-          KomodoApiCapabilities.v23AndNewer,
+          KomodoApiCapabilities.v23,
         ),
         ...overrides.cast(),
       ],

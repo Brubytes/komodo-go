@@ -216,7 +216,7 @@ void main() {
     final client = _MockApiClient();
     when(
       () => client.capabilities,
-    ).thenReturn(KomodoApiCapabilities.v23AndNewer);
+    ).thenReturn(KomodoApiCapabilities.v23);
     when(
       () => client.write(any()),
     ).thenAnswer((_) async => <String, dynamic>{});

@@ -320,7 +320,7 @@ void main() {
             builderRepositoryProvider.overrideWithValue(repo),
             builderJsonProvider('b-aws').overrideWith((ref) async => awsJson),
             komodoApiCapabilitiesProvider.overrideWithValue(
-              KomodoApiCapabilities.v23AndNewer,
+              KomodoApiCapabilities.v23,
             ),
             serversProvider.overrideWith(
               () => _StubServers(const [Server(id: 'srv-1', name: 'Local')]),

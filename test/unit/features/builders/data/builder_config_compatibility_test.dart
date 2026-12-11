@@ -21,7 +21,7 @@ void main() {
       final result = serializeServerBuilderConfig(
         current: const <String, dynamic>{'server_id': 'old'},
         serverIdsText: 'server-a, server-b',
-        capabilities: KomodoApiCapabilities.v23AndNewer,
+        capabilities: KomodoApiCapabilities.v23,
       );
 
       expect(result, <String, dynamic>{
@@ -47,7 +47,7 @@ void main() {
         current: const <String, dynamic>{
           'docker_registries': <String>['ghcr.io'],
         },
-        capabilities: KomodoApiCapabilities.v23AndNewer,
+        capabilities: KomodoApiCapabilities.v23,
       );
 
       expect(result, <String, dynamic>{

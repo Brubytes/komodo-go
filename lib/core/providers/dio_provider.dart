@@ -33,7 +33,7 @@ KomodoCoreVersion? komodoCoreVersion(Ref ref) {
 KomodoApiCapabilities komodoApiCapabilities(Ref ref) {
   final version = ref.watch(komodoCoreVersionProvider);
   return version == null
-      ? KomodoApiCapabilities.v23AndNewer
+      ? KomodoApiCapabilities.v23
       : KomodoApiCapabilities.fromVersion(version);
 }
 

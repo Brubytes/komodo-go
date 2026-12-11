@@ -258,8 +258,9 @@ class _BuilderDetailViewState extends ConsumerState<BuilderDetailView>
         'address': _urlAddressController.text.trim(),
         'periphery_public_key': _urlPublicKeyController.text.trim(),
         'insecure_tls': _urlInsecureTls,
-        if (_urlPasskeyController.text !=
-            (prevInner['passkey'] ?? '').toString())
+        if (caps.supportsBuilderPasskey &&
+            _urlPasskeyController.text !=
+                (prevInner['passkey'] ?? '').toString())
           'passkey': _urlPasskeyController.text,
       },
       'Aws' => _buildAwsParams(),
@@ -658,23 +659,28 @@ class _BuilderDetailViewState extends ConsumerState<BuilderDetailView>
               prefixIcon: Icon(AppIcons.network),
             ),
           ),
-          const Gap(AppSpacing.md),
-          TextField(
-            key: const ValueKey('builder_url_passkey'),
-            controller: _urlPasskeyController,
-            obscureText: !_showPasskey,
-            decoration: InputDecoration(
-              labelText: 'Passkey',
-              prefixIcon: const Icon(AppIcons.lock),
-              suffixIcon: IconButton(
-                tooltip: _showPasskey ? 'Hide' : 'Show',
-                icon: Icon(
-                  _showPasskey ? Icons.visibility_off : Icons.visibility,
+          // Core 2.4 removed the passkey; Periphery uses public keys.
+          if (ref
+              .watch(komodoApiCapabilitiesProvider)
+              .supportsBuilderPasskey) ...[
+            const Gap(AppSpacing.md),
+            TextField(
+              key: const ValueKey('builder_url_passkey'),
+              controller: _urlPasskeyController,
+              obscureText: !_showPasskey,
+              decoration: InputDecoration(
+                labelText: 'Passkey',
+                prefixIcon: const Icon(AppIcons.lock),
+                suffixIcon: IconButton(
+                  tooltip: _showPasskey ? 'Hide' : 'Show',
+                  icon: Icon(
+                    _showPasskey ? Icons.visibility_off : Icons.visibility,
+                  ),
+                  onPressed: () => setState(() => _showPasskey = !_showPasskey),
                 ),
-                onPressed: () => setState(() => _showPasskey = !_showPasskey),
               ),
             ),
-          ),
+          ],
           const Gap(AppSpacing.md),
           TextField(
             key: const ValueKey('builder_url_public_key'),

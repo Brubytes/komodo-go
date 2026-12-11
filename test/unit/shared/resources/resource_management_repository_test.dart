@@ -25,7 +25,7 @@ void main() {
       repository = ResourceManagementRepository(client);
       when(
         () => client.capabilities,
-      ).thenReturn(KomodoApiCapabilities.v23AndNewer);
+      ).thenReturn(KomodoApiCapabilities.v23);
       when(
         () => client.write(any()),
       ).thenAnswer((_) async => <String, dynamic>{});

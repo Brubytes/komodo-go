@@ -33,6 +33,21 @@ void main() {
       expect(deployment.config, isNull);
     });
 
+    test('parses the Komodo 2.4 unhealthy and stopping states', () {
+      DeploymentState? stateOf(String state) => Deployment.fromJson({
+        'id': 'd1',
+        'name': 'web',
+        'info': {'state': state},
+      }).info?.state;
+
+      expect(stateOf('unhealthy'), DeploymentState.unhealthy);
+      expect(stateOf('stopping'), DeploymentState.stopping);
+      expect(DeploymentState.unhealthy.displayName, 'Unhealthy');
+      // An unhealthy container is still up: stop/restart/pause apply.
+      expect(DeploymentState.unhealthy.isRunning, isTrue);
+      expect(DeploymentState.stopping.isRunning, isFalse);
+    });
+
     test('parses detail payload (Deployment) and derives image label', () {
       final deployment = Deployment.fromJson({
         '_id': {r'$oid': 'abc123'},

@@ -165,6 +165,7 @@ HomeAttentionSnapshot buildHomeAttention({
   for (final deployment in deployments.where((d) => !d.template)) {
     final state = deployment.info?.state;
     final reason = switch (state) {
+      DeploymentState.unhealthy => 'Deployment unhealthy',
       DeploymentState.dead => 'Deployment dead',
       DeploymentState.restarting => 'Deployment restarting',
       _ => null,

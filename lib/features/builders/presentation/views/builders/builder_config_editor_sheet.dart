@@ -223,23 +223,26 @@ class _BuilderConfigEditorSheetState extends State<BuilderConfigEditorSheet> {
               prefixIcon: Icon(AppIcons.network),
             ),
           ),
-          const SizedBox(height: AppSpacing.md),
-          TextField(
-            controller: _passkeyController,
-            textInputAction: TextInputAction.done,
-            obscureText: !_showPasskey,
-            decoration: InputDecoration(
-              labelText: 'Passkey',
-              prefixIcon: const Icon(AppIcons.lock),
-              suffixIcon: IconButton(
-                tooltip: _showPasskey ? 'Hide' : 'Show',
-                icon: Icon(
-                  _showPasskey ? Icons.visibility_off : Icons.visibility,
+          // Core 2.4 removed the passkey; Periphery uses public keys.
+          if (widget.capabilities.supportsBuilderPasskey) ...[
+            const SizedBox(height: AppSpacing.md),
+            TextField(
+              controller: _passkeyController,
+              textInputAction: TextInputAction.done,
+              obscureText: !_showPasskey,
+              decoration: InputDecoration(
+                labelText: 'Passkey',
+                prefixIcon: const Icon(AppIcons.lock),
+                suffixIcon: IconButton(
+                  tooltip: _showPasskey ? 'Hide' : 'Show',
+                  icon: Icon(
+                    _showPasskey ? Icons.visibility_off : Icons.visibility,
+                  ),
+                  onPressed: () => setState(() => _showPasskey = !_showPasskey),
                 ),
-                onPressed: () => setState(() => _showPasskey = !_showPasskey),
               ),
             ),
-          ),
+          ],
         ],
       ),
       'Server' => TextField(
@@ -335,7 +338,8 @@ class _BuilderConfigEditorSheetState extends State<BuilderConfigEditorSheet> {
         // passkey is a secret and is only sent when the user changed it.
         'Url' => <String, dynamic>{
           'address': _addressController.text.trim(),
-          if (_passkeyController.text != (inner['passkey'] ?? '').toString())
+          if (widget.capabilities.supportsBuilderPasskey &&
+              _passkeyController.text != (inner['passkey'] ?? '').toString())
             'passkey': _passkeyController.text,
         },
         'Server' => _serverBuilderConfig(inner),

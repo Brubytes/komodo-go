@@ -121,6 +121,7 @@ HomeOpsSnapshot buildHomeOpsSnapshot({
         _status('In progress', HomeOpsTone.active, deploymentStates, {
           DeploymentState.deploying,
           DeploymentState.restarting,
+          DeploymentState.stopping,
           DeploymentState.removing,
         }),
         _status('Stopped', HomeOpsTone.attention, deploymentStates, {
@@ -130,6 +131,7 @@ HomeOpsSnapshot buildHomeOpsSnapshot({
           DeploymentState.notDeployed,
         }),
         _status('Failed', HomeOpsTone.failed, deploymentStates, {
+          DeploymentState.unhealthy,
           DeploymentState.dead,
         }),
         _status('Unknown', HomeOpsTone.unknown, deploymentStates, {

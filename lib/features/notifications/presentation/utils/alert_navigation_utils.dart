@@ -107,14 +107,17 @@ ResourceTargetType? _typeFromDynamic(Object? value) {
 ResourceTargetType? _typeFromAlertVariant(String variant) {
   return switch (variant) {
     'ServerUnreachable' ||
+    'ServerDockerUnavailable' ||
     'ServerCpu' ||
     'ServerMem' ||
     'ServerDisk' ||
     'ServerVersionMismatch' => ResourceTargetType.server,
     'ContainerStateChange' ||
+    'ContainerUnhealthy' ||
     'DeploymentImageUpdateAvailable' ||
     'DeploymentAutoUpdated' => ResourceTargetType.deployment,
     'StackStateChange' ||
+    'StackUnhealthy' ||
     'StackImageUpdateAvailable' ||
     'StackAutoUpdated' => ResourceTargetType.stack,
     'ResourceSyncPendingUpdates' => ResourceTargetType.resourceSync,

@@ -17,7 +17,7 @@ void main() {
     final client = _MockApiClient();
     when(
       () => client.capabilities,
-    ).thenReturn(KomodoApiCapabilities.v23AndNewer);
+    ).thenReturn(KomodoApiCapabilities.v23);
     when(() => client.read(any())).thenAnswer((invocation) async {
       final request =
           invocation.positionalArguments.single as RpcRequest<dynamic>;

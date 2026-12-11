@@ -8,7 +8,7 @@ import 'package:mocktail/mocktail.dart';
 
 class _MockApiClient extends Mock implements KomodoApiClient {
   @override
-  KomodoApiCapabilities get capabilities => KomodoApiCapabilities.v23AndNewer;
+  KomodoApiCapabilities get capabilities => KomodoApiCapabilities.v23;
 }
 
 class _FakeRpcRequest extends Fake implements RpcRequest<dynamic>;

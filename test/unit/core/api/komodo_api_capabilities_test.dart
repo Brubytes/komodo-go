@@ -63,7 +63,7 @@ void main() {
 
     test('selects the 2.3+ API surface', () {
       final capabilities = KomodoApiCapabilities.fromVersion(
-        KomodoCoreVersion.parse('2.4.0'),
+        KomodoCoreVersion.parse('2.3.4'),
       );
 
       expect(capabilities.isLegacyV22, isFalse);
@@ -82,6 +82,28 @@ void main() {
         capabilities.listRegistryAccountsRpc,
         'ListImageRegistryAccounts',
       );
+    });
+
+    test('separates 2.3 from 2.4 and newer', () {
+      final v23 = KomodoApiCapabilities.fromVersion(
+        KomodoCoreVersion.parse('2.3.4'),
+      );
+      final v24 = KomodoApiCapabilities.fromVersion(
+        KomodoCoreVersion.parse('v2.4.0'),
+      );
+      final v30 = KomodoApiCapabilities.fromVersion(
+        KomodoCoreVersion.parse('3.0.0'),
+      );
+
+      expect(v23.generation, KomodoApiGeneration.v23);
+      expect(v23.isAtLeastV24, isFalse);
+      expect(v23.supportsBuilderPasskey, isTrue);
+      expect(v24.generation, KomodoApiGeneration.v24AndNewer);
+      expect(v24.isAtLeastV24, isTrue);
+      expect(v24.isLegacyV22, isFalse);
+      expect(v24.supportsBuilderPasskey, isFalse);
+      expect(v24.listContainersRpc, 'ListContainers');
+      expect(v30.isAtLeastV24, isTrue);
     });
   });
 }

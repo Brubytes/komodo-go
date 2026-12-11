@@ -10,7 +10,7 @@ import 'package:komodo_go/shared/logs/server_log.dart';
 import 'package:mocktail/mocktail.dart';
 
 class _MockApiClient extends Mock implements KomodoApiClient {
-  KomodoApiCapabilities capabilitiesValue = KomodoApiCapabilities.v23AndNewer;
+  KomodoApiCapabilities capabilitiesValue = KomodoApiCapabilities.v23;
 
   @override
   KomodoApiCapabilities get capabilities => capabilitiesValue;

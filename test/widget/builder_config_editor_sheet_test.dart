@@ -11,6 +11,7 @@ void main() {
     required String fixture,
     required String type,
     Future<void> Function()? edit,
+    KomodoApiCapabilities capabilities = KomodoApiCapabilities.v23,
   }) async {
     final json = loadKomodoFixture(fixture);
     BuilderConfigEditorResult? result;
@@ -25,7 +26,7 @@ void main() {
                   builderName: json['name'] as String,
                   builderType: type,
                   builderJson: json,
-                  capabilities: KomodoApiCapabilities.v23AndNewer,
+                  capabilities: capabilities,
                 );
               },
               child: const Text('open'),
@@ -104,6 +105,23 @@ void main() {
 
     final params = result!.config['params']! as Map<String, dynamic>;
     expect(params['passkey'], 'new-pk');
+  });
+
+  testWidgets('Komodo 2.4 Url builder hides and never sends the passkey', (
+    tester,
+  ) async {
+    final result = await pumpAndSave(
+      tester,
+      fixture: 'get_builder_url',
+      type: 'Url',
+      capabilities: KomodoApiCapabilities.v24AndNewer,
+      edit: () async {
+        expect(find.text('Passkey'), findsNothing);
+      },
+    );
+
+    final params = result!.config['params']! as Map<String, dynamic>;
+    expect(params.containsKey('passkey'), isFalse);
   });
 
   testWidgets('Server builder keeps server_ids inside params', (tester) async {

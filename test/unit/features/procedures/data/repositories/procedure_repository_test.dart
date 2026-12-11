@@ -8,7 +8,7 @@ import 'package:komodo_go/features/procedures/data/repositories/procedure_reposi
 import 'package:mocktail/mocktail.dart';
 
 class _MockApiClient extends Mock implements KomodoApiClient {
-  KomodoApiCapabilities capabilitiesValue = KomodoApiCapabilities.v23AndNewer;
+  KomodoApiCapabilities capabilitiesValue = KomodoApiCapabilities.v23;
 
   @override
   KomodoApiCapabilities get capabilities => capabilitiesValue;
