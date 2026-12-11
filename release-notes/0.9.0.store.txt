@@ -1,0 +1,9 @@
+Terminals, Docker, Swarm, and much more you can create and edit.
+
+• Open a shell on servers and containers
+• Browse and prune Docker images, volumes and networks
+• Manage Docker Swarm services and nodes
+• Create builds, repos, syncs, alerters and builders
+• Edit procedure stages
+• Link deployments to builds
+• Schedules overview and Komodo admin tools

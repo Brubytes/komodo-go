@@ -1,0 +1,31 @@
+# Changelog
+
+What changed in each Komodo Go release, in a few lines. The full notes for each version, as shown in the App Store and on GitHub, are in [`release-notes/`](release-notes/).
+
+## 0.9.0 (unreleased)
+
+Terminals, Docker and Swarm management, and creating and editing every kind of resource.
+
+- Shell into servers and containers. Browse and prune Docker images, volumes and networks. Manage Swarm services and nodes.
+- Create builds, repos, syncs, alerters and builders. Edit procedure stages, link deployments to builds, and change stack sources and hooks.
+- New Schedules overview and Komodo admin tools (users, API keys, backups, TOML export).
+
+[Full notes](release-notes/0.9.0.md)
+
+## 0.8.1 (2026-11-07)
+
+Fixes for Komodo 2.x (stacks with extra env files, builder settings) and calmer refreshing that keeps content on screen. [Full notes](release-notes/0.8.1.md)
+
+## 0.8.0 (2026-11-01)
+
+iPad and iPhone Duo layouts with lists and details side by side, plus an alert details screen. [Full notes](release-notes/0.8.0.md)
+
+## 0.7.0 (2026-10-21)
+
+A dashboard that shows what needs attention, redesigned detail screens, a live log viewer, and lower data and battery use. [Full notes](release-notes/0.7.0.md)
+
+## 0.6.0 (2026-09-12)
+
+Create resources from templates or copies, batch operations, sync plan previews, searchable logs, and deeper server monitoring. [Full notes](release-notes/0.6.0.md)
+
+Earlier versions are listed on [GitHub Releases](https://github.com/Brubytes/komodo-go/releases).
