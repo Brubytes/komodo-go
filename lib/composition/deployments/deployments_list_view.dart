@@ -169,8 +169,10 @@ Future<void> _handleDeploymentAction(
 int _severityOf(Deployment deployment) {
   final state = deployment.info?.state ?? DeploymentState.unknown;
   return switch (state) {
-    DeploymentState.dead => ResourceSeverity.attention,
+    DeploymentState.dead ||
+    DeploymentState.unhealthy => ResourceSeverity.attention,
     DeploymentState.restarting ||
+    DeploymentState.stopping ||
     DeploymentState.deploying ||
     DeploymentState.removing => ResourceSeverity.warning,
     DeploymentState.running =>

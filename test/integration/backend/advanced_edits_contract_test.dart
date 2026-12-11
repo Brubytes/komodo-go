@@ -53,7 +53,7 @@ void registerAdvancedEditsContractTests() {
             buildTestDio(requireConfig(config)),
             // Explicitly exercise the capability set that previously emitted the invalid target.
             // ignore: avoid_redundant_argument_values
-            capabilities: KomodoApiCapabilities.v23AndNewer,
+            capabilities: KomodoApiCapabilities.v23,
           ),
         );
         notifications = NotificationsRepository(client);

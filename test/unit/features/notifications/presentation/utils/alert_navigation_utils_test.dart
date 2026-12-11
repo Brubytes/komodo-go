@@ -109,6 +109,26 @@ void main() {
       expect(routeForAlert(alert), '${AppRoutes.repos}/repo-2');
     });
 
+    test('maps the Komodo 2.4 health alerts to their resources', () {
+      AlertPayload payload(String variant, String id) =>
+          AlertPayload(variant: variant, data: <String, dynamic>{'id': id});
+
+      expect(
+        routeForAlert(_alert(payload: payload('ContainerUnhealthy', 'd-1'))),
+        '${AppRoutes.deployments}/d-1',
+      );
+      expect(
+        routeForAlert(_alert(payload: payload('StackUnhealthy', 'st-1'))),
+        '${AppRoutes.stacks}/st-1',
+      );
+      expect(
+        routeForAlert(
+          _alert(payload: payload('ServerDockerUnavailable', 's-1')),
+        ),
+        '${AppRoutes.servers}/s-1',
+      );
+    });
+
     test('resolves ScheduleRun alerts from resource_type + id', () {
       final alert = _alert(
         payload: const AlertPayload(

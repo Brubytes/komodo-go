@@ -103,7 +103,7 @@ void main() {
         ),
         tagsProvider.overrideWith(() => _StubTags(const [])),
         komodoApiCapabilitiesProvider.overrideWithValue(
-          KomodoApiCapabilities.v23AndNewer,
+          KomodoApiCapabilities.v23,
         ),
         ...overrides.cast(),
       ],

@@ -242,7 +242,7 @@ void main() {
           overrides: [
             actionRepositoryProvider.overrideWithValue(repo),
             komodoApiCapabilitiesProvider.overrideWithValue(
-              KomodoApiCapabilities.v23AndNewer,
+              KomodoApiCapabilities.v23,
             ),
             actionDetailProvider('act-1').overrideWith((ref) async => action),
             actionsProvider.overrideWith(
@@ -319,7 +319,7 @@ void main() {
           overrides: [
             actionRepositoryProvider.overrideWithValue(repo),
             komodoApiCapabilitiesProvider.overrideWithValue(
-              KomodoApiCapabilities.v23AndNewer,
+              KomodoApiCapabilities.v23,
             ),
             actionDetailProvider('act-1').overrideWith((ref) async => action),
             actionsProvider.overrideWith(
@@ -375,7 +375,7 @@ void main() {
           overrides: [
             procedureRepositoryProvider.overrideWithValue(repo),
             komodoApiCapabilitiesProvider.overrideWithValue(
-              KomodoApiCapabilities.v23AndNewer,
+              KomodoApiCapabilities.v23,
             ),
             procedureDetailProvider(
               'proc-1',

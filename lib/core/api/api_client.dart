@@ -25,7 +25,7 @@ class RpcRequest<T> {
 class KomodoApiClient {
   KomodoApiClient(
     this._dio, {
-    this.capabilities = KomodoApiCapabilities.v23AndNewer,
+    this.capabilities = KomodoApiCapabilities.v23,
   });
 
   final Dio _dio;

@@ -23,7 +23,7 @@ void main() {
       repository = ScheduleRepository(client);
       when(
         () => client.capabilities,
-      ).thenReturn(KomodoApiCapabilities.v23AndNewer);
+      ).thenReturn(KomodoApiCapabilities.v23);
     });
 
     test('listSchedules parses Procedure and Action schedules', () async {

@@ -80,6 +80,8 @@ ResourceStatusSpec deploymentStatusSpec(
     DeploymentState.running => (PillTone.success, AppIcons.ok),
     DeploymentState.deploying => (PillTone.warning, AppIcons.loading),
     DeploymentState.restarting => (PillTone.warning, AppIcons.loading),
+    DeploymentState.stopping => (PillTone.warning, AppIcons.loading),
+    DeploymentState.unhealthy => (PillTone.alert, AppIcons.error),
     DeploymentState.removing => (PillTone.warning, AppIcons.waiting),
     DeploymentState.dead => (PillTone.alert, AppIcons.canceled),
     DeploymentState.created => (PillTone.neutral, AppIcons.pending),

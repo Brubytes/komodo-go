@@ -164,16 +164,23 @@ enum DeploymentState {
   running,
   created,
   restarting,
+  stopping,
   removing,
   paused,
   exited,
   dead,
+
+  /// Running, but its container healthcheck reports `unhealthy`
+  /// (Komodo Core 2.4+).
+  unhealthy,
   notDeployed,
   unknown,
 }
 
 extension DeploymentStateX on DeploymentState {
-  bool get isRunning => this == DeploymentState.running;
+  /// Whether the container is up: running, healthy or not.
+  bool get isRunning =>
+      this == DeploymentState.running || this == DeploymentState.unhealthy;
   bool get isStopped =>
       this == DeploymentState.created ||
       this == DeploymentState.exited ||
@@ -186,10 +193,12 @@ extension DeploymentStateX on DeploymentState {
     DeploymentState.running => 'Running',
     DeploymentState.created => 'Created',
     DeploymentState.restarting => 'Restarting',
+    DeploymentState.stopping => 'Stopping',
     DeploymentState.removing => 'Removing',
     DeploymentState.exited => 'Exited',
     DeploymentState.dead => 'Dead',
     DeploymentState.paused => 'Paused',
+    DeploymentState.unhealthy => 'Unhealthy',
     DeploymentState.notDeployed => 'Not Deployed',
     DeploymentState.unknown => 'Unknown',
   };
@@ -203,10 +212,12 @@ DeploymentState _deploymentStateFromJson(Object? value) {
     'running' => DeploymentState.running,
     'created' => DeploymentState.created,
     'restarting' => DeploymentState.restarting,
+    'stopping' => DeploymentState.stopping,
     'removing' => DeploymentState.removing,
     'paused' => DeploymentState.paused,
     'exited' => DeploymentState.exited,
     'dead' => DeploymentState.dead,
+    'unhealthy' => DeploymentState.unhealthy,
     'not_deployed' || 'notdeployed' => DeploymentState.notDeployed,
     'unknown' => DeploymentState.unknown,
     _ => DeploymentState.unknown,

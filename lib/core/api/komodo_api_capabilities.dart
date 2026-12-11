@@ -42,23 +42,25 @@ final class KomodoCoreVersion {
   }
 }
 
-enum KomodoApiGeneration { v22, v23AndNewer }
+enum KomodoApiGeneration { v22, v23, v24AndNewer }
 
 /// Central compatibility boundary for Komodo Core API generations.
 ///
-/// Keep every 2.2 branch behind this type. When 2.2 support is retired, remove
-/// [KomodoApiGeneration.v22], its getters' legacy branches, and the tests that
-/// use [v22].
+/// Keep every version branch behind this type. When 2.2 support is retired,
+/// remove [KomodoApiGeneration.v22], its getters' legacy branches, and the
+/// tests that use [v22]; likewise for 2.3 and [v23].
 final class KomodoApiCapabilities {
   const KomodoApiCapabilities._(this.generation);
 
   factory KomodoApiCapabilities.fromVersion(KomodoCoreVersion version) {
-    return version.isAtLeast(2, 3, 0) ? v23AndNewer : v22;
+    if (version.isAtLeast(2, 4, 0)) return v24AndNewer;
+    return version.isAtLeast(2, 3, 0) ? v23 : v22;
   }
 
   static const v22 = KomodoApiCapabilities._(KomodoApiGeneration.v22);
-  static const v23AndNewer = KomodoApiCapabilities._(
-    KomodoApiGeneration.v23AndNewer,
+  static const v23 = KomodoApiCapabilities._(KomodoApiGeneration.v23);
+  static const v24AndNewer = KomodoApiCapabilities._(
+    KomodoApiGeneration.v24AndNewer,
   );
 
   final KomodoApiGeneration generation;
@@ -69,6 +71,13 @@ final class KomodoApiCapabilities {
   bool get supportsImageRegistryNaming => !isLegacyV22;
   bool get supportsDeploymentCustomName => !isLegacyV22;
   bool get supportsActionCancellation => !isLegacyV22;
+
+  /// Whether Core is 2.4 or newer.
+  bool get isAtLeastV24 => generation == KomodoApiGeneration.v24AndNewer;
+
+  /// Url builders authenticate with a passkey up to Core 2.3; 2.4 removed it
+  /// (Periphery is authenticated with public keys only).
+  bool get supportsBuilderPasskey => !isAtLeastV24;
 
   /// Komodo declares ResourceTarget with Serde's adjacent tagging:
   /// `#[serde(tag = "type", content = "id")]` in every supported generation.

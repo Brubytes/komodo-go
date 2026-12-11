@@ -30,9 +30,10 @@ MainAppBarStatus deploymentAppBarStatus(Deployment deployment) {
 
 PillTone _deploymentStateTone(DeploymentState state) => switch (state) {
   DeploymentState.running => PillTone.success,
-  DeploymentState.dead => PillTone.alert,
+  DeploymentState.dead || DeploymentState.unhealthy => PillTone.alert,
   DeploymentState.deploying ||
   DeploymentState.restarting ||
+  DeploymentState.stopping ||
   DeploymentState.removing ||
   DeploymentState.paused => PillTone.warning,
   _ => PillTone.neutral,
@@ -106,6 +107,15 @@ class DeploymentHeader extends StatelessWidget {
         tone: PillTone.alert,
         actionLabel: 'Redeploy',
         onAction: () => onAction(DeploymentAction.deploy),
+      );
+    }
+    if (state == DeploymentState.unhealthy) {
+      return DetailAttentionBanner(
+        icon: AppIcons.error,
+        message: 'Container healthcheck is failing',
+        tone: PillTone.alert,
+        actionLabel: 'Restart',
+        onAction: () => onAction(DeploymentAction.restart),
       );
     }
     if (state == DeploymentState.restarting) {
