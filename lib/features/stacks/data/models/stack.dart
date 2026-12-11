@@ -1,4 +1,5 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
+import 'package:komodo_go/shared/docker/container_health.dart';
 
 part 'stack.freezed.dart';
 part 'stack.g.dart';
@@ -124,6 +125,10 @@ sealed class StackConfig with _$StackConfig {
     @JsonKey(name: 'destroy_before_deploy')
     @Default(false)
     bool destroyBeforeDeploy,
+
+    /// Recreate containers on deploy even when unchanged
+    /// (`--force-recreate`; Komodo 2.4+).
+    @JsonKey(name: 'force_recreate') @Default(false) bool forceRecreate,
     @JsonKey(name: 'linked_repo') @Default('') String linkedRepo,
     @Default('') String repo,
     @Default('') String branch,
@@ -134,6 +139,12 @@ sealed class StackConfig with _$StackConfig {
     @JsonKey(name: 'auto_update') @Default(false) bool autoUpdate,
     @JsonKey(name: 'poll_for_updates') @Default(false) bool pollForUpdates,
     @JsonKey(name: 'send_alerts') @Default(false) bool sendAlerts,
+
+    /// Alert when a service's container fails its healthcheck (Komodo 2.4+,
+    /// on by default).
+    @JsonKey(name: 'send_unhealthy_alerts')
+    @Default(true)
+    bool sendUnhealthyAlerts,
     @JsonKey(name: 'webhook_enabled') @Default(false) bool webhookEnabled,
     @JsonKey(name: 'webhook_force_deploy')
     @Default(false)
@@ -331,6 +342,14 @@ sealed class StackContainerListItem with _$StackContainerListItem {
     String? status,
     String? image,
     String? id,
+
+    /// Healthcheck status (Komodo 2.4+; [ContainerHealth.none] before).
+    @JsonKey(
+      fromJson: ContainerHealth.fromJson,
+      toJson: ContainerHealth.toJson,
+    )
+    @Default(ContainerHealth.none)
+    ContainerHealth health,
   }) = _StackContainerListItem;
 
   factory StackContainerListItem.fromJson(Map<String, dynamic> json) =>
@@ -349,6 +368,10 @@ sealed class StackService with _$StackService {
     @JsonKey(name: 'update_available') @Default(false) bool updateAvailable,
     @JsonKey(name: 'swarm_service') dynamic swarmService,
     StackContainerListItem? container,
+
+    /// A service in the compose files that Komodo's deploys never brought up
+    /// (Komodo 2.4+ lists every service, deployed or not).
+    @JsonKey(name: 'not_deployed') @Default(false) bool notDeployed,
   }) = _StackService;
 
   factory StackService.fromJson(Map<String, dynamic> json) =>

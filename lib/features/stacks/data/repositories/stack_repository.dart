@@ -309,6 +309,22 @@ class StackRepository {
     });
   }
 
+  /// Cancels the stack's deploy in progress (Komodo Core 2.4+, and Periphery
+  /// 2.4+ on the stack's server; with an older Periphery the cancel fails and
+  /// the deploy goes on).
+  Future<Either<Failure, void>> cancelStackDeploy(String stackIdOrName) async {
+    if (!_client.capabilities.isAtLeastV24) {
+      return const Left(
+        Failure.server(
+          message: 'Canceling deploys requires Komodo 2.4 or newer.',
+        ),
+      );
+    }
+    return _executeAction('CancelStackDeploy', <String, dynamic>{
+      'stack': stackIdOrName,
+    });
+  }
+
   /// Runs a one-time command against a service (`docker compose run`).
   Future<Either<Failure, void>> runStackService({
     required String stackIdOrName,

@@ -157,6 +157,20 @@ class DeploymentRepository {
     return _executeAction('DestroyDeployment', deploymentIdOrName);
   }
 
+  /// Cancels the deployment's deploy in progress (Komodo Core 2.4+, and
+  /// Periphery 2.4+ on its server; with an older Periphery the cancel fails
+  /// and the deploy goes on).
+  Future<Either<Failure, void>> cancelDeploy(String deploymentIdOrName) async {
+    if (!_client.capabilities.isAtLeastV24) {
+      return const Left(
+        Failure.server(
+          message: 'Canceling deploys requires Komodo 2.4 or newer.',
+        ),
+      );
+    }
+    return _executeAction('CancelDeploy', deploymentIdOrName);
+  }
+
   /// Pauses a deployment.
   Future<Either<Failure, void>> pauseDeployment(
     String deploymentIdOrName,

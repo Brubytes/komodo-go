@@ -88,6 +88,9 @@ class DeploymentActions extends _$DeploymentActions {
   Future<bool> destroy(String deploymentId) =>
       _executeAction((repo) => repo.destroyDeployment(deploymentId));
 
+  Future<bool> cancelDeploy(String deploymentId) =>
+      _executeAction((repo) => repo.cancelDeploy(deploymentId));
+
   Future<bool> deploy(String deploymentId) =>
       _executeAction((repo) => repo.deploy(deploymentId), positive: true);
 

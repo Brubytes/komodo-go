@@ -4,6 +4,7 @@ import 'package:komodo_go/core/ui/app_icons.dart';
 import 'package:komodo_go/core/widgets/detail/detail_widgets.dart';
 import 'package:komodo_go/core/widgets/resource_list/resource_card_support.dart';
 import 'package:komodo_go/features/stacks/data/models/stack.dart';
+import 'package:komodo_go/shared/docker/container_health.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Actions available for an individual service inside a stack.
@@ -38,6 +39,8 @@ class StackServiceCard extends StatelessWidget {
     final state = container?.state.trim() ?? '';
     final normalizedState = state.toLowerCase();
     final hasUpdate = service.updateAvailable;
+    final health = container?.health ?? ContainerHealth.none;
+    final notDeployed = service.notDeployed;
     final containerName = container?.name.trim() ?? '';
     final imageName = container?.image?.trim() ?? '';
     final onAction = this.onAction;
@@ -52,7 +55,11 @@ class StackServiceCard extends StatelessWidget {
           : DetailActionMenuButton(
               key: ValueKey('stack_service_menu_${service.service}'),
               tooltip: 'Service actions',
-              groups: _serviceMenuGroups(normalizedState, onAction),
+              groups: _serviceMenuGroups(
+                normalizedState,
+                onAction,
+                notDeployed: notDeployed,
+              ),
             ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -61,7 +68,13 @@ class StackServiceCard extends StatelessWidget {
             spacing: 8,
             runSpacing: 8,
             children: [
-              if (hasUpdate)
+              if (notDeployed)
+                const StatusPill(
+                  label: 'Not deployed',
+                  icon: AppIcons.pending,
+                  tone: PillTone.neutral,
+                )
+              else if (hasUpdate)
                 const StatusPill(
                   label: 'Update available',
                   icon: AppIcons.updateAvailable,
@@ -74,6 +87,14 @@ class StackServiceCard extends StatelessWidget {
                   tone: PillTone.success,
                 ),
               if (state.isNotEmpty) ValuePill(label: 'State', value: state),
+              if (health == ContainerHealth.unhealthy)
+                const StatusPill(
+                  label: 'Unhealthy',
+                  icon: AppIcons.error,
+                  tone: PillTone.alert,
+                )
+              else if (health.isReported)
+                ValuePill(label: 'Health', value: health.name),
               if (status.isNotEmpty) ValuePill(label: 'Status', value: status),
             ],
           ),
@@ -156,8 +177,9 @@ class StackServiceCard extends StatelessWidget {
 
 List<DetailActionGroup> _serviceMenuGroups(
   String normalizedState,
-  ValueChanged<StackServiceAction> onAction,
-) {
+  ValueChanged<StackServiceAction> onAction, {
+  bool notDeployed = false,
+}) {
   VoidCallback call(StackServiceAction action) =>
       () => onAction(action);
 
@@ -168,7 +190,8 @@ List<DetailActionGroup> _serviceMenuGroups(
   return resourceMenuGroups(
     lifecycle: [
       if (paused) ResourceMenuItems.unpause(call(StackServiceAction.unpause)),
-      if (!running && !paused && !restarting)
+      // A service never deployed has no container to start: Deploy it.
+      if (!running && !paused && !restarting && !notDeployed)
         ResourceMenuItems.start(call(StackServiceAction.start)),
       if (running || restarting)
         ResourceMenuItems.restart(call(StackServiceAction.restart)),
