@@ -462,6 +462,9 @@ class _ResourceCreationViewState extends ConsumerState<ResourceCreationView> {
         servers: servers,
         repos: repos,
         registryAccounts: registries,
+        showKomodo24Options: ref
+            .watch(komodoApiCapabilitiesProvider)
+            .isAtLeastV24,
       ),
       ResourceKind.deployments => DeploymentConfigEditorContent(
         key: _deploymentKey,

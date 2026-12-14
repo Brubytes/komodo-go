@@ -153,6 +153,7 @@ Future<void> _handleStackAction(
     StackAction.refreshCache => actions.refreshCache(stackId),
     StackAction.deployIfChanged => actions.deployIfChanged(stackId),
     StackAction.redeploy => actions.deploy(stackId),
+    StackAction.cancelDeploy => actions.cancelDeploy(stackId),
     StackAction.pullImages => actions.pullImages(stackId),
     StackAction.restart => actions.restart(stackId),
     StackAction.pause => actions.pause(stackId),

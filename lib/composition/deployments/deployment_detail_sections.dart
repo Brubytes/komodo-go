@@ -462,6 +462,7 @@ class DeploymentConfigEditorContentState
   bool _pollForUpdates = false;
   bool _autoUpdate = false;
   bool _sendAlerts = false;
+  bool _sendUnhealthyAlerts = true;
 
   String? _restart;
   String? _terminationSignal;
@@ -497,6 +498,7 @@ class DeploymentConfigEditorContentState
     _pollForUpdates = _initial.pollForUpdates;
     _autoUpdate = _initial.autoUpdate;
     _sendAlerts = _initial.sendAlerts;
+    _sendUnhealthyAlerts = _initial.sendUnhealthyAlerts;
 
     _restart = _normalizeRestart(_initial.restart);
     _terminationSignal = _stringOrNull(_initial.terminationSignal);
@@ -826,6 +828,7 @@ class DeploymentConfigEditorContentState
       _pollForUpdates = config.pollForUpdates;
       _autoUpdate = config.autoUpdate;
       _sendAlerts = config.sendAlerts;
+      _sendUnhealthyAlerts = config.sendUnhealthyAlerts;
 
       _restart = _normalizeRestart(config.restart);
       _terminationSignal = _stringOrNull(config.terminationSignal);
@@ -925,6 +928,11 @@ class DeploymentConfigEditorContentState
     setIfChanged('poll_for_updates', _pollForUpdates, _initial.pollForUpdates);
     setIfChanged('auto_update', _autoUpdate, _initial.autoUpdate);
     setIfChanged('send_alerts', _sendAlerts, _initial.sendAlerts);
+    setIfChanged(
+      'send_unhealthy_alerts',
+      _sendUnhealthyAlerts,
+      _initial.sendUnhealthyAlerts,
+    );
 
     setIfChanged('network', _network.text, _initial.network);
     setIfChanged('command', _command.text, _initial.command);
@@ -1754,6 +1762,7 @@ class DeploymentConfigEditorContentState
           summary: _summaryAdvanced(),
           modified: modified(const [
             'send_alerts',
+            'send_unhealthy_alerts',
             'redeploy_on_build',
             'skip_secret_interp',
           ]),
@@ -1769,6 +1778,21 @@ class DeploymentConfigEditorContentState
                   _notifyDirtyIfChanged();
                 },
               ),
+              // Komodo Core 2.4+: older Cores don't know the field.
+              if (ref.watch(komodoApiCapabilitiesProvider).isAtLeastV24)
+                SwitchListTile.adaptive(
+                  key: const ValueKey('deployment_cfg_send_unhealthy_alerts'),
+                  contentPadding: EdgeInsets.zero,
+                  value: _sendUnhealthyAlerts,
+                  title: const Text('Send unhealthy alerts'),
+                  subtitle: const Text(
+                    'Alert when the container fails its healthcheck.',
+                  ),
+                  onChanged: (v) {
+                    setState(() => _sendUnhealthyAlerts = v);
+                    _notifyDirtyIfChanged();
+                  },
+                ),
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
                 value: _redeployOnBuild,
@@ -1873,11 +1897,16 @@ class DeploymentActionBar extends StatelessWidget {
     required this.deployment,
     required this.onAction,
     this.manageGroup,
+    this.canCancelDeploy = false,
     super.key,
   });
 
   final Deployment deployment;
   final ValueChanged<DeploymentAction> onAction;
+
+  /// Whether Core supports canceling a deploy (Komodo 2.4+). The Cancel
+  /// button only shows while a deploy is in progress.
+  final bool canCancelDeploy;
 
   /// Metadata/copy/rename/delete group, collapsed into a "Manage…" sheet.
   final DetailActionGroup? manageGroup;
@@ -1948,6 +1977,13 @@ class DeploymentActionBar extends StatelessWidget {
         icon: primaryIcon,
         onPressed: () => onAction(primaryAction),
       ),
+      secondary: canCancelDeploy && state == DeploymentState.deploying
+          ? DetailActionButton(
+              label: 'Cancel deploy',
+              icon: AppIcons.canceled,
+              onPressed: call(DeploymentAction.cancelDeploy),
+            )
+          : null,
       moreGroups: [
         ...resourceMenuGroups(
           lifecycle: lifecycle,

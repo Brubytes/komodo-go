@@ -140,6 +140,12 @@ sealed class DeploymentConfig with _$DeploymentConfig {
     @JsonKey(name: 'poll_for_updates') @Default(false) bool pollForUpdates,
     @JsonKey(name: 'auto_update') @Default(false) bool autoUpdate,
     @JsonKey(name: 'send_alerts') @Default(false) bool sendAlerts,
+
+    /// Alert when the container fails its healthcheck (Komodo 2.4+, on by
+    /// default).
+    @JsonKey(name: 'send_unhealthy_alerts')
+    @Default(true)
+    bool sendUnhealthyAlerts,
     @Default([]) List<String> links,
     @Default('') String network,
     dynamic restart,

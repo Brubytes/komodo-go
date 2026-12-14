@@ -112,15 +112,31 @@ class NotificationsRepository {
     });
   }
 
+  /// Lists updates, latest first.
+  ///
+  /// With [hideNoOps], runs that found nothing to do (eg. a
+  /// `DeployStackIfChanged` without changes, which Komodo 2.4+ records as a
+  /// no-op Update) are left out, as in Komodo's own Updates page. Older Cores
+  /// don't record no-ops, so the filter is only sent to 2.4+.
   Future<Either<Failure, UpdatesPage>> listUpdates({
     required int page,
     Map<String, dynamic>? query,
+    bool hideNoOps = false,
   }) async {
+    final effectiveQuery = hideNoOps && _client.capabilities.isAtLeastV24
+        ? <String, dynamic>{
+            ...?query,
+            // `null` matches the Updates from before the field existed.
+            'no_op': <String, dynamic>{
+              r'$in': <Object?>[false, null],
+            },
+          }
+        : query;
     return apiCall(() async {
       final response = await _client.read(
         RpcRequest(
           type: 'ListUpdates',
-          params: <String, dynamic>{'query': query, 'page': page},
+          params: <String, dynamic>{'query': effectiveQuery, 'page': page},
         ),
       );
 
