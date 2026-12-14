@@ -166,7 +166,7 @@ class _AttentionRow extends ConsumerWidget {
 
     final row = InkWell(
       key: ValueKey('home_attention_${item.kind.name}_${item.title}'),
-      onTap: route == null ? null : () => context.go(route),
+      onTap: route == null ? null : () => unawaited(context.push(route)),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
         child: Row(

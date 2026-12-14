@@ -163,6 +163,7 @@ class _SyncDetailViewState extends ConsumerState<SyncDetailView>
         body: Stack(
           children: [
             DetailTabScaffold(
+              onRefresh: _pullAll,
               headerSlivers: [
                 SliverToBoxAdapter(
                   child: Padding(
@@ -260,62 +261,59 @@ class _SyncDetailViewState extends ConsumerState<SyncDetailView>
                   id: 'plan',
                   label: 'Plan',
                   icon: AppIcons.syncs,
-                  body: RefreshIndicator(
-                    onRefresh: _pullAll,
-                    child: DetailTabScrollView.box(
-                      scrollKey: PageStorageKey('sync_${widget.syncId}_plan'),
-                      // The header already shows this provider's progress and
-                      // stale-error banner.
-                      child: AsyncContent<KomodoResourceSync?>(
-                        value: syncAsync,
-                        errorTitle: 'Failed to load sync',
-                        onRetry: _retry,
-                        showProgress: false,
-                        showStaleBanner: false,
-                        skeletonBuilder: (_) => const DetailTabSkeleton(),
-                        builder: (context, sync) => sync != null
-                            ? Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  AdvancedSyncSection(
-                                    syncResource: sync,
-                                    onUpdated: (_) {
-                                      ref
-                                        ..invalidate(
-                                          syncDetailProvider(sync.id),
-                                        )
-                                        ..invalidate(syncsProvider);
-                                    },
-                                  ),
-                                  const Gap(AppSpacing.lg),
-                                  _LastSyncContent(syncResource: sync),
-                                  AppExpand(
-                                    expanded: (sync.info.pendingError ?? '')
-                                        .trim()
-                                        .isNotEmpty,
-                                    child: Padding(
-                                      padding: const EdgeInsets.only(
-                                        top: AppSpacing.md,
+                  body: DetailTabScrollView.box(
+                    scrollKey: PageStorageKey('sync_${widget.syncId}_plan'),
+                    // The header already shows this provider's progress and
+                    // stale-error banner.
+                    child: AsyncContent<KomodoResourceSync?>(
+                      value: syncAsync,
+                      errorTitle: 'Failed to load sync',
+                      onRetry: _retry,
+                      showProgress: false,
+                      showStaleBanner: false,
+                      skeletonBuilder: (_) => const DetailTabSkeleton(),
+                      builder: (context, sync) => sync != null
+                          ? Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                AdvancedSyncSection(
+                                  syncResource: sync,
+                                  onUpdated: (_) {
+                                    ref
+                                      ..invalidate(
+                                        syncDetailProvider(sync.id),
+                                      )
+                                      ..invalidate(syncsProvider);
+                                  },
+                                ),
+                                const Gap(AppSpacing.lg),
+                                _LastSyncContent(syncResource: sync),
+                                AppExpand(
+                                  expanded: (sync.info.pendingError ?? '')
+                                      .trim()
+                                      .isNotEmpty,
+                                  child: Padding(
+                                    padding: const EdgeInsets.only(
+                                      top: AppSpacing.md,
+                                    ),
+                                    child: DetailSubCard(
+                                      key: const ValueKey('sync_error_card'),
+                                      title: 'Error details',
+                                      icon: AppIcons.error,
+                                      collapsible: true,
+                                      initiallyExpanded: false,
+                                      summary: _firstLine(
+                                        sync.info.pendingError ?? '',
                                       ),
-                                      child: DetailSubCard(
-                                        key: const ValueKey('sync_error_card'),
-                                        title: 'Error details',
-                                        icon: AppIcons.error,
-                                        collapsible: true,
-                                        initiallyExpanded: false,
-                                        summary: _firstLine(
-                                          sync.info.pendingError ?? '',
-                                        ),
-                                        child: _ErrorContent(
-                                          syncResource: sync,
-                                        ),
+                                      child: _ErrorContent(
+                                        syncResource: sync,
                                       ),
                                     ),
                                   ),
-                                ],
-                              )
-                            : const _MessageSurface(message: 'Sync not found'),
-                      ),
+                                ),
+                              ],
+                            )
+                          : const _MessageSurface(message: 'Sync not found'),
                     ),
                   ),
                 ),
@@ -323,28 +321,24 @@ class _SyncDetailViewState extends ConsumerState<SyncDetailView>
                   id: 'config',
                   label: 'Config',
                   icon: AppIcons.bolt,
-                  body: RefreshIndicator(
-                    onRefresh: _pullAll,
-                    child: DetailTabScrollView.box(
-                      scrollKey: PageStorageKey('sync_${widget.syncId}_config'),
-                      child: EditorHost<KomodoResourceSync>(
-                        value: syncAsync,
-                        isDirty: () => _dirty,
-                        errorTitle: 'Failed to load sync',
-                        onRetry: _retry,
-                        showProgress: false,
-                        showStaleBanner: false,
-                        skeletonBuilder: (_) => const DetailTabSkeleton(),
-                        emptyBuilder: (_) =>
-                            const _MessageSurface(message: 'Sync not found'),
-                        builder: (context, sync) => SyncConfigEditorContent(
-                          key: _configEditorKey,
-                          initialConfig: sync.config,
-                          repos: repos,
-                          gitProviders: gitProviders,
-                          onDirtyChanged: (dirty) =>
-                              _onDirtyChanged(dirty, sync),
-                        ),
+                  body: DetailTabScrollView.box(
+                    scrollKey: PageStorageKey('sync_${widget.syncId}_config'),
+                    child: EditorHost<KomodoResourceSync>(
+                      value: syncAsync,
+                      isDirty: () => _dirty,
+                      errorTitle: 'Failed to load sync',
+                      onRetry: _retry,
+                      showProgress: false,
+                      showStaleBanner: false,
+                      skeletonBuilder: (_) => const DetailTabSkeleton(),
+                      emptyBuilder: (_) =>
+                          const _MessageSurface(message: 'Sync not found'),
+                      builder: (context, sync) => SyncConfigEditorContent(
+                        key: _configEditorKey,
+                        initialConfig: sync.config,
+                        repos: repos,
+                        gitProviders: gitProviders,
+                        onDirtyChanged: (dirty) => _onDirtyChanged(dirty, sync),
                       ),
                     ),
                   ),

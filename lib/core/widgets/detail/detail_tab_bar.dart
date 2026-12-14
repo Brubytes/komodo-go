@@ -22,49 +22,16 @@ PreferredSizeWidget buildDetailTabBar({
   );
 
   ValueChanged<int>? resolvedOnTap;
-  if (onTap != null ||
-      outerScrollController != null ||
-      nestedScrollKey != null) {
+  if (onTap != null || outerScrollController != null) {
     resolvedOnTap = (index) {
+      final reselected = controller.previousIndex == index;
       onTap?.call(index);
+      if (!reselected) return;
 
-      void scrollToPinned() {
-        if (!context.mounted) return;
-        final nestedState = nestedScrollKey?.currentState;
-        if (nestedState != null) {
-          final inner = nestedState.innerController;
-          if (inner.hasClients) {
-            final positions = inner.positions;
-            if (positions.isNotEmpty) {
-              unawaited(
-                AppMotion.animateOrJump(
-                  inner,
-                  positions.first.minScrollExtent,
-                  context,
-                ),
-              );
-              return;
-            }
-          }
-        }
-
-        final scrollController = outerScrollController;
-        if (scrollController == null || !scrollController.hasClients) return;
-
-        final position = scrollController.position;
-        final rawTarget = position.maxScrollExtent - outerScrollTopInset;
-        final target = rawTarget.clamp(
-          position.minScrollExtent,
-          position.maxScrollExtent,
-        );
-        if ((position.pixels - target).abs() < 0.5) return;
-
-        unawaited(AppMotion.animateOrJump(scrollController, target, context));
-      }
-
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        scrollToPinned();
-      });
+      final scrollController = outerScrollController;
+      if (scrollController == null || !scrollController.hasClients) return;
+      if (scrollController.offset <= 0.5) return;
+      unawaited(AppMotion.animateOrJump(scrollController, 0, context));
     };
   }
 

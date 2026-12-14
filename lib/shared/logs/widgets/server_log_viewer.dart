@@ -190,22 +190,34 @@ class _ServerLogViewerState extends State<ServerLogViewer> {
         child: _buildBody(context),
       ),
     );
-    return Column(
-      mainAxisSize: widget.height == null ? MainAxisSize.max : MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (widget.height == null)
-          Expanded(child: output)
-        else
+    final footer = _Footer(
+      text: _shownText ?? '',
+      updatedAt: _controller.updatedAt,
+      rawText: _controller.rawText,
+      onRawTextChanged: (value) => _controller.setRawText(value: value),
+      onExpand: widget.onExpand,
+    );
+    if (widget.height != null) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
           SizedBox(height: widget.height, child: output),
-        _Footer(
-          text: _shownText ?? '',
-          updatedAt: _controller.updatedAt,
-          rawText: _controller.rawText,
-          onRawTextChanged: (value) => _controller.setRawText(value: value),
-          onExpand: widget.onExpand,
-        ),
-      ],
+          footer,
+        ],
+      );
+    }
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final showFooter = constraints.maxHeight >= 96;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(child: output),
+            if (showFooter) footer,
+          ],
+        );
+      },
     );
   }
 
@@ -255,6 +267,8 @@ class _ServerLogViewerState extends State<ServerLogViewer> {
                 key: const ValueKey('server_log_lines'),
                 controller: _scroll,
                 reverse: true,
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
                 padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
                 itemCount: _entries.length,
                 itemBuilder: (context, index) {
@@ -355,6 +369,7 @@ class _ServerLogViewerState extends State<ServerLogViewer> {
             controller: _rawScroll,
             // Opens at the newest line, like the formatted view.
             reverse: true,
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             padding: const EdgeInsets.all(AppSpacing.md),
             child: wrap
                 ? text

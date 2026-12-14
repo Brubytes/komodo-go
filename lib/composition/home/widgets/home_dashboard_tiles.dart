@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:gap/gap.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -47,8 +49,10 @@ class HomeServerStatTile extends StatelessWidget {
               onTap: () {
                 final id = server.id;
                 if (id.isEmpty) return;
-                context.go(
-                  '${AppRoutes.servers}/$id?name=${Uri.encodeComponent(server.name)}',
+                unawaited(
+                  context.push(
+                    '${AppRoutes.servers}/$id?name=${Uri.encodeComponent(server.name)}',
+                  ),
                 );
               },
               borderRadius: cardRadius,
@@ -280,7 +284,7 @@ class HomeAlertPreviewTile extends StatelessWidget {
                 ),
               ],
             ),
-            onTap: route == null ? null : () => context.go(route),
+            onTap: route == null ? null : () => unawaited(context.push(route)),
           ),
         ),
       ),

@@ -74,6 +74,7 @@ class DetailTabScrollView extends StatelessWidget {
 
     return CustomScrollView(
       key: scrollKey,
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       physics: physics,
       slivers: [
         SliverOverlapInjector(handle: handle),

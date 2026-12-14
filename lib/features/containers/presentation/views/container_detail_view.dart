@@ -161,6 +161,24 @@ class _ContainerDetailViewState
         key: _tabsKey,
         initialTabId: _tabLogs,
         onTabChanged: (id) => setState(() => _activeTabId = id),
+        onRefresh: () async {
+          setState(() => _pulling = true);
+          try {
+            await refreshProviders(ref, [
+              containersProvider.future,
+              containerInspectionProvider(
+                serverIdOrName: serverId,
+                containerIdOrName: container,
+              ).future,
+              containerAssociatedResourceProvider(
+                serverIdOrName: serverId,
+                containerIdOrName: container,
+              ).future,
+            ]);
+          } finally {
+            if (mounted) setState(() => _pulling = false);
+          }
+        },
         headerSlivers: [
           SliverToBoxAdapter(
             child: Padding(
@@ -218,35 +236,15 @@ class _ContainerDetailViewState
             id: _tabInspect,
             label: 'Inspect',
             icon: AppIcons.eye,
-            body: RefreshIndicator(
-              onRefresh: () async {
-                setState(() => _pulling = true);
-                try {
-                  await refreshProviders(ref, [
-                    containersProvider.future,
-                    containerInspectionProvider(
-                      serverIdOrName: serverId,
-                      containerIdOrName: container,
-                    ).future,
-                    containerAssociatedResourceProvider(
-                      serverIdOrName: serverId,
-                      containerIdOrName: container,
-                    ).future,
-                  ]);
-                } finally {
-                  if (mounted) setState(() => _pulling = false);
-                }
-              },
-              child: DetailTabScrollView.box(
-                scrollKey: PageStorageKey('container_${container}_inspect'),
-                child: _ContainerInspectionPanel(
-                  inspectionAsync: inspectionAsync,
-                  showProgress: !_pulling,
-                  onRetry: () => ref.invalidate(
-                    containerInspectionProvider(
-                      serverIdOrName: serverId,
-                      containerIdOrName: container,
-                    ),
+            body: DetailTabScrollView.box(
+              scrollKey: PageStorageKey('container_${container}_inspect'),
+              child: _ContainerInspectionPanel(
+                inspectionAsync: inspectionAsync,
+                showProgress: !_pulling,
+                onRetry: () => ref.invalidate(
+                  containerInspectionProvider(
+                    serverIdOrName: serverId,
+                    containerIdOrName: container,
                   ),
                 ),
               ),

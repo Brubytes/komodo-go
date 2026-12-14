@@ -33,6 +33,7 @@ class EditConnectionSheet extends HookConsumerWidget {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
+      useRootNavigator: true,
       showDragHandle: true,
       sheetAnimationStyle: AppMotion.sheetStyle(context),
       builder: (context) => EditConnectionSheet(connection: connection),
@@ -146,8 +147,9 @@ class EditConnectionSheet extends HookConsumerWidget {
         right: 24,
         bottom: 24 + MediaQuery.viewInsetsOf(context).bottom,
       ),
-      child: Center(
-        child: SingleChildScrollView(
+      child: SingleChildScrollView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 400),
             child: Form(

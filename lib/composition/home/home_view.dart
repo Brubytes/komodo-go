@@ -13,6 +13,7 @@ import 'package:komodo_go/composition/home/widgets/home_dashboard_tiles.dart';
 import 'package:komodo_go/composition/home/widgets/home_sections.dart';
 import 'package:komodo_go/core/async/async_value_x.dart';
 import 'package:komodo_go/core/router/app_router.dart';
+import 'package:komodo_go/core/router/shell_state_provider.dart';
 import 'package:komodo_go/core/theme/status_colors.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
 import 'package:komodo_go/core/ui/app_motion.dart';
@@ -130,51 +131,54 @@ class _HomeViewState extends ConsumerState<HomeView> {
 
     return Scaffold(
       appBar: const MainAppBar(title: 'Dashboard', icon: AppIcons.home),
-      body: Column(
-        children: [
-          ValueListenableBuilder<bool>(
-            valueListenable: _pulling,
-            builder: (context, pulling, _) => Consumer(
-              builder: (context, ref, _) => HomeRefreshStatus(
-                pulling: pulling,
-                onRetry: () => unawaited(_refreshAll()),
-                sources: [
-                  ref.watch(serversProvider),
-                  ref.watch(deploymentsProvider),
-                  ref.watch(stacksProvider),
-                  ref.watch(reposProvider),
-                  ref.watch(syncsProvider),
-                  ref.watch(buildsProvider),
-                  ref.watch(proceduresProvider),
-                  ref.watch(actionsProvider),
-                  ref.watch(alertsProvider),
-                  ref.watch(updatesProvider),
-                ],
+      body: ShellTabScrollToTop(
+        branchIndex: 0,
+        child: Column(
+          children: [
+            ValueListenableBuilder<bool>(
+              valueListenable: _pulling,
+              builder: (context, pulling, _) => Consumer(
+                builder: (context, ref, _) => HomeRefreshStatus(
+                  pulling: pulling,
+                  onRetry: () => unawaited(_refreshAll()),
+                  sources: [
+                    ref.watch(serversProvider),
+                    ref.watch(deploymentsProvider),
+                    ref.watch(stacksProvider),
+                    ref.watch(reposProvider),
+                    ref.watch(syncsProvider),
+                    ref.watch(buildsProvider),
+                    ref.watch(proceduresProvider),
+                    ref.watch(actionsProvider),
+                    ref.watch(alertsProvider),
+                    ref.watch(updatesProvider),
+                  ],
+                ),
               ),
             ),
-          ),
-          Expanded(
-            child: RefreshIndicator(
-              onRefresh: _pullRefresh,
-              child: HomeDashboardLayout(
-                attention: staggeredSection(
-                  const Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      HomeAttentionCard(),
-                      Gap(20),
-                    ],
+            Expanded(
+              child: RefreshIndicator(
+                onRefresh: _pullRefresh,
+                child: HomeDashboardLayout(
+                  attention: staggeredSection(
+                    const Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        HomeAttentionCard(),
+                        Gap(20),
+                      ],
+                    ),
                   ),
+                  serverOverview: staggeredSection(
+                    const HomeServerOverviewSection(),
+                  ),
+                  alerts: staggeredSection(const HomeAlertsSection()),
+                  opsPulse: staggeredSection(const HomeOpsPulseSection()),
                 ),
-                serverOverview: staggeredSection(
-                  const HomeServerOverviewSection(),
-                ),
-                alerts: staggeredSection(const HomeAlertsSection()),
-                opsPulse: staggeredSection(const HomeOpsPulseSection()),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

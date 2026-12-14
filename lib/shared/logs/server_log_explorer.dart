@@ -107,22 +107,37 @@ class _ServerLogExplorerState extends ConsumerState<ServerLogExplorer> {
           AppSpacing.md,
           AppSpacing.md,
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            ServerLogToolbar(
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final toolbar = ServerLogToolbar(
               controller: _controller,
               onAutoRefreshChanged: widget.onAutoRefreshChanged,
+              onSearchFocused: () =>
+                  DetailTabScaffold.maybeOf(context)?.collapseHeader(),
               trailing: [_refreshButton()],
-            ),
-            const Gap(AppSpacing.sm),
-            Expanded(
-              child: ServerLogViewer(
-                controller: _controller,
-                onExpand: _expand,
-              ),
-            ),
-          ],
+            );
+            // Guard against tight transient heights (e.g. while the keyboard
+            // rises and an enclosing detail header is still collapsing).
+            if (constraints.maxHeight < 96) {
+              return SingleChildScrollView(
+                physics: const ClampingScrollPhysics(),
+                child: toolbar,
+              );
+            }
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                toolbar,
+                const Gap(AppSpacing.sm),
+                Expanded(
+                  child: ServerLogViewer(
+                    controller: _controller,
+                    onExpand: _expand,
+                  ),
+                ),
+              ],
+            );
+          },
         ),
       );
     }

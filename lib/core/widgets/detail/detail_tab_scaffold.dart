@@ -79,6 +79,7 @@ class DetailTabScaffold extends StatefulWidget {
     super.key,
     this.initialTabId,
     this.onTabChanged,
+    this.onRefresh,
     this.backgroundColor,
   }) : assert(tabs.length > 0, 'At least one tab is required');
 
@@ -87,7 +88,16 @@ class DetailTabScaffold extends StatefulWidget {
   final List<DetailTabSpec> tabs;
   final String? initialTabId;
   final ValueChanged<String>? onTabChanged;
+
+  /// Optional pull-to-refresh handler wired around the entire
+  /// `NestedScrollView` so pulling down from either the header or any
+  /// scrollable tab triggers a refresh.
+  final Future<void> Function()? onRefresh;
   final Color? backgroundColor;
+
+  /// Finds the enclosing [DetailTabScaffoldState], if any.
+  static DetailTabScaffoldState? maybeOf(BuildContext context) =>
+      context.findAncestorStateOfType<DetailTabScaffoldState>();
 
   @override
   State<DetailTabScaffold> createState() => DetailTabScaffoldState();
@@ -143,6 +153,15 @@ class DetailTabScaffoldState extends State<DetailTabScaffold>
     widget.onTabChanged?.call(currentTabId);
   }
 
+  /// Scrolls the header slivers away so the tab body gets the full height.
+  void collapseHeader() {
+    if (!_outerScrollController.hasClients) return;
+    final position = _outerScrollController.position;
+    final max = position.maxScrollExtent;
+    if ((position.pixels - max).abs() < 0.5) return;
+    unawaited(AppMotion.animateOrJump(_outerScrollController, max, context));
+  }
+
   /// Selects the tab with [id] (no-op for unknown ids).
   ///
   /// With [collapseHeader] the header slivers are scrolled away so the tab
@@ -154,9 +173,8 @@ class DetailTabScaffoldState extends State<DetailTabScaffold>
   }) {
     final index = widget.tabs.indexWhere((t) => t.id == id);
     if (index < 0) return;
-    if (collapseHeader && _outerScrollController.hasClients) {
-      final max = _outerScrollController.position.maxScrollExtent;
-      unawaited(AppMotion.animateOrJump(_outerScrollController, max, context));
+    if (collapseHeader) {
+      this.collapseHeader();
     }
     if (animate) {
       _controller.animateTo(
@@ -204,7 +222,7 @@ class DetailTabScaffoldState extends State<DetailTabScaffold>
     final background =
         widget.backgroundColor ?? Theme.of(context).colorScheme.surface;
 
-    return NestedScrollView(
+    final nested = NestedScrollView(
       key: _nestedScrollKey,
       controller: _outerScrollController,
       headerSliverBuilder: (context, innerBoxIsScrolled) {
@@ -242,6 +260,18 @@ class DetailTabScaffoldState extends State<DetailTabScaffold>
             _TabBody(key: ValueKey('detail_tab_body_${tab.id}'), spec: tab),
         ],
       ),
+    );
+
+    final onRefresh = widget.onRefresh;
+    if (onRefresh == null) return nested;
+    return RefreshIndicator(
+      onRefresh: onRefresh,
+      notificationPredicate: (notification) =>
+          notification.metrics.axis == Axis.vertical &&
+          (notification.depth == 0 ||
+              (notification.depth == 2 &&
+                  notification.metrics.axisDirection == AxisDirection.down)),
+      child: nested,
     );
   }
 }

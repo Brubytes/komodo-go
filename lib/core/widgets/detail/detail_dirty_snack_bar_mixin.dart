@@ -3,21 +3,45 @@ import 'dart:async';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:komodo_go/core/review/app_review_provider.dart';
 import 'package:komodo_go/core/review/app_review_service.dart';
+import 'package:komodo_go/core/router/route_observer.dart';
 import 'package:komodo_go/core/ui/app_motion.dart';
 import 'package:komodo_go/core/widgets/detail/detail_unsaved_changes.dart';
 import 'package:material_ui/material_ui.dart';
 
-mixin DetailDirtySnackBarMixin<T extends StatefulWidget> on State<T> {
+class _DirtyBarSnapshot {
+  const _DirtyBarSnapshot({
+    required this.onDiscard,
+    required this.onSave,
+    required this.message,
+    required this.saveEnabled,
+    required this.changeCount,
+    required this.saving,
+  });
+
+  final VoidCallback onDiscard;
+  final VoidCallback onSave;
+  final String message;
+  final bool saveEnabled;
+  final int? changeCount;
+  final bool saving;
+}
+
+mixin DetailDirtySnackBarMixin<T extends StatefulWidget> on State<T>
+    implements RouteAware {
   ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? _dirtySnackBar;
   ScaffoldMessengerState? _dirtySnackBarMessenger;
-  String? _dirtySnackBarMessage;
-  bool? _dirtySnackBarSaveEnabled;
-  int? _dirtySnackBarChangeCount;
-  bool? _dirtySnackBarSaving;
+  final ValueNotifier<_DirtyBarSnapshot?> _barState =
+      ValueNotifier<_DirtyBarSnapshot?>(null);
+  ModalRoute<void>? _subscribedRoute;
+  bool _desiredDirty = false;
+  bool _tickerActive = true;
+  bool _coveredByNextRoute = false;
   AppReviewService? _reviewService;
   Object? _reviewSuppressionToken;
 
   bool get isDirtySnackBarVisible => _dirtySnackBar != null;
+
+  bool get _canDisplay => mounted && _tickerActive && !_coveredByNextRoute;
 
   void _acquireReviewSuppression() {
     if (_reviewSuppressionToken != null) return;
@@ -35,10 +59,84 @@ mixin DetailDirtySnackBarMixin<T extends StatefulWidget> on State<T> {
     _reviewService?.releaseSuppression(token);
   }
 
+  void _subscribeRoute(ModalRoute<void>? route) {
+    if (route == _subscribedRoute) return;
+    _unsubscribeRoute();
+    if (route == null) return;
+    _subscribedRoute = route;
+    for (final observer in allAppRouteObservers) {
+      observer.subscribe(this, route);
+    }
+  }
+
+  void _unsubscribeRoute() {
+    if (_subscribedRoute == null) return;
+    for (final observer in allAppRouteObservers) {
+      observer.unsubscribe(this);
+    }
+    _subscribedRoute = null;
+  }
+
+  void _syncVisibility() {
+    if (!_canDisplay) {
+      _removeCurrentBarPreservingDesired();
+      return;
+    }
+    if (_desiredDirty && _dirtySnackBar == null && _barState.value != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!_canDisplay || !_desiredDirty || _dirtySnackBar != null) return;
+        _presentSnackBar();
+      });
+    }
+  }
+
+  void _removeCurrentBarPreservingDesired() {
+    final active = _dirtySnackBar;
+    if (active == null) return;
+    _dirtySnackBar = null;
+    final messenger = _dirtySnackBarMessenger;
+    if (messenger == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!messenger.mounted) return;
+      if (_dirtySnackBar == null && (!_canDisplay || !_desiredDirty)) {
+        messenger.removeCurrentSnackBar();
+      }
+    });
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     _dirtySnackBarMessenger = ScaffoldMessenger.maybeOf(context);
+    final route = ModalRoute.of(context);
+    if (route is ModalRoute<void>) {
+      _subscribeRoute(route);
+    }
+    final nextTickerActive = TickerMode.valuesOf(context).enabled;
+    if (nextTickerActive != _tickerActive) {
+      _tickerActive = nextTickerActive;
+      _syncVisibility();
+    }
+  }
+
+  @override
+  void didPush() {}
+
+  @override
+  void didPop() {}
+
+  @override
+  void didPushNext() {
+    if (_coveredByNextRoute) return;
+    _coveredByNextRoute = true;
+    _syncVisibility();
+  }
+
+  @override
+  void didPopNext() {
+    if (!_coveredByNextRoute) return;
+    _coveredByNextRoute = false;
+    _syncVisibility();
   }
 
   void syncDirtySnackBar({
@@ -75,73 +173,86 @@ mixin DetailDirtySnackBarMixin<T extends StatefulWidget> on State<T> {
     int? changeCount,
     bool saving = false,
   }) {
-    if (_dirtySnackBar != null) {
-      final needsUpdate =
-          message != _dirtySnackBarMessage ||
-          saveEnabled != _dirtySnackBarSaveEnabled ||
-          changeCount != _dirtySnackBarChangeCount ||
-          saving != _dirtySnackBarSaving;
-      if (!needsUpdate) return;
+    _desiredDirty = true;
+    _barState.value = _DirtyBarSnapshot(
+      onDiscard: onDiscard,
+      onSave: onSave,
+      message: message,
+      saveEnabled: saveEnabled,
+      changeCount: changeCount,
+      saving: saving,
+    );
+    _acquireReviewSuppression();
 
-      ScaffoldMessenger.of(context).hideCurrentSnackBar();
-      _dirtySnackBar = null;
+    if (!_canDisplay) {
+      _removeCurrentBarPreservingDesired();
+      return;
     }
 
+    // Already shown: updating `_barState` refreshes the bar in place without
+    // hiding and re-animating the SnackBar.
+    if (_dirtySnackBar != null) return;
+
+    _presentSnackBar();
+  }
+
+  void _presentSnackBar() {
+    if (!mounted || _barState.value == null) return;
     final messenger = _dirtySnackBarMessenger ?? ScaffoldMessenger.of(context);
     final controller = messenger.showSnackBar(
       SnackBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
         padding: EdgeInsets.zero,
+        margin: const EdgeInsets.fromLTRB(16, 4, 16, 8),
         duration: const Duration(days: 1),
         dismissDirection: DismissDirection.none,
         behavior: SnackBarBehavior.floating,
-        content: DetailUnsavedChangesBar(
-          message: message,
-          changeCount: changeCount,
-          saving: saving,
-          saveEnabled: saveEnabled,
-          onDiscard: onDiscard,
-          onSave: onSave,
+        content: ValueListenableBuilder<_DirtyBarSnapshot?>(
+          valueListenable: _barState,
+          builder: (context, state, _) {
+            if (state == null) return const SizedBox.shrink();
+            return DetailUnsavedChangesBar(
+              message: state.message,
+              changeCount: state.changeCount,
+              saving: state.saving,
+              saveEnabled: state.saveEnabled,
+              onDiscard: state.onDiscard,
+              onSave: state.onSave,
+            );
+          },
         ),
       ),
       snackBarAnimationStyle: AppMotion.snackBarStyle(context),
     );
 
     _dirtySnackBar = controller;
-    _dirtySnackBarMessage = message;
-    _dirtySnackBarSaveEnabled = saveEnabled;
-    _dirtySnackBarChangeCount = changeCount;
-    _dirtySnackBarSaving = saving;
-    _acquireReviewSuppression();
     unawaited(
       controller.closed.then((_) {
         if (!mounted) return;
         if (_dirtySnackBar == controller) {
           _dirtySnackBar = null;
-          _dirtySnackBarMessage = null;
-          _dirtySnackBarSaveEnabled = null;
-          _dirtySnackBarChangeCount = null;
-          _dirtySnackBarSaving = null;
-          _releaseReviewSuppression();
+          if (!_desiredDirty) {
+            _releaseReviewSuppression();
+          }
         }
       }),
     );
   }
 
   void hideDirtySnackBar() {
+    _desiredDirty = false;
+    _barState.value = null;
     _releaseReviewSuppression();
     if (_dirtySnackBar == null) return;
     _dirtySnackBarMessenger?.hideCurrentSnackBar();
     _dirtySnackBar = null;
-    _dirtySnackBarMessage = null;
-    _dirtySnackBarSaveEnabled = null;
-    _dirtySnackBarChangeCount = null;
-    _dirtySnackBarSaving = null;
   }
 
   @override
   void dispose() {
+    _unsubscribeRoute();
+    _desiredDirty = false;
     _releaseReviewSuppression();
     if (_dirtySnackBar != null) {
       final messenger = _dirtySnackBarMessenger;
@@ -152,11 +263,8 @@ mixin DetailDirtySnackBarMixin<T extends StatefulWidget> on State<T> {
         });
       }
       _dirtySnackBar = null;
-      _dirtySnackBarMessage = null;
-      _dirtySnackBarSaveEnabled = null;
-      _dirtySnackBarChangeCount = null;
-      _dirtySnackBarSaving = null;
     }
+    _barState.dispose();
     super.dispose();
   }
 

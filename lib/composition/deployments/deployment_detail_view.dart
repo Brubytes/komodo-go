@@ -183,6 +183,7 @@ class _DeploymentDetailViewState
             DetailTabScaffold(
               key: _tabsKey,
               initialTabId: _tabConfig,
+              onRefresh: _pull,
               onTabChanged: (id) {
                 setState(() => _activeTabId = id);
                 _syncBuildPolling(isShellTabActive: isShellActive);
@@ -283,47 +284,44 @@ class _DeploymentDetailViewState
                   id: _tabConfig,
                   label: 'Config',
                   icon: AppIcons.bolt,
-                  body: RefreshIndicator(
-                    onRefresh: _pull,
-                    child: DetailTabScrollView.box(
-                      scrollKey: PageStorageKey(
-                        'deployment_${widget.deploymentId}_config',
+                  body: DetailTabScrollView.box(
+                    scrollKey: PageStorageKey(
+                      'deployment_${widget.deploymentId}_config',
+                    ),
+                    child: EditorHost<Deployment>(
+                      value: deploymentAsync,
+                      isDirty: () => _dirty,
+                      errorTitle: 'Failed to load deployment',
+                      onRetry: _reloadDeployment,
+                      showProgress: false,
+                      showStaleBanner: false,
+                      skeletonBuilder: (_) => const DetailTabSkeleton(),
+                      emptyBuilder: (_) => const DeploymentMessageSurface(
+                        message: 'Deployment not found',
                       ),
-                      child: EditorHost<Deployment>(
-                        value: deploymentAsync,
-                        isDirty: () => _dirty,
-                        errorTitle: 'Failed to load deployment',
-                        onRetry: _reloadDeployment,
-                        showProgress: false,
-                        showStaleBanner: false,
-                        skeletonBuilder: (_) => const DetailTabSkeleton(),
-                        emptyBuilder: (_) => const DeploymentMessageSurface(
-                          message: 'Deployment not found',
-                        ),
-                        builder: (context, deployment) {
-                          return deployment.config != null
-                              ? DeploymentConfigEditorContent(
-                                  key: _configEditorKey,
-                                  initialConfig: deployment.config!,
-                                  imageLabel: deployment.imageLabel,
-                                  servers: serversListAsync.value ?? const [],
-                                  registryAccounts:
-                                      registryAccountsAsync.value ?? const [],
-                                  onDirtyChanged: (dirty) => _onDirtyChanged(
-                                    deployment,
-                                    dirty: dirty,
-                                  ),
-                                )
-                              : DeploymentConfigContent(
-                                  deployment: deployment,
-                                  serverName: serverNameForId(
-                                    deployment.config?.serverId ??
-                                        deployment.info?.serverId ??
-                                        '',
-                                  ),
-                                );
-                        },
-                      ),
+                      builder: (context, deployment) {
+                        return deployment.config != null
+                            ? DeploymentConfigEditorContent(
+                                key: _configEditorKey,
+                                initialConfig: deployment.config!,
+                                imageLabel: deployment.imageLabel,
+                                servers: serversListAsync.value ?? const [],
+                                registryAccounts:
+                                    registryAccountsAsync.value ?? const [],
+                                onDirtyChanged: (dirty) => _onDirtyChanged(
+                                  deployment,
+                                  dirty: dirty,
+                                ),
+                              )
+                            : DeploymentConfigContent(
+                                deployment: deployment,
+                                serverName: serverNameForId(
+                                  deployment.config?.serverId ??
+                                      deployment.info?.serverId ??
+                                      '',
+                                ),
+                              );
+                      },
                     ),
                   ),
                 ),
@@ -375,14 +373,11 @@ class _DeploymentDetailViewState
                     id: _tabBuild,
                     label: 'Build',
                     icon: AppIcons.builds,
-                    body: RefreshIndicator(
-                      onRefresh: _pull,
-                      child: DetailTabScrollView.box(
-                        scrollKey: PageStorageKey(
-                          'deployment_${widget.deploymentId}_build',
-                        ),
-                        child: _buildOutput(deployment),
+                    body: DetailTabScrollView.box(
+                      scrollKey: PageStorageKey(
+                        'deployment_${widget.deploymentId}_build',
                       ),
+                      child: _buildOutput(deployment),
                     ),
                   ),
               ],
