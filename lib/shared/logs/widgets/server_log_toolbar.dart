@@ -53,6 +53,23 @@ class _ServerLogToolbarState extends State<ServerLogToolbar> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // While the keyboard animates in, the focused field's caret-reveal
+    // scrolls ancestors and cancels the header collapse. Re-request it after
+    // that reveal (post-frame) so the log lines keep their space.
+    MediaQuery.sizeOf(context);
+    MediaQuery.viewInsetsOf(context);
+    if (_searchFocusNode.hasFocus && widget.onSearchFocused != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _searchFocusNode.hasFocus) {
+          widget.onSearchFocused?.call();
+        }
+      });
+    }
+  }
+
+  @override
   void didUpdateWidget(covariant ServerLogToolbar oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.controller != widget.controller) {

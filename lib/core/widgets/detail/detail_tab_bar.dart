@@ -21,10 +21,15 @@ PreferredSizeWidget buildDetailTabBar({
     height: 1.1,
   );
 
+  // TabBar calls `controller.animateTo` before `onTap`, and re-selecting the
+  // current tab leaves `previousIndex` untouched, so capture the selected
+  // index on pointer-down to detect a re-tap reliably.
+  int? indexAtPointerDown;
   ValueChanged<int>? resolvedOnTap;
   if (onTap != null || outerScrollController != null) {
     resolvedOnTap = (index) {
-      final reselected = controller.previousIndex == index;
+      final reselected = indexAtPointerDown == index;
+      indexAtPointerDown = null;
       onTap?.call(index);
       if (!reselected) return;
 
@@ -73,21 +78,24 @@ PreferredSizeWidget buildDetailTabBar({
 
   final tabBar = PreferredSize(
     preferredSize: const Size.fromHeight(tabHeight + 2),
-    child: TabBar(
-      controller: controller,
-      tabs: compactTabs,
-      onTap: resolvedOnTap,
-      labelStyle: labelStyle,
-      unselectedLabelStyle: labelStyle,
-      labelColor: scheme.primary,
-      unselectedLabelColor: scheme.onSurfaceVariant,
-      indicator: UnderlineTabIndicator(
-        borderSide: BorderSide(width: 3, color: scheme.primary),
-        insets: const EdgeInsets.symmetric(horizontal: 14),
+    child: Listener(
+      onPointerDown: (_) => indexAtPointerDown = controller.index,
+      child: TabBar(
+        controller: controller,
+        tabs: compactTabs,
+        onTap: resolvedOnTap,
+        labelStyle: labelStyle,
+        unselectedLabelStyle: labelStyle,
+        labelColor: scheme.primary,
+        unselectedLabelColor: scheme.onSurfaceVariant,
+        indicator: UnderlineTabIndicator(
+          borderSide: BorderSide(width: 3, color: scheme.primary),
+          insets: const EdgeInsets.symmetric(horizontal: 14),
+        ),
+        indicatorSize: TabBarIndicatorSize.tab,
+        dividerColor: scheme.outlineVariant,
+        labelPadding: labelPadding,
       ),
-      indicatorSize: TabBarIndicatorSize.tab,
-      dividerColor: scheme.outlineVariant,
-      labelPadding: labelPadding,
     ),
   );
 

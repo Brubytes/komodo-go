@@ -45,6 +45,7 @@ class ServerLogExplorer extends ConsumerStatefulWidget {
 }
 
 class _ServerLogExplorerState extends ConsumerState<ServerLogExplorer> {
+  final GlobalKey _toolbarKey = GlobalKey();
   late final _controller = ServerLogController(
     loader: widget.loader,
     autoRefresh: widget.autoRefresh,
@@ -110,6 +111,9 @@ class _ServerLogExplorerState extends ConsumerState<ServerLogExplorer> {
         child: LayoutBuilder(
           builder: (context, constraints) {
             final toolbar = ServerLogToolbar(
+              // Stable key: the toolbar moves between layouts below, and the
+              // search field must keep focus while the keyboard animates.
+              key: _toolbarKey,
               controller: _controller,
               onAutoRefreshChanged: widget.onAutoRefreshChanged,
               onSearchFocused: () =>

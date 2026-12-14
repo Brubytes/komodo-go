@@ -29,6 +29,26 @@ class _DirtyHostState extends State<_DirtyHost>
   Widget build(BuildContext context) => const Scaffold(body: Text('Editor'));
 }
 
+class _MountCounter extends StatefulWidget {
+  const _MountCounter({required this.onInit});
+
+  final VoidCallback onInit;
+
+  @override
+  State<_MountCounter> createState() => _MountCounterState();
+}
+
+class _MountCounterState extends State<_MountCounter> {
+  @override
+  void initState() {
+    super.initState();
+    widget.onInit();
+  }
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.expand();
+}
+
 void main() {
   setUpAll(AppSyntaxHighlight.ensureInitialized);
 
@@ -84,6 +104,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       expect(find.textContaining('line 3', findRichText: true), findsOneWidget);
+      // The search field must keep focus (a remount would drop the keyboard).
+      final search = tester.widget<TextField>(
+        find.byKey(const ValueKey('server_log_search')),
+      );
+      expect(search.focusNode?.hasFocus, isTrue);
     },
   );
 
@@ -245,5 +270,101 @@ void main() {
     shellTabReselectNotifier.notifyReselected(0);
     await tester.pumpAndSettle();
     expect(controller.offset, 0);
+  });
+
+  testWidgets('UnsavedChangesGuard keeps child state when dirty toggles', (
+    tester,
+  ) async {
+    var inits = 0;
+    final dirty = ValueNotifier<bool>(false);
+    addTearDown(dirty.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => ValueListenableBuilder<bool>(
+                  valueListenable: dirty,
+                  builder: (context, value, _) => UnsavedChangesGuard(
+                    dirty: value,
+                    child: _MountCounter(onInit: () => inits++),
+                  ),
+                ),
+              ),
+            ),
+            child: const Text('open'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    expect(inits, 1);
+
+    dirty.value = true;
+    await tester.pump();
+    dirty.value = false;
+    await tester.pump();
+    expect(inits, 1);
+  });
+
+  testWidgets('Detail tab re-tap scrolls header to top only on reselect', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(390, 700));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: DetailTabScaffold(
+            headerSlivers: [
+              SliverToBoxAdapter(
+                child: Container(height: 400, color: Colors.green),
+              ),
+            ],
+            tabs: [
+              for (final id in ['a', 'b'])
+                DetailTabSpec(
+                  id: id,
+                  label: id.toUpperCase(),
+                  icon: Icons.list,
+                  body: Builder(
+                    builder: (context) => DetailTabScrollView.box(
+                      scrollKey: PageStorageKey('tab_$id'),
+                      child: const SizedBox(height: 2000),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    final outer = tester
+        .widget<NestedScrollView>(find.byType(NestedScrollView))
+        .controller!;
+
+    // Switch to B, then scroll the header partially away.
+    await tester.tap(find.text('B'));
+    await tester.pumpAndSettle();
+    outer.jumpTo(150);
+    await tester.pump();
+    expect(outer.offset, 150);
+
+    // Re-tapping the active tab (after a previous switch) scrolls to top.
+    await tester.tap(find.text('B'));
+    await tester.pumpAndSettle();
+    expect(outer.offset, 0);
+
+    // Switching tabs does not move the header.
+    outer.jumpTo(150);
+    await tester.pump();
+    await tester.tap(find.text('A'));
+    await tester.pumpAndSettle();
+    expect(outer.offset, 150);
   });
 }

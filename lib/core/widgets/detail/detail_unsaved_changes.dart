@@ -169,35 +169,37 @@ class _UnsavedChangesGuardState extends State<UnsavedChangesGuard> {
   @override
   Widget build(BuildContext context) {
     final canPopRoute = Navigator.maybeOf(context)?.canPop() ?? false;
-    final guardBody = widget.dirty && canPopRoute
-        ? Stack(
-            children: [
-              widget.child,
-              Positioned(
-                left: 0,
-                top: 0,
-                bottom: 0,
-                width: _edgeSwipeWidth,
-                child: GestureDetector(
-                  behavior: HitTestBehavior.translucent,
-                  onHorizontalDragStart: (_) => _dragDistance = 0,
-                  onHorizontalDragUpdate: (details) {
-                    _dragDistance += details.primaryDelta ?? 0;
-                  },
-                  onHorizontalDragEnd: (details) {
-                    final velocity = details.primaryVelocity ?? 0;
-                    if (_dragDistance >= _swipeTriggerDistance ||
-                        velocity >= _swipeTriggerVelocity) {
-                      unawaited(_confirmAndPop());
-                    }
-                    _dragDistance = 0;
-                  },
-                  onHorizontalDragCancel: () => _dragDistance = 0,
-                ),
-              ),
-            ],
-          )
-        : widget.child;
+    // Always keep `widget.child` at the same tree position so toggling
+    // [dirty] never remounts (and resets) the guarded subtree.
+    final guardBody = Stack(
+      fit: StackFit.passthrough,
+      children: [
+        widget.child,
+        if (widget.dirty && canPopRoute)
+          Positioned(
+            left: 0,
+            top: 0,
+            bottom: 0,
+            width: _edgeSwipeWidth,
+            child: GestureDetector(
+              behavior: HitTestBehavior.translucent,
+              onHorizontalDragStart: (_) => _dragDistance = 0,
+              onHorizontalDragUpdate: (details) {
+                _dragDistance += details.primaryDelta ?? 0;
+              },
+              onHorizontalDragEnd: (details) {
+                final velocity = details.primaryVelocity ?? 0;
+                if (_dragDistance >= _swipeTriggerDistance ||
+                    velocity >= _swipeTriggerVelocity) {
+                  unawaited(_confirmAndPop());
+                }
+                _dragDistance = 0;
+              },
+              onHorizontalDragCancel: () => _dragDistance = 0,
+            ),
+          ),
+      ],
+    );
 
     return PopScope<Object?>(
       canPop: !widget.dirty,

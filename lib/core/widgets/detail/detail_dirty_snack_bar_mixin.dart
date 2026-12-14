@@ -26,13 +26,31 @@ class _DirtyBarSnapshot {
   final bool saving;
 }
 
-mixin DetailDirtySnackBarMixin<T extends StatefulWidget> on State<T>
-    implements RouteAware {
+/// Separate [RouteAware] subscriber so the mixin never shadows the host
+/// state's own route callbacks (e.g. `PollingRouteAwareState`).
+class _DirtyBarRouteAware with RouteAware {
+  _DirtyBarRouteAware({required this.onPushNext, required this.onPopNext});
+
+  final VoidCallback onPushNext;
+  final VoidCallback onPopNext;
+
+  @override
+  void didPushNext() => onPushNext();
+
+  @override
+  void didPopNext() => onPopNext();
+}
+
+mixin DetailDirtySnackBarMixin<T extends StatefulWidget> on State<T> {
   ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? _dirtySnackBar;
   ScaffoldMessengerState? _dirtySnackBarMessenger;
   final ValueNotifier<_DirtyBarSnapshot?> _barState =
       ValueNotifier<_DirtyBarSnapshot?>(null);
   ModalRoute<void>? _subscribedRoute;
+  late final _DirtyBarRouteAware _routeAware = _DirtyBarRouteAware(
+    onPushNext: _handleRoutePushNext,
+    onPopNext: _handleRoutePopNext,
+  );
   bool _desiredDirty = false;
   bool _tickerActive = true;
   bool _coveredByNextRoute = false;
@@ -65,14 +83,14 @@ mixin DetailDirtySnackBarMixin<T extends StatefulWidget> on State<T>
     if (route == null) return;
     _subscribedRoute = route;
     for (final observer in allAppRouteObservers) {
-      observer.subscribe(this, route);
+      observer.subscribe(_routeAware, route);
     }
   }
 
   void _unsubscribeRoute() {
     if (_subscribedRoute == null) return;
     for (final observer in allAppRouteObservers) {
-      observer.unsubscribe(this);
+      observer.unsubscribe(_routeAware);
     }
     _subscribedRoute = null;
   }
@@ -119,21 +137,13 @@ mixin DetailDirtySnackBarMixin<T extends StatefulWidget> on State<T>
     }
   }
 
-  @override
-  void didPush() {}
-
-  @override
-  void didPop() {}
-
-  @override
-  void didPushNext() {
+  void _handleRoutePushNext() {
     if (_coveredByNextRoute) return;
     _coveredByNextRoute = true;
     _syncVisibility();
   }
 
-  @override
-  void didPopNext() {
+  void _handleRoutePopNext() {
     if (!_coveredByNextRoute) return;
     _coveredByNextRoute = false;
     _syncVisibility();
