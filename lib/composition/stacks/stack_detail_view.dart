@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:komodo_go/composition/resources/resource_manage_actions.dart';
 import 'package:komodo_go/composition/stacks/stack_config_editor.dart';
+import 'package:komodo_go/composition/stacks/stack_updates_provider.dart';
 import 'package:komodo_go/composition/stacks/stack_updates_tab.dart';
 import 'package:komodo_go/core/async/async_value_x.dart';
 import 'package:komodo_go/core/error/failures.dart';
@@ -106,10 +107,14 @@ class _StackDetailViewState extends PollingRouteAwareState<StackDetailView>
   Future<void> _pullAll() async {
     setState(() => _pulling = true);
     try {
-      await refreshProviders(ref, [
-        stackDetailProvider(widget.stackId).future,
-        stackServicesProvider(widget.stackId).future,
-        stacksProvider.future,
+      await Future.wait([
+        refreshProviders(ref, [
+          stackDetailProvider(widget.stackId).future,
+          stackServicesProvider(widget.stackId).future,
+          stacksProvider.future,
+        ]),
+        if (_activeTabId == _tabUpdates)
+          ref.read(stackUpdatesProvider(widget.stackId).notifier).refresh(),
       ]);
     } finally {
       if (mounted) setState(() => _pulling = false);
@@ -187,6 +192,7 @@ class _StackDetailViewState extends PollingRouteAwareState<StackDetailView>
             DetailTabScaffold(
               key: _tabsKey,
               initialTabId: _tabServices,
+              onRefresh: _pullAll,
               onTabChanged: (id) => setState(() => _activeTabId = id),
               headerSlivers: [
                 SliverToBoxAdapter(
@@ -300,70 +306,66 @@ class _StackDetailViewState extends PollingRouteAwareState<StackDetailView>
                   id: _tabServices,
                   label: 'Services',
                   icon: AppIcons.toolbox,
-                  body: RefreshIndicator(
-                    onRefresh: _pullAll,
-                    child: DetailTabScrollView.box(
-                      scrollKey: PageStorageKey(
-                        'stack_${widget.stackId}_services',
+                  body: DetailTabScrollView.box(
+                    scrollKey: PageStorageKey(
+                      'stack_${widget.stackId}_services',
+                    ),
+                    child: AsyncContent<List<StackService>>(
+                      value: servicesAsync,
+                      errorTitle: 'Failed to load services',
+                      onRetry: () => ref.invalidate(
+                        stackServicesProvider(widget.stackId),
                       ),
-                      child: AsyncContent<List<StackService>>(
-                        value: servicesAsync,
-                        errorTitle: 'Failed to load services',
-                        onRetry: () => ref.invalidate(
-                          stackServicesProvider(widget.stackId),
-                        ),
-                        showProgress:
-                            !_pulling && !stackAsync.isBackgroundRefresh,
-                        bannerPadding: const EdgeInsets.only(
-                          bottom: AppSpacing.md,
-                        ),
-                        skeletonBuilder: (_) =>
-                            const DetailTabSkeleton(count: 2),
-                        builder: (context, services) => services.isEmpty
-                            ? const EmptyStateView.inline(
-                                icon: AppIcons.containers,
-                                title: 'No services found',
-                                message:
-                                    'Services will appear here once '
-                                    'the stack is deployed.',
-                              )
-                            : Column(
-                                children: [
-                                  for (final service in services) ...[
-                                    () {
-                                      final serverId =
-                                          (stackAsync.value?.config.serverId ??
-                                                  listItem?.info.serverId ??
-                                                  '')
-                                              .trim();
-                                      final containerName =
-                                          service.container?.name.trim() ?? '';
-                                      return StackServiceCard(
-                                        service: service,
-                                        onAction: (action) => unawaited(
-                                          _handleServiceAction(
-                                            service.service,
-                                            action,
-                                          ),
+                      showProgress:
+                          !_pulling && !stackAsync.isBackgroundRefresh,
+                      bannerPadding: const EdgeInsets.only(
+                        bottom: AppSpacing.md,
+                      ),
+                      skeletonBuilder: (_) => const DetailTabSkeleton(count: 2),
+                      builder: (context, services) => services.isEmpty
+                          ? const EmptyStateView.inline(
+                              icon: AppIcons.containers,
+                              title: 'No services found',
+                              message:
+                                  'Services will appear here once '
+                                  'the stack is deployed.',
+                            )
+                          : Column(
+                              children: [
+                                for (final service in services) ...[
+                                  () {
+                                    final serverId =
+                                        (stackAsync.value?.config.serverId ??
+                                                listItem?.info.serverId ??
+                                                '')
+                                            .trim();
+                                    final containerName =
+                                        service.container?.name.trim() ?? '';
+                                    return StackServiceCard(
+                                      service: service,
+                                      onAction: (action) => unawaited(
+                                        _handleServiceAction(
+                                          service.service,
+                                          action,
                                         ),
-                                        onOpenContainer:
-                                            serverId.isNotEmpty &&
-                                                containerName.isNotEmpty
-                                            ? () => unawaited(
-                                                context.push(
-                                                  '${AppRoutes.containers}/'
-                                                  '${Uri.encodeComponent(serverId)}/'
-                                                  '${Uri.encodeComponent(containerName)}',
-                                                ),
-                                              )
-                                            : null,
-                                      );
-                                    }(),
-                                    const Gap(AppSpacing.md),
-                                  ],
+                                      ),
+                                      onOpenContainer:
+                                          serverId.isNotEmpty &&
+                                              containerName.isNotEmpty
+                                          ? () => unawaited(
+                                              context.push(
+                                                '${AppRoutes.containers}/'
+                                                '${Uri.encodeComponent(serverId)}/'
+                                                '${Uri.encodeComponent(containerName)}',
+                                              ),
+                                            )
+                                          : null,
+                                    );
+                                  }(),
+                                  const Gap(AppSpacing.md),
                                 ],
-                              ),
-                      ),
+                              ],
+                            ),
                     ),
                   ),
                 ),
@@ -371,70 +373,67 @@ class _StackDetailViewState extends PollingRouteAwareState<StackDetailView>
                   id: _tabConfig,
                   label: 'Config',
                   icon: AppIcons.bolt,
-                  body: RefreshIndicator(
-                    onRefresh: _pullAll,
-                    child: DetailTabScrollView.box(
-                      scrollKey: PageStorageKey(
-                        'stack_${widget.stackId}_config',
+                  body: DetailTabScrollView.box(
+                    scrollKey: PageStorageKey(
+                      'stack_${widget.stackId}_config',
+                    ),
+                    // The header already shows this provider's progress and
+                    // stale-error banner.
+                    child: EditorHost<KomodoStack>(
+                      value: stackAsync,
+                      isDirty: () => _dirty,
+                      errorTitle: 'Failed to load stack',
+                      onRetry: _retryDetail,
+                      showProgress: false,
+                      showStaleBanner: false,
+                      skeletonBuilder: (_) => const DetailTabSkeleton(),
+                      emptyBuilder: (_) => const StackMessageSurface(
+                        message: 'Stack not found',
                       ),
-                      // The header already shows this provider's progress and
-                      // stale-error banner.
-                      child: EditorHost<KomodoStack>(
-                        value: stackAsync,
-                        isDirty: () => _dirty,
-                        errorTitle: 'Failed to load stack',
-                        onRetry: _retryDetail,
-                        showProgress: false,
-                        showStaleBanner: false,
-                        skeletonBuilder: (_) => const DetailTabSkeleton(),
-                        emptyBuilder: (_) => const StackMessageSurface(
-                          message: 'Stack not found',
-                        ),
-                        builder: (context, stack) => Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            StackConfigEditorContent(
-                              key: _configEditorKey,
-                              stackIdOrName: widget.stackId,
-                              initialConfig: stack.config,
-                              webhookBaseUrl:
-                                  coreInfoAsync.value?.webhookBaseUrl ?? '',
-                              servers: servers,
-                              repos: repos,
-                              registryAccounts: registryAccounts,
-                              onDirtyChanged: (dirty) =>
-                                  _onDirtyChanged(config: dirty),
-                              showKomodo24Options: ref
-                                  .watch(komodoApiCapabilitiesProvider)
-                                  .isAtLeastV24,
+                      builder: (context, stack) => Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          StackConfigEditorContent(
+                            key: _configEditorKey,
+                            stackIdOrName: widget.stackId,
+                            initialConfig: stack.config,
+                            webhookBaseUrl:
+                                coreInfoAsync.value?.webhookBaseUrl ?? '',
+                            servers: servers,
+                            repos: repos,
+                            registryAccounts: registryAccounts,
+                            onDirtyChanged: (dirty) =>
+                                _onDirtyChanged(config: dirty),
+                            showKomodo24Options: ref
+                                .watch(komodoApiCapabilitiesProvider)
+                                .isAtLeastV24,
+                          ),
+                          AppExpand(
+                            expanded: _shouldShowInfo(stack),
+                            child: Column(
+                              children: [
+                                const Gap(AppSpacing.md),
+                                StackInfoTabContent(
+                                  key: _infoEditorKey,
+                                  info: stack.info,
+                                  onSaveFile:
+                                      (
+                                        path,
+                                        contents, {
+                                        showSnackBar = true,
+                                      }) => _saveStackFile(
+                                        stackId: stack.id,
+                                        filePath: path,
+                                        contents: contents,
+                                        showSnackBar: showSnackBar,
+                                      ),
+                                  onDirtyChanged: (dirty) =>
+                                      _onDirtyChanged(info: dirty),
+                                ),
+                              ],
                             ),
-                            AppExpand(
-                              expanded: _shouldShowInfo(stack),
-                              child: Column(
-                                children: [
-                                  const Gap(AppSpacing.md),
-                                  StackInfoTabContent(
-                                    key: _infoEditorKey,
-                                    info: stack.info,
-                                    onSaveFile:
-                                        (
-                                          path,
-                                          contents, {
-                                          showSnackBar = true,
-                                        }) => _saveStackFile(
-                                          stackId: stack.id,
-                                          filePath: path,
-                                          contents: contents,
-                                          showSnackBar: showSnackBar,
-                                        ),
-                                    onDirtyChanged: (dirty) =>
-                                        _onDirtyChanged(info: dirty),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
@@ -443,7 +442,10 @@ class _StackDetailViewState extends PollingRouteAwareState<StackDetailView>
                   id: _tabUpdates,
                   label: 'Updates',
                   icon: AppIcons.history,
-                  body: StackUpdatesTab(stackId: widget.stackId),
+                  body: StackUpdatesTab(
+                    stackId: widget.stackId,
+                    enablePullRefresh: false,
+                  ),
                 ),
                 DetailTabSpec(
                   id: _tabLogs,

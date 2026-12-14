@@ -148,6 +148,7 @@ Future<void> showDetailActionSheet(
     context: context,
     sheetAnimationStyle: AppMotion.sheetStyle(context),
     useSafeArea: true,
+    useRootNavigator: true,
     showDragHandle: true,
     builder: (sheetContext) {
       final scheme = Theme.of(sheetContext).colorScheme;

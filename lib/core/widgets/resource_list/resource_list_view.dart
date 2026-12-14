@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -275,6 +277,12 @@ class _ResourceListViewState<T> extends ConsumerState<ResourceListView<T>>
             onPressed: () {
               setState(() => _isSearchVisible = !_isSearchVisible);
               if (_isSearchVisible) {
+                if (_scrollController.hasClients &&
+                    _scrollController.offset > 0) {
+                  unawaited(
+                    AppMotion.animateOrJump(_scrollController, 0, context),
+                  );
+                }
                 Future<void>.delayed(const Duration(milliseconds: 50), () {
                   if (context.mounted) _searchFocusNode.requestFocus();
                 });
@@ -304,6 +312,7 @@ class _ResourceListViewState<T> extends ConsumerState<ResourceListView<T>>
             onRefresh: pullRefresh,
             child: CustomScrollView(
               controller: _scrollController,
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               physics: const AlwaysScrollableScrollPhysics(),
               slivers: [
                 SliverPadding(
@@ -347,9 +356,15 @@ class _ResourceListViewState<T> extends ConsumerState<ResourceListView<T>>
                                     ResourceFilterDisclosure(
                                       expanded: _areFiltersExpanded,
                                       activeFilterCount: activeFilterCount,
-                                      onExpansionChanged: (value) => setState(
-                                        () => _areFiltersExpanded = value,
-                                      ),
+                                      onExpansionChanged: (value) {
+                                        if (value) {
+                                          FocusManager.instance.primaryFocus
+                                              ?.unfocus();
+                                        }
+                                        setState(
+                                          () => _areFiltersExpanded = value,
+                                        );
+                                      },
                                       child: _FiltersPanel(
                                         listId: listId,
                                         stateOptions: stateOptions,
@@ -413,13 +428,20 @@ class _ResourceListViewState<T> extends ConsumerState<ResourceListView<T>>
                                 )
                               : const SizedBox.shrink(),
                         ),
-                        if (activeFilterCount > 0 && panelCollapsed) ...[
+                        if (activeFilterCount > 0 &&
+                            panelCollapsed &&
+                            (!_isSearchVisible ||
+                                activeFilterCount >
+                                    (searchQuery.trim().isNotEmpty
+                                        ? 1
+                                        : 0))) ...[
                           const Gap(8),
                           ResourceActiveFilterChips(
                             listId: listId,
                             onClearAll: clearAllFilters,
                             extraChips: [
-                              if (searchQuery.trim().isNotEmpty)
+                              if (!_isSearchVisible &&
+                                  searchQuery.trim().isNotEmpty)
                                 ActiveFilterChip(
                                   label: 'Search: ${searchQuery.trim()}',
                                   onRemove: () {

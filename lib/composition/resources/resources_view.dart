@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:komodo_go/core/async/async_value_x.dart';
 import 'package:komodo_go/core/router/app_router.dart';
+import 'package:komodo_go/core/router/shell_state_provider.dart';
 import 'package:komodo_go/core/theme/app_tokens.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
 import 'package:komodo_go/core/ui/app_motion.dart';
@@ -197,127 +198,130 @@ class _ResourcesViewState extends ConsumerState<ResourcesView> {
 
     return Scaffold(
       appBar: const MainAppBar(title: 'Resources', icon: AppIcons.resources),
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          // Local width: the content area is narrower than the window beside a
-          // navigation rail or inside a split pane.
-          final width = constraints.maxWidth;
-          final isTablet = width >= 700;
-          final quickStatsColumns = switch (width) {
-            >= 1000 => 4,
-            >= 520 => 3,
-            _ => 2,
-          };
-          final quickStatsAspectRatio = switch (width) {
-            >= 700 => 1.2,
-            >= 520 => 1.55,
-            _ => 1.35,
-          };
-          final gridSpacing = isTablet ? 12.0 : 8.0;
-          final bottomInset = MediaQuery.paddingOf(context).bottom;
-          final listPadding = isTablet
-              ? EdgeInsets.fromLTRB(24, 24, 24, 28 + bottomInset)
-              : EdgeInsets.fromLTRB(12, 12, 12, 20 + bottomInset);
-          final maxGridWidth = width >= 1200 ? 1180.0 : double.infinity;
+      body: ShellTabScrollToTop(
+        branchIndex: 1,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            // Local width: the content area is narrower than the window beside a
+            // navigation rail or inside a split pane.
+            final width = constraints.maxWidth;
+            final isTablet = width >= 700;
+            final quickStatsColumns = switch (width) {
+              >= 1000 => 4,
+              >= 520 => 3,
+              _ => 2,
+            };
+            final quickStatsAspectRatio = switch (width) {
+              >= 700 => 1.2,
+              >= 520 => 1.55,
+              _ => 1.35,
+            };
+            final gridSpacing = isTablet ? 12.0 : 8.0;
+            final bottomInset = MediaQuery.paddingOf(context).bottom;
+            final listPadding = isTablet
+                ? EdgeInsets.fromLTRB(24, 24, 24, 28 + bottomInset)
+                : EdgeInsets.fromLTRB(12, 12, 12, 20 + bottomInset);
+            final maxGridWidth = width >= 1200 ? 1180.0 : double.infinity;
 
-          var animIndex = 0;
-          // Rows of [quickStatsColumns] tiles; a short last row stretches its tiles
-          // to the full width so odd counts leave no empty slot.
-          Widget grid(List<Widget> tiles) => LayoutBuilder(
-            builder: (context, constraints) {
-              final tileWidth =
-                  (constraints.maxWidth -
-                      gridSpacing * (quickStatsColumns - 1)) /
-                  quickStatsColumns;
-              // Phones keep the ratio; wide tiles get a modest fixed minimum so
-              // they stay dense instead of stretching with the column width.
-              final tileHeight = isTablet
-                  ? 132.0
-                  : tileWidth / quickStatsAspectRatio;
-              final children = [
-                for (final t in tiles)
-                  _intro.wrap(animIndex++, t, id: t.key ?? animIndex),
-              ];
-              return Column(
-                children: [
-                  for (
-                    var i = 0;
-                    i < children.length;
-                    i += quickStatsColumns
-                  ) ...[
-                    if (i > 0) SizedBox(height: gridSpacing),
-                    // The height is only a minimum: a row grows to its
-                    // tallest tile so in-between widths and large text never
-                    // overflow.
-                    IntrinsicHeight(
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          for (
-                            var j = i;
-                            j < i + quickStatsColumns && j < children.length;
-                            j++
-                          ) ...[
-                            if (j > i) SizedBox(width: gridSpacing),
-                            Expanded(
-                              child: ConstrainedBox(
-                                constraints: BoxConstraints(
-                                  minHeight: tileHeight,
+            var animIndex = 0;
+            // Rows of [quickStatsColumns] tiles; a short last row stretches its tiles
+            // to the full width so odd counts leave no empty slot.
+            Widget grid(List<Widget> tiles) => LayoutBuilder(
+              builder: (context, constraints) {
+                final tileWidth =
+                    (constraints.maxWidth -
+                        gridSpacing * (quickStatsColumns - 1)) /
+                    quickStatsColumns;
+                // Phones keep the ratio; wide tiles get a modest fixed minimum so
+                // they stay dense instead of stretching with the column width.
+                final tileHeight = isTablet
+                    ? 132.0
+                    : tileWidth / quickStatsAspectRatio;
+                final children = [
+                  for (final t in tiles)
+                    _intro.wrap(animIndex++, t, id: t.key ?? animIndex),
+                ];
+                return Column(
+                  children: [
+                    for (
+                      var i = 0;
+                      i < children.length;
+                      i += quickStatsColumns
+                    ) ...[
+                      if (i > 0) SizedBox(height: gridSpacing),
+                      // The height is only a minimum: a row grows to its
+                      // tallest tile so in-between widths and large text never
+                      // overflow.
+                      IntrinsicHeight(
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            for (
+                              var j = i;
+                              j < i + quickStatsColumns && j < children.length;
+                              j++
+                            ) ...[
+                              if (j > i) SizedBox(width: gridSpacing),
+                              Expanded(
+                                child: ConstrainedBox(
+                                  constraints: BoxConstraints(
+                                    minHeight: tileHeight,
+                                  ),
+                                  child: children[j],
                                 ),
-                                child: children[j],
                               ),
-                            ),
+                            ],
                           ],
-                        ],
+                        ),
                       ),
-                    ),
+                    ],
                   ],
-                ],
-              );
-            },
-          );
+                );
+              },
+            );
 
-          final content = Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const _SectionHeader(title: 'Run'),
-              grid(runTiles),
-              const Gap(20),
-              const _SectionHeader(title: 'Build & Automate'),
-              grid(buildTiles),
-            ],
-          );
-
-          return RefreshIndicator(
-            onRefresh: () => refreshProviders(ref, [
-              serversProvider.future,
-              swarmsProvider.future,
-              deploymentsProvider.future,
-              stacksProvider.future,
-              reposProvider.future,
-              syncsProvider.future,
-              buildsProvider.future,
-              proceduresProvider.future,
-              actionsProvider.future,
-              schedulesProvider.future,
-            ]),
-            child: ListView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: listPadding,
+            final content = Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (maxGridWidth.isFinite)
-                  Center(
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(maxWidth: maxGridWidth),
-                      child: content,
-                    ),
-                  )
-                else
-                  content,
+                const _SectionHeader(title: 'Run'),
+                grid(runTiles),
+                const Gap(20),
+                const _SectionHeader(title: 'Build & Automate'),
+                grid(buildTiles),
               ],
-            ),
-          );
-        },
+            );
+
+            return RefreshIndicator(
+              onRefresh: () => refreshProviders(ref, [
+                serversProvider.future,
+                swarmsProvider.future,
+                deploymentsProvider.future,
+                stacksProvider.future,
+                reposProvider.future,
+                syncsProvider.future,
+                buildsProvider.future,
+                proceduresProvider.future,
+                actionsProvider.future,
+                schedulesProvider.future,
+              ]),
+              child: ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: listPadding,
+                children: [
+                  if (maxGridWidth.isFinite)
+                    Center(
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(maxWidth: maxGridWidth),
+                        child: content,
+                      ),
+                    )
+                  else
+                    content,
+                ],
+              ),
+            );
+          },
+        ),
       ),
     );
   }

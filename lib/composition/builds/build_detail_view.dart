@@ -144,6 +144,7 @@ class _BuildDetailViewState extends ConsumerState<BuildDetailView>
         body: Stack(
           children: [
             DetailTabScaffold(
+              onRefresh: _pullAll,
               headerSlivers: [
                 SliverToBoxAdapter(
                   child: Padding(
@@ -247,60 +248,57 @@ class _BuildDetailViewState extends ConsumerState<BuildDetailView>
                   id: 'config',
                   label: 'Config',
                   icon: AppIcons.bolt,
-                  body: RefreshIndicator(
-                    onRefresh: _pullAll,
-                    child: DetailTabScrollView.box(
-                      scrollKey: PageStorageKey(
-                        'build_${widget.buildId}_config',
+                  body: DetailTabScrollView.box(
+                    scrollKey: PageStorageKey(
+                      'build_${widget.buildId}_config',
+                    ),
+                    // The header already shows this provider's progress and
+                    // stale-error banner.
+                    child: EditorHost<KomodoBuild>(
+                      value: buildAsync,
+                      isDirty: () => _dirty,
+                      errorTitle: 'Failed to load build',
+                      onRetry: _retry,
+                      showProgress: false,
+                      showStaleBanner: false,
+                      skeletonBuilder: (_) => const DetailTabSkeleton(),
+                      emptyBuilder: (_) => const BuildMessageSurface(
+                        message: 'Build not found',
                       ),
-                      // The header already shows this provider's progress and
-                      // stale-error banner.
-                      child: EditorHost<KomodoBuild>(
-                        value: buildAsync,
-                        isDirty: () => _dirty,
-                        errorTitle: 'Failed to load build',
-                        onRetry: _retry,
-                        showProgress: false,
-                        showStaleBanner: false,
-                        skeletonBuilder: (_) => const DetailTabSkeleton(),
-                        emptyBuilder: (_) => const BuildMessageSurface(
-                          message: 'Build not found',
-                        ),
-                        builder: (context, build) {
-                          final builders = buildersAsync.value ?? const [];
-                          final repos = reposAsync.value ?? const [];
-                          final registries = registriesAsync.value ?? const [];
-                          return Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              BuildConfigEditorContent(
-                                key: _configEditorKey,
-                                initialConfig: build.config,
-                                builders: builders,
-                                repos: repos,
-                                registryAccounts: registries,
-                                onDirtyChanged: (dirty) =>
-                                    _onDirtyChanged(dirty, build),
-                              ),
-                              const Gap(AppSpacing.md),
-                              BuildObservabilityCard(buildId: build.id),
-                              AppExpand(
-                                expanded:
-                                    build.info.latestHash != null ||
-                                    build.info.builtHash != null,
-                                child: Padding(
-                                  padding: const EdgeInsets.only(
-                                    top: AppSpacing.md,
-                                  ),
-                                  child: BuildHashesContent(
-                                    buildResource: build,
-                                  ),
+                      builder: (context, build) {
+                        final builders = buildersAsync.value ?? const [];
+                        final repos = reposAsync.value ?? const [];
+                        final registries = registriesAsync.value ?? const [];
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            BuildConfigEditorContent(
+                              key: _configEditorKey,
+                              initialConfig: build.config,
+                              builders: builders,
+                              repos: repos,
+                              registryAccounts: registries,
+                              onDirtyChanged: (dirty) =>
+                                  _onDirtyChanged(dirty, build),
+                            ),
+                            const Gap(AppSpacing.md),
+                            BuildObservabilityCard(buildId: build.id),
+                            AppExpand(
+                              expanded:
+                                  build.info.latestHash != null ||
+                                  build.info.builtHash != null,
+                              child: Padding(
+                                padding: const EdgeInsets.only(
+                                  top: AppSpacing.md,
+                                ),
+                                child: BuildHashesContent(
+                                  buildResource: build,
                                 ),
                               ),
-                            ],
-                          );
-                        },
-                      ),
+                            ),
+                          ],
+                        );
+                      },
                     ),
                   ),
                 ),
@@ -308,39 +306,35 @@ class _BuildDetailViewState extends ConsumerState<BuildDetailView>
                   id: 'logs',
                   label: 'Logs',
                   icon: AppIcons.logs,
-                  body: RefreshIndicator(
-                    onRefresh: _pullAll,
-                    child: DetailTabScrollView.box(
-                      scrollKey: PageStorageKey('build_${widget.buildId}_logs'),
-                      maxContentWidth: 1100,
-                      child: AsyncContent<KomodoBuild?>(
-                        value: buildAsync,
-                        errorTitle: 'Failed to load build',
-                        onRetry: _retry,
-                        showProgress: false,
-                        showStaleBanner: false,
-                        skeletonBuilder: (_) =>
-                            const DetailTabSkeleton(count: 2),
-                        builder: (context, build) {
-                          if (build == null) {
-                            return const BuildMessageSurface(
-                              message: 'Build not found',
-                            );
-                          }
-
-                          return Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              BuildExecutionLogsSection(buildId: build.id),
-                              const Gap(AppSpacing.md),
-                              BuildLogsContent(
-                                buildResource: build,
-                                onEditDockerfile: () => _editDockerfile(build),
-                              ),
-                            ],
+                  body: DetailTabScrollView.box(
+                    scrollKey: PageStorageKey('build_${widget.buildId}_logs'),
+                    maxContentWidth: 1100,
+                    child: AsyncContent<KomodoBuild?>(
+                      value: buildAsync,
+                      errorTitle: 'Failed to load build',
+                      onRetry: _retry,
+                      showProgress: false,
+                      showStaleBanner: false,
+                      skeletonBuilder: (_) => const DetailTabSkeleton(count: 2),
+                      builder: (context, build) {
+                        if (build == null) {
+                          return const BuildMessageSurface(
+                            message: 'Build not found',
                           );
-                        },
-                      ),
+                        }
+
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            BuildExecutionLogsSection(buildId: build.id),
+                            const Gap(AppSpacing.md),
+                            BuildLogsContent(
+                              buildResource: build,
+                              onEditDockerfile: () => _editDockerfile(build),
+                            ),
+                          ],
+                        );
+                      },
                     ),
                   ),
                 ),

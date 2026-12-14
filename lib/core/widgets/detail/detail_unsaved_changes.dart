@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:komodo_go/core/theme/app_tokens.dart';
 import 'package:komodo_go/core/widgets/dialogs/confirm_destructive_dialog.dart';
 import 'package:material_ui/material_ui.dart';
@@ -62,8 +64,8 @@ class DetailUnsavedChangesBar extends StatelessWidget {
       borderRadius: BorderRadius.circular(AppTokens.radiusMd),
       child: Padding(
         padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.lg,
-          vertical: AppSpacing.sm,
+          horizontal: AppSpacing.md,
+          vertical: 6,
         ),
         child: Row(
           children: [
@@ -78,11 +80,12 @@ class DetailUnsavedChangesBar extends StatelessWidget {
             TextButton(
               style: TextButton.styleFrom(
                 foregroundColor: scheme.onInverseSurface,
+                visualDensity: VisualDensity.compact,
               ),
               onPressed: saving ? null : () => _handleDiscard(context),
               child: const Text('Discard'),
             ),
-            const SizedBox(width: AppSpacing.sm),
+            const SizedBox(width: AppSpacing.xs),
             FilledButton(
               style: FilledButton.styleFrom(
                 backgroundColor: scheme.secondary,
@@ -109,13 +112,18 @@ class DetailUnsavedChangesBar extends StatelessWidget {
 }
 
 /// Asks "Discard changes?" when the user navigates back while [dirty].
-class UnsavedChangesGuard extends StatelessWidget {
+///
+/// Because `PopScope(canPop: false)` disables Cupertino's built-in left-edge
+/// swipe-back gesture, this also intercepts left-edge right-swipes while
+/// [dirty] and triggers the same discard confirmation instead of letting the
+/// gesture silently fall through to an inner `TabBarView`.
+class UnsavedChangesGuard extends StatefulWidget {
   const UnsavedChangesGuard({
     required this.dirty,
     required this.child,
     super.key,
     this.title = 'Discard changes?',
-    this.message = 'You have unsaved changes that will be lost.',
+    this.message = 'Your unsaved edits will be lost.',
     this.onDiscarded,
   });
 
@@ -128,23 +136,78 @@ class UnsavedChangesGuard extends StatelessWidget {
   final VoidCallback? onDiscarded;
 
   @override
+  State<UnsavedChangesGuard> createState() => _UnsavedChangesGuardState();
+}
+
+class _UnsavedChangesGuardState extends State<UnsavedChangesGuard> {
+  static const double _edgeSwipeWidth = 20;
+  static const double _swipeTriggerDistance = 48;
+  static const double _swipeTriggerVelocity = 250;
+
+  bool _confirming = false;
+  double _dragDistance = 0;
+
+  Future<void> _confirmAndPop([Object? result]) async {
+    if (_confirming || !mounted) return;
+    _confirming = true;
+    try {
+      final navigator = Navigator.of(context);
+      final ok = await confirmDestructive(
+        context,
+        title: widget.title,
+        message: widget.message,
+        confirmLabel: 'Discard',
+      );
+      if (!ok || !mounted) return;
+      widget.onDiscarded?.call();
+      navigator.pop(result);
+    } finally {
+      _confirming = false;
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final canPopRoute = Navigator.maybeOf(context)?.canPop() ?? false;
+    // Always keep `widget.child` at the same tree position so toggling
+    // [dirty] never remounts (and resets) the guarded subtree.
+    final guardBody = Stack(
+      fit: StackFit.passthrough,
+      children: [
+        widget.child,
+        if (widget.dirty && canPopRoute)
+          Positioned(
+            left: 0,
+            top: 0,
+            bottom: 0,
+            width: _edgeSwipeWidth,
+            child: GestureDetector(
+              behavior: HitTestBehavior.translucent,
+              onHorizontalDragStart: (_) => _dragDistance = 0,
+              onHorizontalDragUpdate: (details) {
+                _dragDistance += details.primaryDelta ?? 0;
+              },
+              onHorizontalDragEnd: (details) {
+                final velocity = details.primaryVelocity ?? 0;
+                if (_dragDistance >= _swipeTriggerDistance ||
+                    velocity >= _swipeTriggerVelocity) {
+                  unawaited(_confirmAndPop());
+                }
+                _dragDistance = 0;
+              },
+              onHorizontalDragCancel: () => _dragDistance = 0,
+            ),
+          ),
+      ],
+    );
+
     return PopScope<Object?>(
-      canPop: !dirty,
-      onPopInvokedWithResult: (didPop, result) async {
+      canPop: !widget.dirty,
+      onPopInvokedWithResult: (didPop, result) {
         if (didPop) return;
-        final navigator = Navigator.of(context);
-        final ok = await confirmDestructive(
-          context,
-          title: title,
-          message: message,
-          confirmLabel: 'Discard',
-        );
-        if (!ok) return;
-        onDiscarded?.call();
-        navigator.pop(result);
+        unawaited(_confirmAndPop(result));
       },
-      child: child,
+      child: guardBody,
     );
   }
 }

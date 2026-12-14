@@ -127,6 +127,7 @@ class _SwarmDetailViewState extends ConsumerState<SwarmDetailView> {
       ),
       body: DetailTabScaffold(
         initialTabId: _tabServices,
+        onRefresh: _refreshAll,
         headerSlivers: [
           SliverToBoxAdapter(
             child: Padding(
@@ -213,38 +214,35 @@ class _SwarmDetailViewState extends ConsumerState<SwarmDetailView> {
             id: _tabServices,
             label: 'Services',
             icon: AppIcons.containers,
-            body: RefreshIndicator(
-              onRefresh: _refreshAll,
-              child: DetailTabScrollView.box(
-                scrollKey: PageStorageKey('swarm_${widget.swarmId}_services'),
-                child: DetailSurface(
-                  child: AsyncContent<List<SwarmServiceItem>>(
-                    value: servicesAsync,
-                    errorTitle: 'Swarm services unavailable',
-                    onRetry: () =>
-                        ref.invalidate(swarmServicesProvider(widget.swarmId)),
-                    showProgress: !_pulling,
-                    skeletonBuilder: (_) => const DetailTabSkeleton(count: 2),
-                    builder: (context, items) {
-                      if (items.isEmpty) {
-                        return const _SwarmEmptyNotice(
-                          icon: AppIcons.containers,
-                          message: 'No Swarm services deployed.',
-                        );
-                      }
-                      return Column(
-                        children: [
-                          for (final service in items) ...[
-                            _ServiceCard(
-                              service: service,
-                              onTap: () => _openServiceSheet(service),
-                            ),
-                            const Gap(AppSpacing.sm),
-                          ],
-                        ],
+            body: DetailTabScrollView.box(
+              scrollKey: PageStorageKey('swarm_${widget.swarmId}_services'),
+              child: DetailSurface(
+                child: AsyncContent<List<SwarmServiceItem>>(
+                  value: servicesAsync,
+                  errorTitle: 'Swarm services unavailable',
+                  onRetry: () =>
+                      ref.invalidate(swarmServicesProvider(widget.swarmId)),
+                  showProgress: !_pulling,
+                  skeletonBuilder: (_) => const DetailTabSkeleton(count: 2),
+                  builder: (context, items) {
+                    if (items.isEmpty) {
+                      return const _SwarmEmptyNotice(
+                        icon: AppIcons.containers,
+                        message: 'No Swarm services deployed.',
                       );
-                    },
-                  ),
+                    }
+                    return Column(
+                      children: [
+                        for (final service in items) ...[
+                          _ServiceCard(
+                            service: service,
+                            onTap: () => _openServiceSheet(service),
+                          ),
+                          const Gap(AppSpacing.sm),
+                        ],
+                      ],
+                    );
+                  },
                 ),
               ),
             ),
@@ -253,41 +251,38 @@ class _SwarmDetailViewState extends ConsumerState<SwarmDetailView> {
             id: _tabNodes,
             label: 'Nodes',
             icon: AppIcons.server,
-            body: RefreshIndicator(
-              onRefresh: _refreshAll,
-              child: DetailTabScrollView.box(
-                scrollKey: PageStorageKey('swarm_${widget.swarmId}_nodes'),
-                child: DetailSurface(
-                  child: AsyncContent<List<SwarmNodeItem>>(
-                    value: nodesAsync,
-                    errorTitle: 'Swarm nodes unavailable',
-                    onRetry: () =>
-                        ref.invalidate(swarmNodesProvider(widget.swarmId)),
-                    showProgress: !_pulling,
-                    skeletonBuilder: (_) => const DetailTabSkeleton(count: 2),
-                    builder: (context, items) {
-                      if (items.isEmpty) {
-                        return const _SwarmEmptyNotice(
-                          icon: AppIcons.server,
-                          message: 'No Swarm nodes reported.',
-                        );
-                      }
-                      return Column(
-                        children: [
-                          for (final node in items) ...[
-                            _NodeCard(
-                              node: node,
-                              busy: busy,
-                              onChangeAvailability: (avail) => unawaited(
-                                _changeNodeAvailability(node, avail),
-                              ),
-                            ),
-                            const Gap(AppSpacing.sm),
-                          ],
-                        ],
+            body: DetailTabScrollView.box(
+              scrollKey: PageStorageKey('swarm_${widget.swarmId}_nodes'),
+              child: DetailSurface(
+                child: AsyncContent<List<SwarmNodeItem>>(
+                  value: nodesAsync,
+                  errorTitle: 'Swarm nodes unavailable',
+                  onRetry: () =>
+                      ref.invalidate(swarmNodesProvider(widget.swarmId)),
+                  showProgress: !_pulling,
+                  skeletonBuilder: (_) => const DetailTabSkeleton(count: 2),
+                  builder: (context, items) {
+                    if (items.isEmpty) {
+                      return const _SwarmEmptyNotice(
+                        icon: AppIcons.server,
+                        message: 'No Swarm nodes reported.',
                       );
-                    },
-                  ),
+                    }
+                    return Column(
+                      children: [
+                        for (final node in items) ...[
+                          _NodeCard(
+                            node: node,
+                            busy: busy,
+                            onChangeAvailability: (avail) => unawaited(
+                              _changeNodeAvailability(node, avail),
+                            ),
+                          ),
+                          const Gap(AppSpacing.sm),
+                        ],
+                      ],
+                    );
+                  },
                 ),
               ),
             ),
@@ -296,49 +291,45 @@ class _SwarmDetailViewState extends ConsumerState<SwarmDetailView> {
             id: _tabTasks,
             label: 'Tasks',
             icon: AppIcons.activity,
-            body: RefreshIndicator(
-              onRefresh: _refreshAll,
-              child: DetailTabScrollView.box(
-                scrollKey: PageStorageKey('swarm_${widget.swarmId}_tasks'),
-                child: DetailSurface(
-                  child: AsyncContent<List<SwarmTaskItem>>(
-                    value: tasksAsync,
-                    errorTitle: 'Swarm tasks unavailable',
-                    onRetry: () =>
-                        ref.invalidate(swarmTasksProvider(widget.swarmId)),
-                    showProgress: !_pulling,
-                    skeletonBuilder: (_) => const DetailTabSkeleton(count: 2),
-                    builder: (context, items) {
-                      if (items.isEmpty) {
-                        return const _SwarmEmptyNotice(
-                          icon: AppIcons.activity,
-                          message: 'No Swarm tasks found.',
-                        );
-                      }
-                      final serviceNames = {
-                        for (final s in services ?? const <SwarmServiceItem>[])
-                          s.id: s.name,
-                      };
-                      final nodeNames = {
-                        for (final n in nodes ?? const <SwarmNodeItem>[])
-                          n.id: n.displayName,
-                      };
-                      return Column(
-                        children: [
-                          for (final task in items) ...[
-                            _TaskCard(
-                              task: task,
-                              serviceName:
-                                  serviceNames[task.serviceId] ??
-                                  task.serviceId,
-                              nodeName: nodeNames[task.nodeId] ?? task.nodeId,
-                            ),
-                            const Gap(AppSpacing.sm),
-                          ],
-                        ],
+            body: DetailTabScrollView.box(
+              scrollKey: PageStorageKey('swarm_${widget.swarmId}_tasks'),
+              child: DetailSurface(
+                child: AsyncContent<List<SwarmTaskItem>>(
+                  value: tasksAsync,
+                  errorTitle: 'Swarm tasks unavailable',
+                  onRetry: () =>
+                      ref.invalidate(swarmTasksProvider(widget.swarmId)),
+                  showProgress: !_pulling,
+                  skeletonBuilder: (_) => const DetailTabSkeleton(count: 2),
+                  builder: (context, items) {
+                    if (items.isEmpty) {
+                      return const _SwarmEmptyNotice(
+                        icon: AppIcons.activity,
+                        message: 'No Swarm tasks found.',
                       );
-                    },
-                  ),
+                    }
+                    final serviceNames = {
+                      for (final s in services ?? const <SwarmServiceItem>[])
+                        s.id: s.name,
+                    };
+                    final nodeNames = {
+                      for (final n in nodes ?? const <SwarmNodeItem>[])
+                        n.id: n.displayName,
+                    };
+                    return Column(
+                      children: [
+                        for (final task in items) ...[
+                          _TaskCard(
+                            task: task,
+                            serviceName:
+                                serviceNames[task.serviceId] ?? task.serviceId,
+                            nodeName: nodeNames[task.nodeId] ?? task.nodeId,
+                          ),
+                          const Gap(AppSpacing.sm),
+                        ],
+                      ],
+                    );
+                  },
                 ),
               ),
             ),
@@ -347,103 +338,100 @@ class _SwarmDetailViewState extends ConsumerState<SwarmDetailView> {
             id: _tabConfigs,
             label: 'Configs',
             icon: AppIcons.lock,
-            body: RefreshIndicator(
-              onRefresh: _refreshAll,
-              child: DetailTabScrollView.box(
-                scrollKey: PageStorageKey('swarm_${widget.swarmId}_configs'),
-                child: DetailSurface(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      AppSegmentedControl<_ConfigSecretSection>(
-                        segments: [
-                          AppSegmentOption(
-                            value: _ConfigSecretSection.configs,
-                            label:
-                                'Configs${configsAsync.value == null ? '' : ' (${configsAsync.value!.length})'}',
-                          ),
-                          AppSegmentOption(
-                            value: _ConfigSecretSection.secrets,
-                            label:
-                                'Secrets${secretsAsync.value == null ? '' : ' (${secretsAsync.value!.length})'}',
-                          ),
-                        ],
-                        value: _configSection,
-                        onChanged: (v) => setState(() => _configSection = v),
-                      ),
-                      const Gap(AppSpacing.md),
-                      if (_configSection == _ConfigSecretSection.configs)
-                        AsyncContent<List<SwarmConfigItem>>(
-                          value: configsAsync,
-                          errorTitle: 'Swarm configs unavailable',
-                          onRetry: () => ref.invalidate(
-                            swarmConfigsProvider(widget.swarmId),
-                          ),
-                          showProgress: !_pulling,
-                          skeletonBuilder: (_) =>
-                              const DetailTabSkeleton(count: 2),
-                          builder: (context, items) {
-                            if (items.isEmpty) {
-                              return const _SwarmEmptyNotice(
-                                icon: AppIcons.code,
-                                message: 'No Swarm configs created.',
-                              );
-                            }
-                            return Column(
-                              children: [
-                                for (final cfg in items) ...[
-                                  _ConfigSecretCard(
-                                    icon: AppIcons.code,
-                                    name: cfg.name,
-                                    inUse: cfg.inUse,
-                                    subtitle: cfg.createdAt ?? cfg.id,
-                                    onDelete: () => unawaited(
-                                      _removeConfig(cfg.name),
-                                    ),
-                                  ),
-                                  const Gap(AppSpacing.sm),
-                                ],
-                              ],
-                            );
-                          },
-                        )
-                      else
-                        AsyncContent<List<SwarmSecretItem>>(
-                          value: secretsAsync,
-                          errorTitle: 'Swarm secrets unavailable',
-                          onRetry: () => ref.invalidate(
-                            swarmSecretsProvider(widget.swarmId),
-                          ),
-                          showProgress: !_pulling,
-                          skeletonBuilder: (_) =>
-                              const DetailTabSkeleton(count: 2),
-                          builder: (context, items) {
-                            if (items.isEmpty) {
-                              return const _SwarmEmptyNotice(
-                                icon: AppIcons.lock,
-                                message: 'No Swarm secrets created.',
-                              );
-                            }
-                            return Column(
-                              children: [
-                                for (final sec in items) ...[
-                                  _ConfigSecretCard(
-                                    icon: AppIcons.lock,
-                                    name: sec.name,
-                                    inUse: sec.inUse,
-                                    subtitle: sec.driver ?? sec.id,
-                                    onDelete: () => unawaited(
-                                      _removeSecret(sec.name),
-                                    ),
-                                  ),
-                                  const Gap(AppSpacing.sm),
-                                ],
-                              ],
-                            );
-                          },
+            body: DetailTabScrollView.box(
+              scrollKey: PageStorageKey('swarm_${widget.swarmId}_configs'),
+              child: DetailSurface(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    AppSegmentedControl<_ConfigSecretSection>(
+                      segments: [
+                        AppSegmentOption(
+                          value: _ConfigSecretSection.configs,
+                          label:
+                              'Configs${configsAsync.value == null ? '' : ' (${configsAsync.value!.length})'}',
                         ),
-                    ],
-                  ),
+                        AppSegmentOption(
+                          value: _ConfigSecretSection.secrets,
+                          label:
+                              'Secrets${secretsAsync.value == null ? '' : ' (${secretsAsync.value!.length})'}',
+                        ),
+                      ],
+                      value: _configSection,
+                      onChanged: (v) => setState(() => _configSection = v),
+                    ),
+                    const Gap(AppSpacing.md),
+                    if (_configSection == _ConfigSecretSection.configs)
+                      AsyncContent<List<SwarmConfigItem>>(
+                        value: configsAsync,
+                        errorTitle: 'Swarm configs unavailable',
+                        onRetry: () => ref.invalidate(
+                          swarmConfigsProvider(widget.swarmId),
+                        ),
+                        showProgress: !_pulling,
+                        skeletonBuilder: (_) =>
+                            const DetailTabSkeleton(count: 2),
+                        builder: (context, items) {
+                          if (items.isEmpty) {
+                            return const _SwarmEmptyNotice(
+                              icon: AppIcons.code,
+                              message: 'No Swarm configs created.',
+                            );
+                          }
+                          return Column(
+                            children: [
+                              for (final cfg in items) ...[
+                                _ConfigSecretCard(
+                                  icon: AppIcons.code,
+                                  name: cfg.name,
+                                  inUse: cfg.inUse,
+                                  subtitle: cfg.createdAt ?? cfg.id,
+                                  onDelete: () => unawaited(
+                                    _removeConfig(cfg.name),
+                                  ),
+                                ),
+                                const Gap(AppSpacing.sm),
+                              ],
+                            ],
+                          );
+                        },
+                      )
+                    else
+                      AsyncContent<List<SwarmSecretItem>>(
+                        value: secretsAsync,
+                        errorTitle: 'Swarm secrets unavailable',
+                        onRetry: () => ref.invalidate(
+                          swarmSecretsProvider(widget.swarmId),
+                        ),
+                        showProgress: !_pulling,
+                        skeletonBuilder: (_) =>
+                            const DetailTabSkeleton(count: 2),
+                        builder: (context, items) {
+                          if (items.isEmpty) {
+                            return const _SwarmEmptyNotice(
+                              icon: AppIcons.lock,
+                              message: 'No Swarm secrets created.',
+                            );
+                          }
+                          return Column(
+                            children: [
+                              for (final sec in items) ...[
+                                _ConfigSecretCard(
+                                  icon: AppIcons.lock,
+                                  name: sec.name,
+                                  inUse: sec.inUse,
+                                  subtitle: sec.driver ?? sec.id,
+                                  onDelete: () => unawaited(
+                                    _removeSecret(sec.name),
+                                  ),
+                                ),
+                                const Gap(AppSpacing.sm),
+                              ],
+                            ],
+                          );
+                        },
+                      ),
+                  ],
                 ),
               ),
             ),

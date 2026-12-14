@@ -51,6 +51,7 @@ class DetailCodeEditor extends StatelessWidget {
                 child: LiteralCodeEditor(
                   controller: controller,
                   readOnly: readOnly,
+                  scrollOnlyWhenFocused: true,
                   textStyle:
                       textTheme.bodySmall?.copyWith(fontFamily: 'monospace') ??
                       const TextStyle(fontFamily: 'monospace', fontSize: 12),

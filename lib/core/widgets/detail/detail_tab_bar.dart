@@ -21,50 +21,22 @@ PreferredSizeWidget buildDetailTabBar({
     height: 1.1,
   );
 
+  // TabBar calls `controller.animateTo` before `onTap`, and re-selecting the
+  // current tab leaves `previousIndex` untouched, so capture the selected
+  // index on pointer-down to detect a re-tap reliably.
+  int? indexAtPointerDown;
   ValueChanged<int>? resolvedOnTap;
-  if (onTap != null ||
-      outerScrollController != null ||
-      nestedScrollKey != null) {
+  if (onTap != null || outerScrollController != null) {
     resolvedOnTap = (index) {
+      final reselected = indexAtPointerDown == index;
+      indexAtPointerDown = null;
       onTap?.call(index);
+      if (!reselected) return;
 
-      void scrollToPinned() {
-        if (!context.mounted) return;
-        final nestedState = nestedScrollKey?.currentState;
-        if (nestedState != null) {
-          final inner = nestedState.innerController;
-          if (inner.hasClients) {
-            final positions = inner.positions;
-            if (positions.isNotEmpty) {
-              unawaited(
-                AppMotion.animateOrJump(
-                  inner,
-                  positions.first.minScrollExtent,
-                  context,
-                ),
-              );
-              return;
-            }
-          }
-        }
-
-        final scrollController = outerScrollController;
-        if (scrollController == null || !scrollController.hasClients) return;
-
-        final position = scrollController.position;
-        final rawTarget = position.maxScrollExtent - outerScrollTopInset;
-        final target = rawTarget.clamp(
-          position.minScrollExtent,
-          position.maxScrollExtent,
-        );
-        if ((position.pixels - target).abs() < 0.5) return;
-
-        unawaited(AppMotion.animateOrJump(scrollController, target, context));
-      }
-
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        scrollToPinned();
-      });
+      final scrollController = outerScrollController;
+      if (scrollController == null || !scrollController.hasClients) return;
+      if (scrollController.offset <= 0.5) return;
+      unawaited(AppMotion.animateOrJump(scrollController, 0, context));
     };
   }
 
@@ -106,21 +78,24 @@ PreferredSizeWidget buildDetailTabBar({
 
   final tabBar = PreferredSize(
     preferredSize: const Size.fromHeight(tabHeight + 2),
-    child: TabBar(
-      controller: controller,
-      tabs: compactTabs,
-      onTap: resolvedOnTap,
-      labelStyle: labelStyle,
-      unselectedLabelStyle: labelStyle,
-      labelColor: scheme.primary,
-      unselectedLabelColor: scheme.onSurfaceVariant,
-      indicator: UnderlineTabIndicator(
-        borderSide: BorderSide(width: 3, color: scheme.primary),
-        insets: const EdgeInsets.symmetric(horizontal: 14),
+    child: Listener(
+      onPointerDown: (_) => indexAtPointerDown = controller.index,
+      child: TabBar(
+        controller: controller,
+        tabs: compactTabs,
+        onTap: resolvedOnTap,
+        labelStyle: labelStyle,
+        unselectedLabelStyle: labelStyle,
+        labelColor: scheme.primary,
+        unselectedLabelColor: scheme.onSurfaceVariant,
+        indicator: UnderlineTabIndicator(
+          borderSide: BorderSide(width: 3, color: scheme.primary),
+          insets: const EdgeInsets.symmetric(horizontal: 14),
+        ),
+        indicatorSize: TabBarIndicatorSize.tab,
+        dividerColor: scheme.outlineVariant,
+        labelPadding: labelPadding,
       ),
-      indicatorSize: TabBarIndicatorSize.tab,
-      dividerColor: scheme.outlineVariant,
-      labelPadding: labelPadding,
     ),
   );
 

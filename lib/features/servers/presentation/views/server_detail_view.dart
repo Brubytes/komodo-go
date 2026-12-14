@@ -261,6 +261,7 @@ class _ServerDetailViewState extends PollingRouteAwareState<ServerDetailView>
         body: DetailTabScaffold(
           initialTabId: _tabStats,
           onTabChanged: _onTabChanged,
+          onRefresh: _refreshAll,
           headerSlivers: [
             SliverToBoxAdapter(
               child: Padding(
@@ -378,34 +379,31 @@ class _ServerDetailViewState extends PollingRouteAwareState<ServerDetailView>
               id: _tabStats,
               label: 'Stats',
               icon: AppIcons.activity,
-              body: RefreshIndicator(
-                onRefresh: _refreshAll,
-                child: DetailTabScrollView.box(
-                  scrollKey: PageStorageKey('server_${widget.serverId}_stats'),
-                  child: AsyncContent<HistoricalSystemStatsPage?>(
-                    value: historyAsync,
-                    errorTitle: 'Historical stats unavailable',
-                    onRetry: () => ref.invalidate(
-                      serverStatsHistoryProvider(
-                        widget.serverId,
-                        _historyGranularity,
-                      ),
+              body: DetailTabScrollView.box(
+                scrollKey: PageStorageKey('server_${widget.serverId}_stats'),
+                child: AsyncContent<HistoricalSystemStatsPage?>(
+                  value: historyAsync,
+                  errorTitle: 'Historical stats unavailable',
+                  onRetry: () => ref.invalidate(
+                    serverStatsHistoryProvider(
+                      widget.serverId,
+                      _historyGranularity,
                     ),
-                    showProgress: !_pulling,
-                    skeletonBuilder: (_) => const DetailTabSkeleton(count: 1),
-                    builder: (context, history) => DetailSurface(
-                      child: StatsHistoryContent(
-                        history: history?.stats ?? const [],
-                        latestStats: stats,
-                        granularity: _historyGranularity,
-                        useFixedPercentScale: _useFixedPercentScale,
-                        onGranularityChanged: (value) {
-                          setState(() => _historyGranularity = value);
-                        },
-                        onScaleChanged: (value) {
-                          setState(() => _useFixedPercentScale = value);
-                        },
-                      ),
+                  ),
+                  showProgress: !_pulling,
+                  skeletonBuilder: (_) => const DetailTabSkeleton(count: 1),
+                  builder: (context, history) => DetailSurface(
+                    child: StatsHistoryContent(
+                      history: history?.stats ?? const [],
+                      latestStats: stats,
+                      granularity: _historyGranularity,
+                      useFixedPercentScale: _useFixedPercentScale,
+                      onGranularityChanged: (value) {
+                        setState(() => _historyGranularity = value);
+                      },
+                      onScaleChanged: (value) {
+                        setState(() => _useFixedPercentScale = value);
+                      },
                     ),
                   ),
                 ),
@@ -415,20 +413,17 @@ class _ServerDetailViewState extends PollingRouteAwareState<ServerDetailView>
               id: _tabDocker,
               label: 'Docker',
               icon: AppIcons.containers,
-              body: RefreshIndicator(
-                onRefresh: _refreshAll,
-                child: DetailTabScrollView.box(
-                  scrollKey: PageStorageKey('server_${widget.serverId}_docker'),
-                  child: ServerDockerTab(
-                    serverId: widget.serverId,
-                    serverName: widget.serverName,
-                    showProgress: !_pulling,
-                    onPrune: _confirmAndPrune,
-                    onCreateNetwork: _createNetwork,
-                    onDeleteImage: _deleteImage,
-                    onDeleteVolume: _deleteVolume,
-                    onDeleteNetwork: _deleteNetwork,
-                  ),
+              body: DetailTabScrollView.box(
+                scrollKey: PageStorageKey('server_${widget.serverId}_docker'),
+                child: ServerDockerTab(
+                  serverId: widget.serverId,
+                  serverName: widget.serverName,
+                  showProgress: !_pulling,
+                  onPrune: _confirmAndPrune,
+                  onCreateNetwork: _createNetwork,
+                  onDeleteImage: _deleteImage,
+                  onDeleteVolume: _deleteVolume,
+                  onDeleteNetwork: _deleteNetwork,
                 ),
               ),
             ),
@@ -436,40 +431,37 @@ class _ServerDetailViewState extends PollingRouteAwareState<ServerDetailView>
               id: _tabConfig,
               label: 'Config',
               icon: AppIcons.bolt,
-              body: RefreshIndicator(
-                onRefresh: _refreshAll,
-                child: DetailTabScrollView.box(
-                  scrollKey: PageStorageKey('server_${widget.serverId}_config'),
-                  child: EditorHost<Server>(
-                    value: serverAsync,
-                    isDirty: () => _dirty,
-                    errorTitle: 'Could not load config',
-                    onRetry: () =>
-                        ref.invalidate(serverDetailProvider(widget.serverId)),
-                    skeletonBuilder: (_) => const AppSkeletonCard(),
-                    showProgress: !_pulling,
-                    emptyBuilder: (_) => const ServerMessageCard(
-                      message: 'No config available',
-                    ),
-                    builder: (context, server) => server.config != null
-                        ? ServerConfigEditorContent(
-                            key: _configEditorKey,
-                            initialConfig: server.config!,
-                            onDirtyChanged: (dirty) {
-                              _setDirty(dirty);
-                              syncDirtySnackBar(
-                                dirty: dirty,
-                                onDiscard: () => _discardConfig(server),
-                                onSave: () => _saveConfig(server: server),
-                                saveEnabled: !_configSaveInFlight,
-                                saving: _configSaveInFlight,
-                              );
-                            },
-                          )
-                        : const ServerMessageCard(
-                            message: 'No config available',
-                          ),
+              body: DetailTabScrollView.box(
+                scrollKey: PageStorageKey('server_${widget.serverId}_config'),
+                child: EditorHost<Server>(
+                  value: serverAsync,
+                  isDirty: () => _dirty,
+                  errorTitle: 'Could not load config',
+                  onRetry: () =>
+                      ref.invalidate(serverDetailProvider(widget.serverId)),
+                  skeletonBuilder: (_) => const AppSkeletonCard(),
+                  showProgress: !_pulling,
+                  emptyBuilder: (_) => const ServerMessageCard(
+                    message: 'No config available',
                   ),
+                  builder: (context, server) => server.config != null
+                      ? ServerConfigEditorContent(
+                          key: _configEditorKey,
+                          initialConfig: server.config!,
+                          onDirtyChanged: (dirty) {
+                            _setDirty(dirty);
+                            syncDirtySnackBar(
+                              dirty: dirty,
+                              onDiscard: () => _discardConfig(server),
+                              onSave: () => _saveConfig(server: server),
+                              saveEnabled: !_configSaveInFlight,
+                              saving: _configSaveInFlight,
+                            );
+                          },
+                        )
+                      : const ServerMessageCard(
+                          message: 'No config available',
+                        ),
                 ),
               ),
             ),
@@ -477,51 +469,47 @@ class _ServerDetailViewState extends PollingRouteAwareState<ServerDetailView>
               id: _tabSystem,
               label: 'System',
               icon: AppIcons.cpu,
-              body: RefreshIndicator(
-                onRefresh: _refreshAll,
-                child: DetailTabScrollView.box(
-                  scrollKey: PageStorageKey('server_${widget.serverId}_system'),
-                  child: AsyncContent<SystemInformation?>(
-                    value: systemInfoAsync,
-                    errorTitle: 'System info unavailable',
-                    onRetry: () => ref.invalidate(
-                      serverSystemInformationProvider(widget.serverId),
-                    ),
-                    showProgress: !_pulling,
-                    skeletonBuilder: (_) => const DetailTabSkeleton(count: 1),
-                    builder: (context, info) => info != null
-                        ? DetailSurface(
-                            child: Column(
-                              children: [
-                                ServerSystemInfoContent(
-                                  info: info,
-                                  terminalsDisabled:
-                                      listServer?.info?.terminalsDisabled,
-                                  containerTerminalsDisabled:
-                                      listServer?.info?.containerExecDisabled,
-                                ),
-                                const Gap(AppSpacing.md),
-                                AsyncContent<List<SystemProcess>>(
-                                  value: processesAsync,
-                                  errorTitle: 'Processes unavailable',
-                                  showProgress: false,
-                                  onRetry: () => ref.invalidate(
-                                    serverProcessesProvider(widget.serverId),
-                                  ),
-                                  skeletonBuilder: (_) =>
-                                      const AppSkeletonCard(),
-                                  builder: (context, processes) =>
-                                      SystemProcessesContent(
-                                        processes: processes,
-                                      ),
-                                ),
-                              ],
-                            ),
-                          )
-                        : const ServerMessageCard(
-                            message: 'System info unavailable',
-                          ),
+              body: DetailTabScrollView.box(
+                scrollKey: PageStorageKey('server_${widget.serverId}_system'),
+                child: AsyncContent<SystemInformation?>(
+                  value: systemInfoAsync,
+                  errorTitle: 'System info unavailable',
+                  onRetry: () => ref.invalidate(
+                    serverSystemInformationProvider(widget.serverId),
                   ),
+                  showProgress: !_pulling,
+                  skeletonBuilder: (_) => const DetailTabSkeleton(count: 1),
+                  builder: (context, info) => info != null
+                      ? DetailSurface(
+                          child: Column(
+                            children: [
+                              ServerSystemInfoContent(
+                                info: info,
+                                terminalsDisabled:
+                                    listServer?.info?.terminalsDisabled,
+                                containerTerminalsDisabled:
+                                    listServer?.info?.containerExecDisabled,
+                              ),
+                              const Gap(AppSpacing.md),
+                              AsyncContent<List<SystemProcess>>(
+                                value: processesAsync,
+                                errorTitle: 'Processes unavailable',
+                                showProgress: false,
+                                onRetry: () => ref.invalidate(
+                                  serverProcessesProvider(widget.serverId),
+                                ),
+                                skeletonBuilder: (_) => const AppSkeletonCard(),
+                                builder: (context, processes) =>
+                                    SystemProcessesContent(
+                                      processes: processes,
+                                    ),
+                              ),
+                            ],
+                          ),
+                        )
+                      : const ServerMessageCard(
+                          message: 'System info unavailable',
+                        ),
                 ),
               ),
             ),

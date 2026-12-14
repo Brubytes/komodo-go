@@ -13,12 +13,17 @@ class ServerLogToolbar extends StatefulWidget {
   const ServerLogToolbar({
     required this.controller,
     this.onAutoRefreshChanged,
+    this.onSearchFocused,
     this.trailing = const [],
     super.key,
   });
 
   final ServerLogController controller;
   final ValueChanged<bool>? onAutoRefreshChanged;
+
+  /// Called when the search field receives focus (e.g. to collapse a parent
+  /// detail header so log lines remain visible above the keyboard).
+  final VoidCallback? onSearchFocused;
 
   /// Extra buttons appended after the live toggle (e.g. refresh).
   final List<Widget> trailing;
@@ -31,13 +36,37 @@ class _ServerLogToolbarState extends State<ServerLogToolbar> {
   late final _searchController = TextEditingController(
     text: widget.controller.query,
   );
+  late final _searchFocusNode = FocusNode()..addListener(_handleSearchFocus);
 
   ServerLogController get _controller => widget.controller;
+
+  void _handleSearchFocus() {
+    if (_searchFocusNode.hasFocus) {
+      widget.onSearchFocused?.call();
+    }
+  }
 
   @override
   void initState() {
     super.initState();
     _controller.addListener(_syncQuery);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // While the keyboard animates in, the focused field's caret-reveal
+    // scrolls ancestors and cancels the header collapse. Re-request it after
+    // that reveal (post-frame) so the log lines keep their space.
+    MediaQuery.sizeOf(context);
+    MediaQuery.viewInsetsOf(context);
+    if (_searchFocusNode.hasFocus && widget.onSearchFocused != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _searchFocusNode.hasFocus) {
+          widget.onSearchFocused?.call();
+        }
+      });
+    }
   }
 
   @override
@@ -53,6 +82,9 @@ class _ServerLogToolbarState extends State<ServerLogToolbar> {
   @override
   void dispose() {
     _controller.removeListener(_syncQuery);
+    _searchFocusNode
+      ..removeListener(_handleSearchFocus)
+      ..dispose();
     _searchController.dispose();
     super.dispose();
   }
@@ -118,6 +150,7 @@ class _ServerLogToolbarState extends State<ServerLogToolbar> {
     return TextField(
       key: const ValueKey('server_log_search'),
       controller: _searchController,
+      focusNode: _searchFocusNode,
       textInputAction: TextInputAction.search,
       decoration: InputDecoration(
         hintText: 'Search logs',

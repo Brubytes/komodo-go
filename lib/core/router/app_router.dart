@@ -899,7 +899,19 @@ class _MainShellState extends ConsumerState<MainShell> {
   }
 
   void _onItemTapped(int index) {
-    _shell.goBranch(index, initialLocation: index == _shell.currentIndex);
+    final wasActive = index == _shell.currentIndex;
+    final router = GoRouter.of(context);
+    final locationBefore = router.routeInformationProvider.value.uri.path;
+    _shell.goBranch(index, initialLocation: wasActive);
     ref.read(mainShellIndexProvider.notifier).index = index;
+    if (wasActive) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        final locationAfter = router.routeInformationProvider.value.uri.path;
+        if (locationBefore == locationAfter) {
+          shellTabReselectNotifier.notifyReselected(index);
+        }
+      });
+    }
   }
 }

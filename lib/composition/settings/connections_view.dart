@@ -196,6 +196,7 @@ class _ConnectionsViewState extends ConsumerState<ConnectionsView> {
         context: context,
         sheetAnimationStyle: AppMotion.sheetStyle(context),
         useSafeArea: true,
+        useRootNavigator: true,
         showDragHandle: true,
         builder: (context) => Padding(
           padding: const EdgeInsets.fromLTRB(
@@ -228,6 +229,7 @@ class _ConnectionsViewState extends ConsumerState<ConnectionsView> {
       context: context,
       sheetAnimationStyle: AppMotion.sheetStyle(context),
       useSafeArea: true,
+      useRootNavigator: true,
       showDragHandle: true,
       builder: (context) => Padding(
         padding: const EdgeInsets.fromLTRB(

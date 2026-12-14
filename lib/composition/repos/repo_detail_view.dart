@@ -144,6 +144,7 @@ class _RepoDetailViewState extends ConsumerState<RepoDetailView>
         body: Stack(
           children: [
             DetailTabScaffold(
+              onRefresh: _pullAll,
               headerSlivers: [
                 SliverToBoxAdapter(
                   child: Padding(
@@ -292,29 +293,25 @@ class _RepoDetailViewState extends ConsumerState<RepoDetailView>
                   id: 'config',
                   label: 'Config',
                   icon: AppIcons.bolt,
-                  body: RefreshIndicator(
-                    onRefresh: _pullAll,
-                    child: DetailTabScrollView.box(
-                      scrollKey: PageStorageKey('repo_${widget.repoId}_config'),
-                      child: EditorHost<KomodoRepo>(
-                        value: repoAsync,
-                        isDirty: () => _dirty,
-                        errorTitle: 'Failed to load repo',
-                        onRetry: _retry,
-                        showProgress: false,
-                        showStaleBanner: false,
-                        skeletonBuilder: (_) => const DetailTabSkeleton(),
-                        emptyBuilder: (_) =>
-                            const _MessageSurface(message: 'Repo not found'),
-                        builder: (context, repo) => RepoConfigEditorContent(
-                          key: _configEditorKey,
-                          initialConfig: repo.config,
-                          servers: servers,
-                          builders: builders,
-                          gitProviders: gitProviders,
-                          onDirtyChanged: (dirty) =>
-                              _onDirtyChanged(dirty, repo),
-                        ),
+                  body: DetailTabScrollView.box(
+                    scrollKey: PageStorageKey('repo_${widget.repoId}_config'),
+                    child: EditorHost<KomodoRepo>(
+                      value: repoAsync,
+                      isDirty: () => _dirty,
+                      errorTitle: 'Failed to load repo',
+                      onRetry: _retry,
+                      showProgress: false,
+                      showStaleBanner: false,
+                      skeletonBuilder: (_) => const DetailTabSkeleton(),
+                      emptyBuilder: (_) =>
+                          const _MessageSurface(message: 'Repo not found'),
+                      builder: (context, repo) => RepoConfigEditorContent(
+                        key: _configEditorKey,
+                        initialConfig: repo.config,
+                        servers: servers,
+                        builders: builders,
+                        gitProviders: gitProviders,
+                        onDirtyChanged: (dirty) => _onDirtyChanged(dirty, repo),
                       ),
                     ),
                   ),
@@ -323,24 +320,20 @@ class _RepoDetailViewState extends ConsumerState<RepoDetailView>
                   id: 'builds',
                   label: 'Builds',
                   icon: AppIcons.builds,
-                  body: RefreshIndicator(
-                    onRefresh: _pullAll,
-                    child: DetailTabScrollView.box(
-                      scrollKey: PageStorageKey(
-                        'repo_${widget.repoId}_build_status',
-                      ),
-                      child: AsyncContent<KomodoRepo?>(
-                        value: repoAsync,
-                        errorTitle: 'Failed to load repo',
-                        onRetry: _retry,
-                        showProgress: false,
-                        showStaleBanner: false,
-                        skeletonBuilder: (_) =>
-                            const DetailTabSkeleton(count: 2),
-                        builder: (context, repo) => repo != null
-                            ? _RepoBuildContent(info: repo.info)
-                            : const _MessageSurface(message: 'Repo not found'),
-                      ),
+                  body: DetailTabScrollView.box(
+                    scrollKey: PageStorageKey(
+                      'repo_${widget.repoId}_build_status',
+                    ),
+                    child: AsyncContent<KomodoRepo?>(
+                      value: repoAsync,
+                      errorTitle: 'Failed to load repo',
+                      onRetry: _retry,
+                      showProgress: false,
+                      showStaleBanner: false,
+                      skeletonBuilder: (_) => const DetailTabSkeleton(count: 2),
+                      builder: (context, repo) => repo != null
+                          ? _RepoBuildContent(info: repo.info)
+                          : const _MessageSurface(message: 'Repo not found'),
                     ),
                   ),
                 ),

@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:komodo_go/core/async/async_value_x.dart';
 import 'package:komodo_go/core/router/app_router.dart';
+import 'package:komodo_go/core/router/shell_state_provider.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
 import 'package:komodo_go/core/ui/app_motion.dart';
 import 'package:komodo_go/core/widgets/detail/detail_pills.dart';
@@ -174,15 +175,18 @@ class _NotificationsViewState extends ConsumerState<NotificationsView>
           ],
         ),
       ),
-      body: TabBarView(
-        controller: _tabController,
-        children: [
-          AlertsTab(
-            onOpenUpdates: _goToUpdates,
-            selectedAlertId: widget.selectedAlertId,
-          ),
-          UpdatesTab(selectedUpdateId: widget.selectedUpdateId),
-        ],
+      body: ShellTabScrollToTop(
+        branchIndex: 3,
+        child: TabBarView(
+          controller: _tabController,
+          children: [
+            AlertsTab(
+              onOpenUpdates: _goToUpdates,
+              selectedAlertId: widget.selectedAlertId,
+            ),
+            UpdatesTab(selectedUpdateId: widget.selectedUpdateId),
+          ],
+        ),
       ),
     );
   }

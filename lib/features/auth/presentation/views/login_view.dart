@@ -138,6 +138,7 @@ class LoginView extends HookConsumerWidget {
       final action = await showModalBottomSheet<_ConnectionAction>(
         context: context,
         useSafeArea: true,
+        useRootNavigator: true,
         showDragHandle: true,
         sheetAnimationStyle: AppMotion.sheetStyle(context),
         builder: (context) => Column(
@@ -201,6 +202,7 @@ class LoginView extends HookConsumerWidget {
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             padding: const EdgeInsets.all(24),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 400),

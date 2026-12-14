@@ -43,6 +43,7 @@ class LiteralCodeEditor extends StatefulWidget {
     required this.textStyle,
     required this.controller,
     this.readOnly = false,
+    this.scrollOnlyWhenFocused = false,
     super.key,
   });
 
@@ -57,6 +58,13 @@ class LiteralCodeEditor extends StatefulWidget {
   /// When true, the editor becomes read-only and user input is ignored.
   final bool readOnly;
 
+  /// When true (inline editors inside a scrollable page), vertical scrolling
+  /// inside the editor is disabled while unfocused so dragging over the code
+  /// card scrolls the enclosing page instead of trapping the gesture. Even
+  /// when focused (or read-only), overscrolling past the top/bottom boundary
+  /// hands off to the nearest ancestor [Scrollable].
+  final bool scrollOnlyWhenFocused;
+
   @override
   State<LiteralCodeEditor> createState() => _LiteralCodeEditorState();
 }
@@ -66,11 +74,14 @@ class _LiteralCodeEditorState extends State<LiteralCodeEditor> {
   double? _codeFieldWidth;
   final _codeScrollController = ScrollController();
   final _lineNumberScrollController = ScrollController();
+  final _focusNode = FocusNode();
+  bool _hasFocus = false;
 
   @override
   void initState() {
     super.initState();
     widget.controller.addListener(_updateLineNumbers);
+    _focusNode.addListener(_handleFocusChange);
 
     _codeScrollController.addListener(() {
       if (_lineNumberScrollController.hasClients) {
@@ -82,6 +93,28 @@ class _LiteralCodeEditorState extends State<LiteralCodeEditor> {
         );
       }
     });
+  }
+
+  void _handleFocusChange() {
+    if (_hasFocus == _focusNode.hasFocus) return;
+    setState(() => _hasFocus = _focusNode.hasFocus);
+  }
+
+  bool _handleOverscroll(OverscrollNotification notification) {
+    if (!widget.scrollOnlyWhenFocused) return false;
+    if (notification.metrics.axis != Axis.vertical) return false;
+    final parent = Scrollable.maybeOf(context);
+    if (parent == null) return false;
+    final pos = parent.position;
+    final target = (pos.pixels + notification.overscroll).clamp(
+      pos.minScrollExtent,
+      pos.maxScrollExtent,
+    );
+    if ((target - pos.pixels).abs() > 0.01) {
+      pos.jumpTo(target);
+      return true;
+    }
+    return false;
   }
 
   void _updateLineNumbers() {
@@ -100,6 +133,9 @@ class _LiteralCodeEditorState extends State<LiteralCodeEditor> {
   @override
   void dispose() {
     widget.controller.removeListener(_updateLineNumbers);
+    _focusNode
+      ..removeListener(_handleFocusChange)
+      ..dispose();
     _lineNumberController.dispose();
     _codeScrollController.dispose();
     _lineNumberScrollController.dispose();
@@ -165,19 +201,28 @@ class _LiteralCodeEditorState extends State<LiteralCodeEditor> {
                     _TabIntent: _TabAction(widget.controller),
                     _ShiftTabIntent: _ShiftTabAction(widget.controller),
                   },
-                  child: TextField(
-                    readOnly: widget.readOnly,
-                    autocorrect: false,
-                    enableSuggestions: false,
-                    smartQuotesType: SmartQuotesType.disabled,
-                    smartDashesType: SmartDashesType.disabled,
-                    scrollPadding: EdgeInsets.zero,
-                    scrollController: _codeScrollController,
-                    style: widget.textStyle,
-                    controller: widget.controller,
-                    maxLines: null,
-                    expands: true,
-                    decoration: null,
+                  child: NotificationListener<OverscrollNotification>(
+                    onNotification: _handleOverscroll,
+                    child: TextField(
+                      focusNode: _focusNode,
+                      readOnly: widget.readOnly,
+                      autocorrect: false,
+                      enableSuggestions: false,
+                      smartQuotesType: SmartQuotesType.disabled,
+                      smartDashesType: SmartDashesType.disabled,
+                      scrollPadding: EdgeInsets.zero,
+                      scrollController: _codeScrollController,
+                      scrollPhysics: widget.scrollOnlyWhenFocused
+                          ? (!widget.readOnly && !_hasFocus
+                                ? const NeverScrollableScrollPhysics()
+                                : const ClampingScrollPhysics())
+                          : null,
+                      style: widget.textStyle,
+                      controller: widget.controller,
+                      maxLines: null,
+                      expands: true,
+                      decoration: null,
+                    ),
                   ),
                 ),
               );

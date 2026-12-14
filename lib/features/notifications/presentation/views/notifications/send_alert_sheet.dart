@@ -22,6 +22,7 @@ class SendAlertSheet extends HookConsumerWidget {
       sheetAnimationStyle: AppMotion.sheetStyle(context),
       isScrollControlled: true,
       useSafeArea: true,
+      useRootNavigator: true,
       showDragHandle: true,
       builder: (context) => const SendAlertSheet(),
     );
@@ -71,8 +72,9 @@ class SendAlertSheet extends HookConsumerWidget {
         right: 24,
         bottom: 24 + MediaQuery.viewInsetsOf(context).bottom,
       ),
-      child: Center(
-        child: SingleChildScrollView(
+      child: SingleChildScrollView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 420),
             child: Form(

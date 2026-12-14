@@ -50,6 +50,8 @@ class TerminalSessionView extends ConsumerStatefulWidget {
 class _TerminalSessionViewState extends ConsumerState<TerminalSessionView> {
   late final Terminal _terminal;
   late final TerminalController _controller;
+  late final FocusNode _terminalFocusNode;
+  var _keyboardFocused = false;
 
   TerminalConnection? _connection;
   StreamSubscription<String>? _outputSub;
@@ -81,13 +83,33 @@ class _TerminalSessionViewState extends ConsumerState<TerminalSessionView> {
         _connection?.sendResize(cols: width, rows: height);
       };
     _controller = TerminalController();
+    _terminalFocusNode = FocusNode()..addListener(_handleTerminalFocus);
     unawaited(_bootstrapSession());
+  }
+
+  void _handleTerminalFocus() {
+    if (!mounted) return;
+    final focused = _terminalFocusNode.hasFocus;
+    if (focused == _keyboardFocused) return;
+    setState(() => _keyboardFocused = focused);
+  }
+
+  void _toggleKeyboard() {
+    if (_terminalFocusNode.hasFocus) {
+      _terminalFocusNode.unfocus();
+      FocusManager.instance.primaryFocus?.unfocus();
+    } else {
+      _terminalFocusNode.requestFocus();
+    }
   }
 
   @override
   void dispose() {
     _disposed = true;
     unawaited(_disconnect());
+    _terminalFocusNode
+      ..removeListener(_handleTerminalFocus)
+      ..dispose();
     _controller.dispose();
     super.dispose();
   }
@@ -421,11 +443,14 @@ class _TerminalSessionViewState extends ConsumerState<TerminalSessionView> {
                 : TerminalView(
                     _terminal,
                     controller: _controller,
+                    focusNode: _terminalFocusNode,
                     padding: const EdgeInsets.all(AppSpacing.sm),
                     textStyle: TerminalStyle(fontSize: _fontSize),
                   ),
           ),
           _MobileTerminalKeyBar(
+            keyboardVisible: _keyboardFocused,
+            onToggleKeyboard: _toggleKeyboard,
             onKey: (sequence) => _connection?.sendInput(sequence),
             onPaste: () => unawaited(_pasteFromClipboard()),
             onZoomOut: () =>
@@ -441,12 +466,16 @@ class _TerminalSessionViewState extends ConsumerState<TerminalSessionView> {
 
 class _MobileTerminalKeyBar extends StatelessWidget {
   const _MobileTerminalKeyBar({
+    required this.keyboardVisible,
+    required this.onToggleKeyboard,
     required this.onKey,
     required this.onPaste,
     required this.onZoomOut,
     required this.onZoomIn,
   });
 
+  final bool keyboardVisible;
+  final VoidCallback onToggleKeyboard;
   final ValueChanged<String> onKey;
   final VoidCallback onPaste;
   final VoidCallback onZoomOut;
@@ -494,28 +523,58 @@ class _MobileTerminalKeyBar extends StatelessWidget {
           color: scheme.surfaceContainerLow,
           border: Border(top: BorderSide(color: scheme.outlineVariant)),
         ),
-        child: ListView(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.sm,
-            vertical: 6,
-          ),
+        child: Row(
           children: [
-            keyButton('ESC', () => onKey('\x1b')),
-            keyButton('TAB', () => onKey('\t')),
-            keyButton('Ctrl+C', () => onKey('\x03'), tooltip: 'Interrupt'),
-            keyButton('Ctrl+D', () => onKey('\x04'), tooltip: 'EOF'),
-            keyButton('Ctrl+L', () => onKey('\x0c'), tooltip: 'Clear screen'),
-            keyButton('↑', () => onKey('\x1b[A'), tooltip: 'Up'),
-            keyButton('↓', () => onKey('\x1b[B'), tooltip: 'Down'),
-            keyButton('←', () => onKey('\x1b[D'), tooltip: 'Left'),
-            keyButton('→', () => onKey('\x1b[C'), tooltip: 'Right'),
-            keyButton('|', () => onKey('|')),
-            keyButton('/', () => onKey('/')),
-            keyButton('~', () => onKey('~')),
-            keyButton('Paste', onPaste),
-            keyButton('A-', onZoomOut, tooltip: 'Smaller font'),
-            keyButton('A+', onZoomIn, tooltip: 'Larger font'),
+            Expanded(
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.sm,
+                  vertical: 6,
+                ),
+                children: [
+                  keyButton('ESC', () => onKey('\x1b')),
+                  keyButton('TAB', () => onKey('\t')),
+                  keyButton(
+                    'Ctrl+C',
+                    () => onKey('\x03'),
+                    tooltip: 'Interrupt',
+                  ),
+                  keyButton('Ctrl+D', () => onKey('\x04'), tooltip: 'EOF'),
+                  keyButton(
+                    'Ctrl+L',
+                    () => onKey('\x0c'),
+                    tooltip: 'Clear screen',
+                  ),
+                  keyButton('↑', () => onKey('\x1b[A'), tooltip: 'Up'),
+                  keyButton('↓', () => onKey('\x1b[B'), tooltip: 'Down'),
+                  keyButton('←', () => onKey('\x1b[D'), tooltip: 'Left'),
+                  keyButton('→', () => onKey('\x1b[C'), tooltip: 'Right'),
+                  keyButton('|', () => onKey('|')),
+                  keyButton('/', () => onKey('/')),
+                  keyButton('~', () => onKey('~')),
+                  keyButton('Paste', onPaste),
+                  keyButton('A-', onZoomOut, tooltip: 'Smaller font'),
+                  keyButton('A+', onZoomIn, tooltip: 'Larger font'),
+                ],
+              ),
+            ),
+            VerticalDivider(
+              width: 1,
+              thickness: 1,
+              indent: 8,
+              endIndent: 8,
+              color: scheme.outlineVariant,
+            ),
+            IconButton(
+              key: const ValueKey('terminal_keyboard_toggle'),
+              tooltip: keyboardVisible ? 'Hide keyboard' : 'Show keyboard',
+              icon: Icon(
+                keyboardVisible ? Icons.keyboard_hide : Icons.keyboard,
+                size: 20,
+              ),
+              onPressed: onToggleKeyboard,
+            ),
           ],
         ),
       ),
