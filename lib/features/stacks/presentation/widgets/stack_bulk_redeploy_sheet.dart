@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:komodo_go/core/api/update_tracking.dart';
 import 'package:komodo_go/core/error/failures.dart';
 import 'package:komodo_go/core/review/app_review_policy.dart';
 import 'package:komodo_go/core/review/app_review_provider.dart';
@@ -195,6 +196,10 @@ enum _StackRedeployStatus {
   pending,
   deploying,
   succeeded,
+
+  /// Komodo accepted the deploy but it was still running when we stopped
+  /// waiting for it; its final result is not known here.
+  started,
   failed,
   skippedDeploying,
   cancelled,
@@ -213,6 +218,7 @@ class _StackRedeployEntry {
   bool get isDone => switch (status) {
     _StackRedeployStatus.pending || _StackRedeployStatus.deploying => false,
     _StackRedeployStatus.succeeded ||
+    _StackRedeployStatus.started ||
     _StackRedeployStatus.failed ||
     _StackRedeployStatus.skippedDeploying ||
     _StackRedeployStatus.cancelled => true,
@@ -328,7 +334,7 @@ class _StackBulkRedeploySheetState
           ..error = null;
       });
 
-      final result = await repository.deployStack(entry.stack.id);
+      final result = await repository.deployStackAndWait(entry.stack.id);
       if (!mounted) return;
 
       setState(() {
@@ -339,9 +345,13 @@ class _StackBulkRedeploySheetState
               ..status = _StackRedeployStatus.failed
               ..error = failure.displayMessage;
           },
-          (_) {
-            succeededThisRun++;
-            entry.status = _StackRedeployStatus.succeeded;
+          (outcome) {
+            if (outcome == UpdateOutcome.completed) {
+              succeededThisRun++;
+              entry.status = _StackRedeployStatus.succeeded;
+            } else {
+              entry.status = _StackRedeployStatus.started;
+            }
           },
         );
       });
@@ -400,6 +410,9 @@ class _StackBulkRedeploySheetState
     final succeeded = _entries
         .where((e) => e.status == _StackRedeployStatus.succeeded)
         .length;
+    final started = _entries
+        .where((e) => e.status == _StackRedeployStatus.started)
+        .length;
     final failed = _entries
         .where((e) => e.status == _StackRedeployStatus.failed)
         .length;
@@ -415,8 +428,10 @@ class _StackBulkRedeploySheetState
     final progress = total == 0 ? 1.0 : completed / total;
 
     final summaryParts = <String>[
-      if (succeeded > 0 || (failed == 0 && skipped == 0 && cancelled == 0))
+      if (succeeded > 0 ||
+          (started == 0 && failed == 0 && skipped == 0 && cancelled == 0))
         '$succeeded succeeded',
+      if (started > 0) '$started still running',
       if (failed > 0) '$failed failed',
       if (skipped > 0) '$skipped skipped',
       if (cancelled > 0) '$cancelled cancelled',
@@ -523,6 +538,14 @@ class _StackBulkRedeploySheetState
                         ),
                         'Redeploy succeeded',
                         scheme.statusSuccess,
+                      ),
+                      _StackRedeployStatus.started => (
+                        Icon(
+                          Icons.hourglass_top_outlined,
+                          color: scheme.primary,
+                        ),
+                        'Deploy started · still running',
+                        scheme.primary,
                       ),
                       _StackRedeployStatus.failed => (
                         Icon(Icons.error_outline, color: scheme.error),

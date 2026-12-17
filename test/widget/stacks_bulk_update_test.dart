@@ -4,6 +4,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:komodo_go/composition/stacks/stacks_list_view.dart';
 import 'package:komodo_go/core/api/api_client.dart';
 import 'package:komodo_go/core/api/paginated_read.dart';
+import 'package:komodo_go/core/api/update_tracking.dart';
 import 'package:komodo_go/core/error/failures.dart';
 import 'package:komodo_go/features/servers/data/models/server.dart';
 import 'package:komodo_go/features/servers/presentation/providers/servers_provider.dart';
@@ -49,7 +50,7 @@ class _FakeStackRepository extends StackRepository {
   }) : super(_MockApiClient());
 
   List<StackListItem>? liveStacks;
-  Future<Either<Failure, void>> Function(String stackId)? onDeploy;
+  Future<Either<Failure, UpdateOutcome>> Function(String stackId)? onDeploy;
   final List<String> deployedIds = <String>[];
 
   @override
@@ -60,16 +61,16 @@ class _FakeStackRepository extends StackRepository {
   }
 
   @override
-  Future<Either<Failure, void>> deployStack(
+  Future<Either<Failure, UpdateOutcome>> deployStackAndWait(
     String stackIdOrName, {
-    List<String> services = const [],
-    int? stopTime,
+    Duration timeout = const Duration(minutes: 3),
+    Duration pollInterval = const Duration(seconds: 1),
   }) async {
     deployedIds.add(stackIdOrName);
     if (onDeploy != null) {
       return onDeploy!(stackIdOrName);
     }
-    return const Right(null);
+    return const Right(UpdateOutcome.completed);
   }
 }
 
@@ -201,7 +202,7 @@ void main() {
               );
             }
           }
-          return const Right(null);
+          return const Right(UpdateOutcome.completed);
         },
       );
 
@@ -320,6 +321,48 @@ void main() {
       expect(
         find.text('Server One · Skipped · Already deploying'),
         findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets(
+    'reports deploys still running after the wait as started, not succeeded',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(390, 844));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final stacks = [
+        _stack(id: 's1', name: 'Alpha', updateCount: 1),
+        _stack(id: 's2', name: 'Beta', updateCount: 1),
+      ];
+      final repository = _FakeStackRepository(
+        liveStacks: stacks,
+        onDeploy: (id) async => Right(
+          id == 's2' ? UpdateOutcome.started : UpdateOutcome.completed,
+        ),
+      );
+
+      await tester.pumpWidget(buildApp(stacks: stacks, repository: repository));
+      await tester.pumpAndSettle();
+
+      await tester.tap(
+        find.byKey(const ValueKey('stacks_select_all_with_updates')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('stacks_redeploy_selected')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('confirm_bulk_redeploy')));
+      await tester.pumpAndSettle();
+
+      expect(repository.deployedIds, ['s1', 's2']);
+      expect(find.text('1 succeeded · 1 still running'), findsOneWidget);
+      expect(
+        find.text('Server One · Deploy started · still running'),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('bulk_redeploy_retry_failed')),
+        findsNothing,
       );
     },
   );

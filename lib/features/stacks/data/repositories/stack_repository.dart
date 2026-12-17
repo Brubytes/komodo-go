@@ -3,6 +3,7 @@ import 'package:komodo_go/core/api/api_call.dart';
 import 'package:komodo_go/core/api/api_client.dart';
 import 'package:komodo_go/core/api/paginated_read.dart';
 import 'package:komodo_go/core/api/parse_list_lenient.dart';
+import 'package:komodo_go/core/api/update_tracking.dart';
 import 'package:komodo_go/core/error/failures.dart';
 import 'package:komodo_go/core/providers/dio_provider.dart';
 import 'package:komodo_go/core/utils/debug_log.dart';
@@ -199,6 +200,40 @@ class StackRepository {
       'services': services,
       'stop_time': stopTime,
     });
+  }
+
+  /// Deploys a stack and waits (up to [timeout]) for Komodo to finish it.
+  ///
+  /// `DeployStack` returns an in-progress `Update` as soon as Komodo accepts
+  /// it, so [deployStack] cannot report a deploy that fails on the server.
+  /// This polls the update instead: a failed deploy is a `Left`, a finished
+  /// one is [UpdateOutcome.completed], and one still running at [timeout] is
+  /// [UpdateOutcome.started].
+  Future<Either<Failure, UpdateOutcome>> deployStackAndWait(
+    String stackIdOrName, {
+    Duration timeout = const Duration(minutes: 3),
+    Duration pollInterval = const Duration(seconds: 1),
+  }) async {
+    return apiCall(
+      () async {
+        final response = await _client.execute(
+          RpcRequest(
+            type: 'DeployStack',
+            params: <String, dynamic>{
+              'stack': stackIdOrName,
+              'services': const <String>[],
+              'stop_time': null,
+            },
+          ),
+        );
+        return resolveUpdateOutcome(
+          _client,
+          response,
+          timeout: timeout,
+          pollInterval: pollInterval,
+        );
+      },
+    );
   }
 
   /// Checks every service image without triggering configured auto-update.
