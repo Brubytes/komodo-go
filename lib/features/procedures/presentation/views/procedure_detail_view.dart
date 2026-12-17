@@ -51,7 +51,6 @@ class _ProcedureDetailViewState extends ConsumerState<ProcedureDetailView>
         SingleTickerProviderStateMixin,
         DetailDirtySnackBarMixin<ProcedureDetailView> {
   late final TabController _tabController;
-  final _outerScrollController = ScrollController();
   final _nestedScrollKey = GlobalKey<NestedScrollViewState>();
   final _configEditorKey = GlobalKey<ProcedureConfigEditorContentState>();
   final _stagesEditorKey = GlobalKey<ProcedureStagesEditorState>();
@@ -98,7 +97,6 @@ class _ProcedureDetailViewState extends ConsumerState<ProcedureDetailView>
   @override
   void dispose() {
     _tabController.dispose();
-    _outerScrollController.dispose();
     super.dispose();
   }
 
@@ -136,7 +134,6 @@ class _ProcedureDetailViewState extends ConsumerState<ProcedureDetailView>
         children: [
           NestedScrollView(
             key: _nestedScrollKey,
-            controller: _outerScrollController,
             headerSliverBuilder: (context, innerBoxIsScrolled) {
               return [
                 SliverToBoxAdapter(
@@ -218,7 +215,6 @@ class _ProcedureDetailViewState extends ConsumerState<ProcedureDetailView>
                       tabBar: buildDetailTabBar(
                         context: context,
                         controller: _tabController,
-                        outerScrollController: _outerScrollController,
                         nestedScrollKey: _nestedScrollKey,
                         tabs: const [
                           Tab(icon: Icon(AppIcons.bolt), text: 'Config'),

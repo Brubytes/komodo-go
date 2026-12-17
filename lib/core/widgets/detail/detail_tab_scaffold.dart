@@ -106,7 +106,6 @@ class DetailTabScaffold extends StatefulWidget {
 class DetailTabScaffoldState extends State<DetailTabScaffold>
     with SingleTickerProviderStateMixin {
   final _nestedScrollKey = GlobalKey<NestedScrollViewState>();
-  final _outerScrollController = ScrollController();
   late TabController _controller;
   bool _reduced = false;
 
@@ -155,11 +154,12 @@ class DetailTabScaffoldState extends State<DetailTabScaffold>
 
   /// Scrolls the header slivers away so the tab body gets the full height.
   void collapseHeader() {
-    if (!_outerScrollController.hasClients) return;
-    final position = _outerScrollController.position;
+    final outer = _nestedScrollKey.currentState?.outerController;
+    if (outer == null || !outer.hasClients) return;
+    final position = outer.position;
     final max = position.maxScrollExtent;
     if ((position.pixels - max).abs() < 0.5) return;
-    unawaited(AppMotion.animateOrJump(_outerScrollController, max, context));
+    unawaited(AppMotion.animateOrJump(outer, max, context));
   }
 
   /// Selects the tab with [id] (no-op for unknown ids).
@@ -213,7 +213,6 @@ class DetailTabScaffoldState extends State<DetailTabScaffold>
     _controller
       ..removeListener(_handleChange)
       ..dispose();
-    _outerScrollController.dispose();
     super.dispose();
   }
 
@@ -224,7 +223,6 @@ class DetailTabScaffoldState extends State<DetailTabScaffold>
 
     final nested = NestedScrollView(
       key: _nestedScrollKey,
-      controller: _outerScrollController,
       headerSliverBuilder: (context, innerBoxIsScrolled) {
         return [
           ...widget.headerSlivers,
@@ -237,7 +235,6 @@ class DetailTabScaffoldState extends State<DetailTabScaffold>
                 tabBar: buildDetailTabBar(
                   context: context,
                   controller: _controller,
-                  outerScrollController: _outerScrollController,
                   nestedScrollKey: _nestedScrollKey,
                   tabs: [
                     for (final tab in widget.tabs)

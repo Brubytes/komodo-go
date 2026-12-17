@@ -149,229 +149,242 @@ class _ContainersViewState extends PollingRouteAwareState<ContainersView>
       _syncRefreshTimer(isActiveTab: isActiveTab);
     });
 
-    return Scaffold(
-      appBar: MainAppBar(
-        tabRoot: true,
-        title: 'Containers',
-        icon: AppIcons.containers,
-        actions: [
-          ResourceFilterToggleButton(
-            visible: _isSearchVisible,
-            activeCount: activeFilterCount,
-            onPressed: () {
-              setState(() => _isSearchVisible = !_isSearchVisible);
-              if (_isSearchVisible) {
-                if (_scrollController.hasClients &&
-                    _scrollController.offset > 0) {
-                  unawaited(
-                    AppMotion.animateOrJump(_scrollController, 0, context),
-                  );
+    return PrimaryScrollController(
+      controller: _scrollController,
+      child: Scaffold(
+        appBar: MainAppBar(
+          tabRoot: true,
+          title: 'Containers',
+          icon: AppIcons.containers,
+          actions: [
+            ResourceFilterToggleButton(
+              visible: _isSearchVisible,
+              activeCount: activeFilterCount,
+              onPressed: () {
+                setState(() => _isSearchVisible = !_isSearchVisible);
+                if (_isSearchVisible) {
+                  if (_scrollController.hasClients &&
+                      _scrollController.offset > 0) {
+                    unawaited(
+                      AppMotion.animateOrJump(_scrollController, 0, context),
+                    );
+                  }
+                  Future<void>.delayed(const Duration(milliseconds: 50), () {
+                    if (context.mounted) _searchFocusNode.requestFocus();
+                  });
+                } else {
+                  FocusManager.instance.primaryFocus?.unfocus();
                 }
-                Future<void>.delayed(const Duration(milliseconds: 50), () {
-                  if (context.mounted) _searchFocusNode.requestFocus();
-                });
-              } else {
-                FocusManager.instance.primaryFocus?.unfocus();
-              }
-            },
-          ),
-        ],
-      ),
-      body: ShellTabScrollToTop(
-        branchIndex: 2,
-        controller: _scrollController,
-        child: Column(
-          children: [
-            Expanded(
-              child: Stack(
-                children: [
-                  RefreshIndicator(
-                    onRefresh: pullRefresh,
-                    child: ListView(
-                      controller: _scrollController,
-                      keyboardDismissBehavior:
-                          ScrollViewKeyboardDismissBehavior.onDrag,
-                      physics: const AlwaysScrollableScrollPhysics(),
-                      padding: EdgeInsets.fromLTRB(
-                        16,
-                        16,
-                        16,
-                        16 + MediaQuery.paddingOf(context).bottom,
-                      ),
-                      children: [
-                        _FiltersRow(
-                          servers: serversAsync.value ?? const <Server>[],
-                          selectedServerId: selectedServerId,
-                          onServerChanged: (value) =>
-                              ref
-                                      .read(
-                                        containersServerFilterProvider.notifier,
-                                      )
-                                      .serverId =
-                                  value,
-                          stateOptions: stateOptions,
-                          problemsOnly: prefs.problemsOnly,
-                          selectedStates: prefs.states,
-                          onFilterChanged: (value) =>
-                              _setQuickFilter(value, listId),
+              },
+            ),
+          ],
+        ),
+        body: ShellTabScrollToTop(
+          branchIndex: 2,
+          controller: _scrollController,
+          child: Column(
+            children: [
+              Expanded(
+                child: Stack(
+                  children: [
+                    RefreshIndicator(
+                      onRefresh: pullRefresh,
+                      child: ListView(
+                        controller: _scrollController,
+                        keyboardDismissBehavior:
+                            ScrollViewKeyboardDismissBehavior.onDrag,
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: EdgeInsets.fromLTRB(
+                          16,
+                          16,
+                          16,
+                          16 + MediaQuery.paddingOf(context).bottom,
                         ),
-                        const Gap(AppSpacing.md),
-                        _SortRow(
-                          sortState: sortState,
-                          onFieldChanged: (value) =>
-                              ref.read(containersSortProvider.notifier).field =
-                                  value,
-                          onToggleDirection: () => ref
-                              .read(containersSortProvider.notifier)
-                              .toggleDirection(),
-                        ),
-                        AppSwitcher(
-                          child: _isSearchVisible
-                              ? Padding(
-                                  padding: const EdgeInsets.only(top: 12),
-                                  child: _SearchField(
-                                    focusNode: _searchFocusNode,
-                                    controller: _searchController,
-                                    onChanged: (value) =>
+                        children: [
+                          _FiltersRow(
+                            servers: serversAsync.value ?? const <Server>[],
+                            selectedServerId: selectedServerId,
+                            onServerChanged: (value) =>
+                                ref
+                                        .read(
+                                          containersServerFilterProvider
+                                              .notifier,
+                                        )
+                                        .serverId =
+                                    value,
+                            stateOptions: stateOptions,
+                            problemsOnly: prefs.problemsOnly,
+                            selectedStates: prefs.states,
+                            onFilterChanged: (value) =>
+                                _setQuickFilter(value, listId),
+                          ),
+                          const Gap(AppSpacing.md),
+                          _SortRow(
+                            sortState: sortState,
+                            onFieldChanged: (value) =>
+                                ref
+                                        .read(containersSortProvider.notifier)
+                                        .field =
+                                    value,
+                            onToggleDirection: () => ref
+                                .read(containersSortProvider.notifier)
+                                .toggleDirection(),
+                          ),
+                          AppSwitcher(
+                            child: _isSearchVisible
+                                ? Padding(
+                                    padding: const EdgeInsets.only(top: 12),
+                                    child: _SearchField(
+                                      focusNode: _searchFocusNode,
+                                      controller: _searchController,
+                                      onChanged: (value) =>
+                                          ref
+                                                  .read(
+                                                    containersSearchQueryProvider
+                                                        .notifier,
+                                                  )
+                                                  .query =
+                                              value,
+                                      onClear: () {
+                                        _searchController.clear();
                                         ref
                                                 .read(
                                                   containersSearchQueryProvider
                                                       .notifier,
                                                 )
                                                 .query =
-                                            value,
-                                    onClear: () {
-                                      _searchController.clear();
-                                      ref
-                                              .read(
-                                                containersSearchQueryProvider
-                                                    .notifier,
-                                              )
-                                              .query =
-                                          '';
-                                    },
-                                  ),
-                                )
-                              : const SizedBox.shrink(),
-                        ),
-                        if (!_isSearchVisible &&
-                            searchQuery.trim().isNotEmpty) ...[
-                          const Gap(8),
-                          ResourceActiveFilterChips(
-                            listId: listId,
-                            includeQuickFilters: false,
-                            onClearAll: clearAllFilters,
-                            extraChips: [
-                              ActiveFilterChip(
-                                label: 'Search: ${searchQuery.trim()}',
-                                onRemove: () {
-                                  _searchController.clear();
-                                  ref
-                                          .read(
-                                            containersSearchQueryProvider
-                                                .notifier,
-                                          )
-                                          .query =
-                                      '';
-                                },
-                              ),
-                            ],
+                                            '';
+                                      },
+                                    ),
+                                  )
+                                : const SizedBox.shrink(),
                           ),
-                        ],
-                        const Gap(12),
-                        RefreshStatusHeader(
-                          async: containersAsync,
-                          pulling: isPulling,
-                          onRetry: refreshData,
-                        ),
-                        AppSwitcher(
-                          animateSize: false,
-                          child: containersAsync.when(
-                            skipLoadingOnRefresh: true,
-                            skipLoadingOnReload: true,
-                            skipError: true,
-                            data: (result) {
-                              final filtered = _applyFilters(
-                                result.items,
-                                serverId: selectedServerId,
-                                query: searchQuery,
-                                sort: sortState,
-                                problemsOnly: prefs.problemsOnly,
-                                states: prefs.states,
-                              );
-
-                              if (filtered.isEmpty) {
-                                return const _EmptyState(
-                                  key: ValueKey('containers_empty'),
+                          if (!_isSearchVisible &&
+                              searchQuery.trim().isNotEmpty) ...[
+                            const Gap(8),
+                            ResourceActiveFilterChips(
+                              listId: listId,
+                              includeQuickFilters: false,
+                              onClearAll: clearAllFilters,
+                              extraChips: [
+                                ActiveFilterChip(
+                                  label: 'Search: ${searchQuery.trim()}',
+                                  onRemove: () {
+                                    _searchController.clear();
+                                    ref
+                                            .read(
+                                              containersSearchQueryProvider
+                                                  .notifier,
+                                            )
+                                            .query =
+                                        '';
+                                  },
+                                ),
+                              ],
+                            ),
+                          ],
+                          const Gap(12),
+                          RefreshStatusHeader(
+                            async: containersAsync,
+                            pulling: isPulling,
+                            onRetry: refreshData,
+                          ),
+                          AppSwitcher(
+                            animateSize: false,
+                            child: containersAsync.when(
+                              skipLoadingOnRefresh: true,
+                              skipLoadingOnReload: true,
+                              skipError: true,
+                              data: (result) {
+                                final filtered = _applyFilters(
+                                  result.items,
+                                  serverId: selectedServerId,
+                                  query: searchQuery,
+                                  sort: sortState,
+                                  problemsOnly: prefs.problemsOnly,
+                                  states: prefs.states,
                                 );
-                              }
 
-                              return Column(
-                                key: const ValueKey('containers_data'),
-                                children: [
-                                  if (result.errors.isNotEmpty) ...[
-                                    _PartialErrorBanner(errors: result.errors),
-                                    const Gap(12),
-                                  ],
-                                  for (var i = 0; i < filtered.length; i++) ...[
-                                    _intro.wrap(
-                                      i,
-                                      id:
-                                          '${filtered[i].serverId}/'
-                                          '${filtered[i].container.id ?? filtered[i].container.name}',
-                                      SelectionHighlight(
-                                        selected:
-                                            widget.selectedId ==
-                                            '${filtered[i].serverId}/${filtered[i].container.id ?? filtered[i].container.name}',
-                                        child: ContainerCard(
-                                          item: filtered[i],
-                                          onTap: () {
-                                            final containerKey =
-                                                filtered[i].container.id ??
-                                                filtered[i].container.name;
-                                            context.openDetail(
-                                              '${AppRoutes.containers}/${filtered[i].serverId}/${Uri.encodeComponent(containerKey)}',
-                                              extra: filtered[i],
-                                            );
-                                          },
-                                          onAction: (action) => unawaited(
-                                            _handleAction(
-                                              context,
-                                              ref,
-                                              filtered[i],
-                                              action,
+                                if (filtered.isEmpty) {
+                                  return const _EmptyState(
+                                    key: ValueKey('containers_empty'),
+                                  );
+                                }
+
+                                return Column(
+                                  key: const ValueKey('containers_data'),
+                                  children: [
+                                    if (result.errors.isNotEmpty) ...[
+                                      _PartialErrorBanner(
+                                        errors: result.errors,
+                                      ),
+                                      const Gap(12),
+                                    ],
+                                    for (
+                                      var i = 0;
+                                      i < filtered.length;
+                                      i++
+                                    ) ...[
+                                      _intro.wrap(
+                                        i,
+                                        id:
+                                            '${filtered[i].serverId}/'
+                                            '${filtered[i].container.id ?? filtered[i].container.name}',
+                                        SelectionHighlight(
+                                          selected:
+                                              widget.selectedId ==
+                                              '${filtered[i].serverId}/${filtered[i].container.id ?? filtered[i].container.name}',
+                                          child: ContainerCard(
+                                            item: filtered[i],
+                                            onTap: () {
+                                              final containerKey =
+                                                  filtered[i].container.id ??
+                                                  filtered[i].container.name;
+                                              context.openDetail(
+                                                '${AppRoutes.containers}/${filtered[i].serverId}/${Uri.encodeComponent(containerKey)}',
+                                                extra: filtered[i],
+                                              );
+                                            },
+                                            onAction: (action) => unawaited(
+                                              _handleAction(
+                                                context,
+                                                ref,
+                                                filtered[i],
+                                                action,
+                                              ),
                                             ),
                                           ),
                                         ),
                                       ),
-                                    ),
-                                    const Gap(12),
+                                      const Gap(12),
+                                    ],
+                                    const SizedBox(height: 12),
                                   ],
-                                  const SizedBox(height: 12),
-                                ],
-                              );
-                            },
-                            loading: () => const Padding(
-                              key: ValueKey('containers_loading'),
-                              padding: EdgeInsets.only(top: 16),
-                              child: _ContainersSkeletonBlock(),
-                            ),
-                            error: (error, stack) => ErrorStateView.fromError(
-                              key: const ValueKey('containers_error'),
-                              title: 'Failed to load containers',
-                              error: error,
-                              onRetry: () => ref.invalidate(containersProvider),
+                                );
+                              },
+                              loading: () => const Padding(
+                                key: ValueKey('containers_loading'),
+                                padding: EdgeInsets.only(top: 16),
+                                child: _ContainersSkeletonBlock(),
+                              ),
+                              error: (error, stack) => ErrorStateView.fromError(
+                                key: const ValueKey('containers_error'),
+                                title: 'Failed to load containers',
+                                error: error,
+                                onRetry: () =>
+                                    ref.invalidate(containersProvider),
+                              ),
                             ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
-                  ActionBusyOverlay(busy: actionsState.isLoading),
-                ],
+                    ActionBusyOverlay(busy: actionsState.isLoading),
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

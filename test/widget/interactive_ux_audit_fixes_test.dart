@@ -345,8 +345,8 @@ void main() {
     );
 
     final outer = tester
-        .widget<NestedScrollView>(find.byType(NestedScrollView))
-        .controller!;
+        .state<NestedScrollViewState>(find.byType(NestedScrollView))
+        .outerController;
 
     // Switch to B, then scroll the header partially away.
     await tester.tap(find.text('B'));
