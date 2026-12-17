@@ -5,6 +5,7 @@ import 'package:komodo_go/core/theme/app_tokens.dart';
 import 'package:komodo_go/core/ui/app_motion.dart';
 import 'package:komodo_go/core/widgets/detail/detail_action_bar.dart';
 import 'package:komodo_go/core/widgets/detail/detail_pills.dart';
+import 'package:komodo_go/core/widgets/layout/list_detail_layout.dart';
 import 'package:komodo_go/core/widgets/surfaces/app_card_surface.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -87,6 +88,11 @@ class ResourceCard extends StatelessWidget {
     this.menuBuilder,
     this.onTap,
     this.menuKey,
+    this.selectionMode = false,
+    this.selected = false,
+    this.selectionEnabled = true,
+    this.onSelectionChanged,
+    this.onDisabledTap,
   });
 
   final String title;
@@ -108,10 +114,19 @@ class ResourceCard extends StatelessWidget {
   final VoidCallback? onTap;
   final Key? menuKey;
 
+  /// When true, renders a leading checkbox, hides the action menu, and turns
+  /// card taps into selection toggles.
+  final bool selectionMode;
+  final bool selected;
+  final bool selectionEnabled;
+  final ValueChanged<bool>? onSelectionChanged;
+  final VoidCallback? onDisabledTap;
+
   static const double _accentWidth = 4;
 
   bool get _hasMenu =>
-      menuBuilder != null || menu.any((g) => g.items.isNotEmpty);
+      !selectionMode &&
+      (menuBuilder != null || menu.any((g) => g.items.isNotEmpty));
 
   List<DetailActionGroup> _resolveMenu() => menuBuilder?.call() ?? menu;
 
@@ -125,9 +140,19 @@ class ResourceCard extends StatelessWidget {
     final subtitle = this.subtitle;
     final showAccent = status?.showsAccent ?? false;
 
+    final effectiveOnTap = selectionMode
+        ? (selectionEnabled
+              ? () {
+                  unawaited(HapticFeedback.selectionClick());
+                  onSelectionChanged?.call(!selected);
+                }
+              : onDisabledTap)
+        : onTap;
+
+    final bodyLeftInset = selectionMode ? AppSpacing.sm : 0.0;
     final content = Padding(
       padding: EdgeInsets.fromLTRB(
-        AppSpacing.lg,
+        selectionMode ? AppSpacing.sm : AppSpacing.lg,
         AppSpacing.md,
         _hasMenu ? AppSpacing.xs : AppSpacing.lg,
         AppSpacing.md,
@@ -137,6 +162,17 @@ class ResourceCard extends StatelessWidget {
         children: [
           Row(
             children: [
+              if (selectionMode)
+                Checkbox(
+                  value: selected,
+                  visualDensity: VisualDensity.compact,
+                  onChanged: selectionEnabled
+                      ? (value) {
+                          unawaited(HapticFeedback.selectionClick());
+                          onSelectionChanged?.call(value ?? false);
+                        }
+                      : null,
+                ),
               Expanded(
                 child: Text(
                   title,
@@ -168,7 +204,8 @@ class ResourceCard extends StatelessWidget {
           ),
           if (subtitle != null && subtitle.isNotEmpty)
             Padding(
-              padding: const EdgeInsets.only(
+              padding: EdgeInsets.only(
+                left: bodyLeftInset,
                 top: AppSpacing.xxs,
                 right: AppSpacing.md,
               ),
@@ -183,7 +220,8 @@ class ResourceCard extends StatelessWidget {
             ),
           if (meta.isNotEmpty)
             Padding(
-              padding: const EdgeInsets.only(
+              padding: EdgeInsets.only(
+                left: bodyLeftInset,
                 top: AppSpacing.md,
                 right: AppSpacing.md,
               ),
@@ -198,7 +236,8 @@ class ResourceCard extends StatelessWidget {
             ),
           if (pills.isNotEmpty)
             Padding(
-              padding: const EdgeInsets.only(
+              padding: EdgeInsets.only(
+                left: bodyLeftInset,
                 top: AppSpacing.md,
                 right: AppSpacing.md,
               ),
@@ -210,7 +249,8 @@ class ResourceCard extends StatelessWidget {
             ),
           if (bottom != null)
             Padding(
-              padding: const EdgeInsets.only(
+              padding: EdgeInsets.only(
+                left: bodyLeftInset,
                 top: AppSpacing.md,
                 right: AppSpacing.md,
               ),
@@ -220,52 +260,60 @@ class ResourceCard extends StatelessWidget {
       ),
     );
 
-    return RepaintBoundary(
-      child: AppPressable(
-        enabled: onTap != null,
-        child: AppCardSurface(
-          padding: EdgeInsets.zero,
-          child: GestureDetector(
-            onLongPressStart: _hasMenu
-                ? (details) {
-                    unawaited(HapticFeedback.selectionClick());
-                    unawaited(
-                      showDetailActionMenu(
-                        context,
-                        groups: _resolveMenu(),
-                        position: details.globalPosition,
-                      ),
-                    );
-                  }
-                : null,
-            child: Material(
-              color: Colors.transparent,
-              borderRadius: radius,
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                onTap: onTap,
-                borderRadius: radius,
-                child: Stack(
-                  children: [
-                    SizedBox(width: double.infinity, child: content),
-                    if (showAccent && status != null)
-                      Positioned(
-                        left: 0,
-                        top: 0,
-                        bottom: 0,
-                        width: _accentWidth,
-                        // Clipped by the card's rounded Material shape.
-                        child: ColoredBox(
-                          key: const ValueKey('resource_card_accent'),
-                          color: status.accentColor(scheme),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
+    final bodyContent = selectionMode && !selectionEnabled
+        ? Opacity(opacity: 0.65, child: content)
+        : content;
+
+    final cardSurface = AppCardSurface(
+      padding: EdgeInsets.zero,
+      child: GestureDetector(
+        onLongPressStart: _hasMenu
+            ? (details) {
+                unawaited(HapticFeedback.selectionClick());
+                unawaited(
+                  showDetailActionMenu(
+                    context,
+                    groups: _resolveMenu(),
+                    position: details.globalPosition,
+                  ),
+                );
+              }
+            : null,
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: radius,
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: effectiveOnTap,
+            borderRadius: radius,
+            child: Stack(
+              children: [
+                SizedBox(width: double.infinity, child: bodyContent),
+                if (showAccent && status != null)
+                  Positioned(
+                    left: 0,
+                    top: 0,
+                    bottom: 0,
+                    width: _accentWidth,
+                    // Clipped by the card's rounded Material shape.
+                    child: ColoredBox(
+                      key: const ValueKey('resource_card_accent'),
+                      color: status.accentColor(scheme),
+                    ),
+                  ),
+              ],
             ),
           ),
         ),
+      ),
+    );
+
+    return RepaintBoundary(
+      child: AppPressable(
+        enabled: effectiveOnTap != null,
+        child: selectionMode
+            ? SelectionHighlight(selected: selected, child: cardSurface)
+            : cardSurface,
       ),
     );
   }

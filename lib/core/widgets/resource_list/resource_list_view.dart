@@ -164,10 +164,29 @@ class _ResourceListViewState<T> extends ConsumerState<ResourceListView<T>>
       stateLabelOf: config.stateLabelOf,
       serverNameOf: config.serverNameOf,
     );
+    bool matchesTemplate(T item) {
+      final isTemplate = config.isTemplate(item);
+      return switch (templateFilter) {
+        TemplateFilter.exclude => !isTemplate,
+        TemplateFilter.include => true,
+        TemplateFilter.only => isTemplate,
+      };
+    }
+
+    final toggleCounts = <int?>[
+      for (final filter in config.extraFilters)
+        if (filter.showCount)
+          items
+              .where((item) => matchesTemplate(item) && filter.matches(item))
+              .length
+        else
+          null,
+    ];
     return _derived = _Derived<T>(
       kind: config.kind,
       derivationKey: config.derivationKey,
       toggleStates: toggleStates,
+      toggleCounts: toggleCounts,
       items: items,
       query: query,
       selectedTags: selectedTags,
@@ -262,50 +281,81 @@ class _ResourceListViewState<T> extends ConsumerState<ResourceListView<T>>
     }
 
     final panelCollapsed = !_isSearchVisible || !_areFiltersExpanded;
+    final filterToggleButton = ResourceFilterToggleButton(
+      visible: _isSearchVisible,
+      activeCount: activeFilterCount,
+      onPressed: () {
+        setState(() => _isSearchVisible = !_isSearchVisible);
+        if (_isSearchVisible) {
+          if (_scrollController.hasClients && _scrollController.offset > 0) {
+            unawaited(AppMotion.animateOrJump(_scrollController, 0, context));
+          }
+          Future<void>.delayed(const Duration(milliseconds: 50), () {
+            if (context.mounted) _searchFocusNode.requestFocus();
+          });
+        } else {
+          FocusManager.instance.primaryFocus?.unfocus();
+        }
+      },
+    );
+    final customAppBar = config.appBarBuilder?.call(
+      context,
+      ref,
+      loadedItems,
+      derived.filtered,
+      filterToggleButton,
+    );
+    final extraMenuActions =
+        config.extraMenuActions?.call(
+          context,
+          ref,
+          loadedItems,
+          derived.filtered,
+        ) ??
+        const <ResourceListMenuAction>[];
+    final listHeader = itemsAsync.hasValue
+        ? config.listHeaderBuilder?.call(
+            context,
+            ref,
+            loadedItems,
+            derived.filtered,
+          )
+        : null;
+    final bottomBar = config.bottomBarBuilder?.call(
+      context,
+      ref,
+      loadedItems,
+      derived.filtered,
+    );
 
     return Scaffold(
-      appBar: MainAppBar(
-        title: config.title,
-        icon: config.icon,
-        markColor: config.markColor,
-        markUseGradient: true,
-        centerTitle: true,
-        actions: [
-          ResourceFilterToggleButton(
-            visible: _isSearchVisible,
-            activeCount: activeFilterCount,
-            onPressed: () {
-              setState(() => _isSearchVisible = !_isSearchVisible);
-              if (_isSearchVisible) {
-                if (_scrollController.hasClients &&
-                    _scrollController.offset > 0) {
-                  unawaited(
-                    AppMotion.animateOrJump(_scrollController, 0, context),
-                  );
-                }
-                Future<void>.delayed(const Duration(milliseconds: 50), () {
-                  if (context.mounted) _searchFocusNode.requestFocus();
-                });
-              } else {
-                FocusManager.instance.primaryFocus?.unfocus();
-              }
-            },
+      appBar:
+          customAppBar ??
+          MainAppBar(
+            title: config.title,
+            icon: config.icon,
+            markColor: config.markColor,
+            markUseGradient: true,
+            centerTitle: true,
+            actions: [
+              filterToggleButton,
+              ResourceListActionsMenu(
+                kind: config.kind,
+                items: config.batchItemOf == null
+                    ? const []
+                    : loadedItems.map(config.batchItemOf!).toList(),
+                extraActions: extraMenuActions,
+                onCreate: config.onCreate == null
+                    ? null
+                    : () => config.onCreate!(context),
+                onRefresh: () => config.refreshList(ref),
+                onBatchCompleted: config.batchItemOf == null
+                    ? null
+                    : () => config.invalidateList(ref),
+              ),
+            ],
           ),
-          ResourceListActionsMenu(
-            kind: config.kind,
-            items: config.batchItemOf == null
-                ? const []
-                : loadedItems.map(config.batchItemOf!).toList(),
-            onCreate: config.onCreate == null
-                ? null
-                : () => config.onCreate!(context),
-            onRefresh: () => config.refreshList(ref),
-            onBatchCompleted: config.batchItemOf == null
-                ? null
-                : () => config.invalidateList(ref),
-          ),
-        ],
-      ),
+      bottomNavigationBar: bottomBar,
       body: Stack(
         children: [
           RefreshIndicator(
@@ -385,6 +435,7 @@ class _ResourceListViewState<T> extends ConsumerState<ResourceListView<T>>
                                               icon: config.extraFilters[i].icon,
                                               label:
                                                   config.extraFilters[i].label,
+                                              count: derived.toggleCounts[i],
                                               selected: toggleStates[i],
                                               onSelected: (value) => config
                                                   .extraFilters[i]
@@ -505,6 +556,11 @@ class _ResourceListViewState<T> extends ConsumerState<ResourceListView<T>>
                     bannerPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
                   ),
                 ),
+                if (listHeader != null)
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                    sliver: SliverToBoxAdapter(child: listHeader),
+                  ),
                 ...itemsAsync.when(
                   skipLoadingOnRefresh: true,
                   skipLoadingOnReload: true,
@@ -949,6 +1005,7 @@ class _Derived<T> {
     required this.kind,
     required this.derivationKey,
     required this.toggleStates,
+    required this.toggleCounts,
     required this.items,
     required this.query,
     required this.selectedTags,
@@ -968,6 +1025,7 @@ class _Derived<T> {
   final ResourceKind kind;
   final Object? derivationKey;
   final List<bool> toggleStates;
+  final List<int?> toggleCounts;
   final List<T> items;
   final String query;
   final Set<String> selectedTags;

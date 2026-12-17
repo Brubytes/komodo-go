@@ -5,6 +5,7 @@ import 'package:komodo_go/core/ui/app_motion.dart';
 import 'package:komodo_go/shared/resources/data/resource_batch_repository.dart';
 import 'package:komodo_go/shared/resources/models/resource_batch.dart';
 import 'package:komodo_go/shared/resources/models/resource_kind.dart';
+import 'package:komodo_go/shared/resources/models/resource_list_config.dart';
 import 'package:material_ui/material_ui.dart';
 
 Future<void> showResourceBatchSheet(
@@ -32,6 +33,7 @@ class ResourceListActionsMenu extends StatelessWidget {
     required this.kind,
     required this.onRefresh,
     this.items = const [],
+    this.extraActions = const [],
     this.onCreate,
     this.onBatchCompleted,
     super.key,
@@ -39,16 +41,23 @@ class ResourceListActionsMenu extends StatelessWidget {
 
   final ResourceKind kind;
   final List<ResourceBatchItem> items;
+  final List<ResourceListMenuAction> extraActions;
   final Future<void> Function() onRefresh;
   final VoidCallback? onCreate;
   final VoidCallback? onBatchCompleted;
 
   @override
-  Widget build(BuildContext context) => PopupMenuButton<_ResourceListAction>(
+  Widget build(BuildContext context) => PopupMenuButton<Object>(
     key: ValueKey('resource_operations_${kind.name}'),
     tooltip: 'More actions',
     icon: const Icon(Icons.more_vert),
     onSelected: (action) async {
+      if (action is int) {
+        if (action >= 0 && action < extraActions.length) {
+          extraActions[action].onSelected();
+        }
+        return;
+      }
       switch (action) {
         case _ResourceListAction.refresh:
           await onRefresh();
@@ -64,7 +73,7 @@ class ResourceListActionsMenu extends StatelessWidget {
       }
     },
     itemBuilder: (context) => [
-      const PopupMenuItem(
+      const PopupMenuItem<Object>(
         value: _ResourceListAction.refresh,
         child: ListTile(
           contentPadding: EdgeInsets.zero,
@@ -73,7 +82,7 @@ class ResourceListActionsMenu extends StatelessWidget {
         ),
       ),
       if (onCreate != null)
-        PopupMenuItem(
+        PopupMenuItem<Object>(
           value: _ResourceListAction.create,
           child: ListTile(
             contentPadding: EdgeInsets.zero,
@@ -81,8 +90,21 @@ class ResourceListActionsMenu extends StatelessWidget {
             title: Text('Create ${kind.singularLabel}'),
           ),
         ),
+      if (extraActions.isNotEmpty) const PopupMenuDivider(),
+      for (var i = 0; i < extraActions.length; i++)
+        PopupMenuItem<Object>(
+          key: extraActions[i].key,
+          value: i,
+          enabled: extraActions[i].enabled,
+          child: ListTile(
+            contentPadding: EdgeInsets.zero,
+            enabled: extraActions[i].enabled,
+            leading: Icon(extraActions[i].icon),
+            title: Text(extraActions[i].label),
+          ),
+        ),
       if (onBatchCompleted != null && kind.batchActions.isNotEmpty)
-        PopupMenuItem(
+        PopupMenuItem<Object>(
           value: _ResourceListAction.batch,
           enabled: items.isNotEmpty,
           child: const ListTile(

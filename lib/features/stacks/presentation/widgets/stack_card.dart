@@ -14,6 +14,11 @@ class StackCard extends StatelessWidget {
     required this.displayTags,
     this.onTap,
     this.onAction,
+    this.selectionMode = false,
+    this.selected = false,
+    this.selectionEnabled = true,
+    this.onSelectionChanged,
+    this.onDisabledTap,
     super.key,
   });
 
@@ -22,6 +27,11 @@ class StackCard extends StatelessWidget {
   final List<String> displayTags;
   final VoidCallback? onTap;
   final void Function(StackAction action)? onAction;
+  final bool selectionMode;
+  final bool selected;
+  final bool selectionEnabled;
+  final ValueChanged<bool>? onSelectionChanged;
+  final VoidCallback? onDisabledTap;
 
   @override
   Widget build(BuildContext context) {
@@ -52,6 +62,11 @@ class StackCard extends StatelessWidget {
           ? null
           : () => stackMenuGroups(stack.info.state, onAction),
       onTap: onTap,
+      selectionMode: selectionMode,
+      selected: selected,
+      selectionEnabled: selectionEnabled,
+      onSelectionChanged: onSelectionChanged,
+      onDisabledTap: onDisabledTap,
     );
   }
 }
