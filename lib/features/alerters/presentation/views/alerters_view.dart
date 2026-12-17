@@ -47,60 +47,63 @@ class _AlertersViewState extends ConsumerState<AlertersView> {
     final alertersAsync = ref.watch(alertersProvider);
     final actionsState = ref.watch(alerterActionsProvider);
 
-    return Scaffold(
-      appBar: MainAppBar(
-        title: 'Alerters',
-        icon: AppIcons.notifications,
-        centerTitle: true,
-        actions: [
-          IconButton(
-            key: const ValueKey('alerters_create_button'),
-            tooltip: 'Create alerter',
-            icon: const Icon(AppIcons.add),
-            onPressed: () =>
-                context.openDetail('${AppRoutes.komodoAlerters}/new'),
-          ),
-        ],
-      ),
-      body: Stack(
-        children: [
-          RefreshIndicator(
-            onRefresh: () => refreshProviders(ref, [alertersProvider.future]),
-            child: AsyncContent<List<AlerterListItem>>(
-              value: alertersAsync,
-              fill: true,
-              showProgress: false,
-              errorTitle: 'Failed to load alerters',
-              onRetry: () => ref.invalidate(alertersProvider),
-              skeletonBuilder: (_) => const _AlertersSkeletonList(),
-              builder: (context, items) {
-                if (items.isEmpty) return const _EmptyState();
-
-                return ListView.separated(
-                  controller: _scrollController,
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  padding: EdgeInsets.fromLTRB(
-                    16,
-                    16,
-                    16,
-                    16 + MediaQuery.paddingOf(context).bottom,
-                  ),
-                  itemCount: items.length,
-                  separatorBuilder: (_, _) => const Gap(12),
-                  itemBuilder: (context, index) => _intro.wrap(
-                    index,
-                    SelectionHighlight(
-                      selected: items[index].id == widget.selectedId,
-                      child: _AlerterTile(item: items[index]),
-                    ),
-                    id: items[index].id,
-                  ),
-                );
-              },
+    return PrimaryScrollController(
+      controller: _scrollController,
+      child: Scaffold(
+        appBar: MainAppBar(
+          title: 'Alerters',
+          icon: AppIcons.notifications,
+          centerTitle: true,
+          actions: [
+            IconButton(
+              key: const ValueKey('alerters_create_button'),
+              tooltip: 'Create alerter',
+              icon: const Icon(AppIcons.add),
+              onPressed: () =>
+                  context.openDetail('${AppRoutes.komodoAlerters}/new'),
             ),
-          ),
-          ActionBusyOverlay(busy: actionsState.isLoading),
-        ],
+          ],
+        ),
+        body: Stack(
+          children: [
+            RefreshIndicator(
+              onRefresh: () => refreshProviders(ref, [alertersProvider.future]),
+              child: AsyncContent<List<AlerterListItem>>(
+                value: alertersAsync,
+                fill: true,
+                showProgress: false,
+                errorTitle: 'Failed to load alerters',
+                onRetry: () => ref.invalidate(alertersProvider),
+                skeletonBuilder: (_) => const _AlertersSkeletonList(),
+                builder: (context, items) {
+                  if (items.isEmpty) return const _EmptyState();
+
+                  return ListView.separated(
+                    controller: _scrollController,
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: EdgeInsets.fromLTRB(
+                      16,
+                      16,
+                      16,
+                      16 + MediaQuery.paddingOf(context).bottom,
+                    ),
+                    itemCount: items.length,
+                    separatorBuilder: (_, _) => const Gap(12),
+                    itemBuilder: (context, index) => _intro.wrap(
+                      index,
+                      SelectionHighlight(
+                        selected: items[index].id == widget.selectedId,
+                        child: _AlerterTile(item: items[index]),
+                      ),
+                      id: items[index].id,
+                    ),
+                  );
+                },
+              ),
+            ),
+            ActionBusyOverlay(busy: actionsState.isLoading),
+          ],
+        ),
       ),
     );
   }
@@ -426,6 +429,7 @@ class _EmptyState extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return ListView(
+      primary: false,
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.all(24),
       children: [

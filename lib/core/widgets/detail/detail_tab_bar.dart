@@ -26,14 +26,18 @@ PreferredSizeWidget buildDetailTabBar({
   // index on pointer-down to detect a re-tap reliably.
   int? indexAtPointerDown;
   ValueChanged<int>? resolvedOnTap;
-  if (onTap != null || outerScrollController != null) {
+  if (onTap != null ||
+      outerScrollController != null ||
+      nestedScrollKey != null) {
     resolvedOnTap = (index) {
       final reselected = indexAtPointerDown == index;
       indexAtPointerDown = null;
       onTap?.call(index);
       if (!reselected) return;
 
-      final scrollController = outerScrollController;
+      final scrollController =
+          outerScrollController ??
+          nestedScrollKey?.currentState?.outerController;
       if (scrollController == null || !scrollController.hasClients) return;
       if (scrollController.offset <= 0.5) return;
       unawaited(AppMotion.animateOrJump(scrollController, 0, context));

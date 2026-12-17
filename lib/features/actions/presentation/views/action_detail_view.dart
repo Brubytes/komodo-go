@@ -52,7 +52,6 @@ class _ActionDetailViewState extends ConsumerState<ActionDetailView>
         SingleTickerProviderStateMixin,
         DetailDirtySnackBarMixin<ActionDetailView> {
   late final TabController _tabController;
-  final _outerScrollController = ScrollController();
   final _nestedScrollKey = GlobalKey<NestedScrollViewState>();
   CodeEditorController? _fileContentsController;
   final _configEditorKey = GlobalKey<ActionConfigEditorContentState>();
@@ -86,7 +85,6 @@ class _ActionDetailViewState extends ConsumerState<ActionDetailView>
     _fileContentsController?.dispose();
     _fileContentsController = null;
     _tabController.dispose();
-    _outerScrollController.dispose();
     super.dispose();
   }
 
@@ -143,7 +141,6 @@ class _ActionDetailViewState extends ConsumerState<ActionDetailView>
         children: [
           NestedScrollView(
             key: _nestedScrollKey,
-            controller: _outerScrollController,
             headerSliverBuilder: (context, innerBoxIsScrolled) {
               return [
                 SliverToBoxAdapter(
@@ -237,7 +234,6 @@ class _ActionDetailViewState extends ConsumerState<ActionDetailView>
                       tabBar: buildDetailTabBar(
                         context: context,
                         controller: _tabController,
-                        outerScrollController: _outerScrollController,
                         nestedScrollKey: _nestedScrollKey,
                         tabs: const [
                           Tab(

@@ -328,60 +328,73 @@ class _ResourceListViewState<T> extends ConsumerState<ResourceListView<T>>
       derived.filtered,
     );
 
-    return Scaffold(
-      appBar:
-          customAppBar ??
-          MainAppBar(
-            title: config.title,
-            icon: config.icon,
-            markColor: config.markColor,
-            markUseGradient: true,
-            centerTitle: true,
-            actions: [
-              filterToggleButton,
-              ResourceListActionsMenu(
-                kind: config.kind,
-                items: config.batchItemOf == null
-                    ? const []
-                    : loadedItems.map(config.batchItemOf!).toList(),
-                extraActions: extraMenuActions,
-                onCreate: config.onCreate == null
-                    ? null
-                    : () => config.onCreate!(context),
-                onRefresh: () => config.refreshList(ref),
-                onBatchCompleted: config.batchItemOf == null
-                    ? null
-                    : () => config.invalidateList(ref),
-              ),
-            ],
-          ),
-      bottomNavigationBar: bottomBar,
-      body: Stack(
-        children: [
-          RefreshIndicator(
-            onRefresh: pullRefresh,
-            child: CustomScrollView(
-              controller: _scrollController,
-              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-              physics: const AlwaysScrollableScrollPhysics(),
-              slivers: [
-                SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-                  sliver: SliverToBoxAdapter(
-                    child: Column(
-                      children: [
-                        AppSwitcher(
-                          child: _isSearchVisible
-                              ? Column(
-                                  key: const ValueKey(
-                                    'resource_search_and_filters',
-                                  ),
-                                  children: [
-                                    _SearchField(
-                                      fieldKey: config.searchFieldKey,
-                                      focusNode: _searchFocusNode,
-                                      controller: _searchController,
-                                      onChanged: (value) =>
+    return PrimaryScrollController(
+      controller: _scrollController,
+      child: Scaffold(
+        appBar:
+            customAppBar ??
+            MainAppBar(
+              title: config.title,
+              icon: config.icon,
+              markColor: config.markColor,
+              markUseGradient: true,
+              centerTitle: true,
+              actions: [
+                filterToggleButton,
+                ResourceListActionsMenu(
+                  kind: config.kind,
+                  items: config.batchItemOf == null
+                      ? const []
+                      : loadedItems.map(config.batchItemOf!).toList(),
+                  extraActions: extraMenuActions,
+                  onCreate: config.onCreate == null
+                      ? null
+                      : () => config.onCreate!(context),
+                  onRefresh: () => config.refreshList(ref),
+                  onBatchCompleted: config.batchItemOf == null
+                      ? null
+                      : () => config.invalidateList(ref),
+                ),
+              ],
+            ),
+        bottomNavigationBar: bottomBar,
+        body: Stack(
+          children: [
+            RefreshIndicator(
+              onRefresh: pullRefresh,
+              child: CustomScrollView(
+                controller: _scrollController,
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                physics: const AlwaysScrollableScrollPhysics(),
+                slivers: [
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                    sliver: SliverToBoxAdapter(
+                      child: Column(
+                        children: [
+                          AppSwitcher(
+                            child: _isSearchVisible
+                                ? Column(
+                                    key: const ValueKey(
+                                      'resource_search_and_filters',
+                                    ),
+                                    children: [
+                                      _SearchField(
+                                        fieldKey: config.searchFieldKey,
+                                        focusNode: _searchFocusNode,
+                                        controller: _searchController,
+                                        onChanged: (value) =>
+                                            ref
+                                                    .read(
+                                                      resourceSearchQueryProvider(
+                                                        config.kind,
+                                                      ).notifier,
+                                                    )
+                                                    .query =
+                                                value,
+                                        onClear: () {
+                                          _searchController.clear();
                                           ref
                                                   .read(
                                                     resourceSearchQueryProvider(
@@ -389,309 +402,302 @@ class _ResourceListViewState<T> extends ConsumerState<ResourceListView<T>>
                                                     ).notifier,
                                                   )
                                                   .query =
-                                              value,
-                                      onClear: () {
-                                        _searchController.clear();
-                                        ref
-                                                .read(
-                                                  resourceSearchQueryProvider(
-                                                    config.kind,
-                                                  ).notifier,
-                                                )
-                                                .query =
-                                            '';
-                                      },
-                                    ),
-                                    const Gap(10),
-                                    ResourceFilterDisclosure(
-                                      expanded: _areFiltersExpanded,
-                                      activeFilterCount: activeFilterCount,
-                                      onExpansionChanged: (value) {
-                                        if (value) {
-                                          FocusManager.instance.primaryFocus
-                                              ?.unfocus();
-                                        }
-                                        setState(
-                                          () => _areFiltersExpanded = value,
-                                        );
-                                      },
-                                      child: _FiltersPanel(
-                                        listId: listId,
-                                        stateOptions: stateOptions,
-                                        serverOptions: serverOptions,
-                                        supportsRecentlyUpdated:
-                                            config.updatedAtOf != null,
-                                        resourceName: config.resourceName,
-                                        toggleChips: [
-                                          for (
-                                            var i = 0;
-                                            i < config.extraFilters.length;
-                                            i++
-                                          )
-                                            AppFilterChip(
-                                              key: ValueKey(
-                                                'resource_toggle_filter_$i',
-                                              ),
-                                              icon: config.extraFilters[i].icon,
-                                              label:
-                                                  config.extraFilters[i].label,
-                                              count: derived.toggleCounts[i],
-                                              selected: toggleStates[i],
-                                              onSelected: (value) => config
-                                                  .extraFilters[i]
-                                                  .setEnabled(
-                                                    ref,
-                                                    enabled: value,
-                                                  ),
-                                            ),
-                                        ],
-                                        templateFilter: templateFilter,
-                                        selectedTags: selectedTags,
-                                        availableTags: availableTags,
-                                        onTemplateFilterChanged: (value) =>
-                                            ref
-                                                    .read(
-                                                      resourceTemplateFilterStateProvider(
-                                                        config.kind,
-                                                      ).notifier,
-                                                    )
-                                                    .value =
-                                                value,
-                                        onSelectTags: (value) =>
-                                            ref
-                                                    .read(
-                                                      resourceTagFilterProvider(
-                                                        config.kind,
-                                                      ).notifier,
-                                                    )
-                                                    .selected =
-                                                value,
-                                        onClearTags: () => ref
-                                            .read(
-                                              resourceTagFilterProvider(
-                                                config.kind,
-                                              ).notifier,
-                                            )
-                                            .clear(),
+                                              '';
+                                        },
                                       ),
+                                      const Gap(10),
+                                      ResourceFilterDisclosure(
+                                        expanded: _areFiltersExpanded,
+                                        activeFilterCount: activeFilterCount,
+                                        onExpansionChanged: (value) {
+                                          if (value) {
+                                            FocusManager.instance.primaryFocus
+                                                ?.unfocus();
+                                          }
+                                          setState(
+                                            () => _areFiltersExpanded = value,
+                                          );
+                                        },
+                                        child: _FiltersPanel(
+                                          listId: listId,
+                                          stateOptions: stateOptions,
+                                          serverOptions: serverOptions,
+                                          supportsRecentlyUpdated:
+                                              config.updatedAtOf != null,
+                                          resourceName: config.resourceName,
+                                          toggleChips: [
+                                            for (
+                                              var i = 0;
+                                              i < config.extraFilters.length;
+                                              i++
+                                            )
+                                              AppFilterChip(
+                                                key: ValueKey(
+                                                  'resource_toggle_filter_$i',
+                                                ),
+                                                icon:
+                                                    config.extraFilters[i].icon,
+                                                label: config
+                                                    .extraFilters[i]
+                                                    .label,
+                                                count: derived.toggleCounts[i],
+                                                selected: toggleStates[i],
+                                                onSelected: (value) => config
+                                                    .extraFilters[i]
+                                                    .setEnabled(
+                                                      ref,
+                                                      enabled: value,
+                                                    ),
+                                              ),
+                                          ],
+                                          templateFilter: templateFilter,
+                                          selectedTags: selectedTags,
+                                          availableTags: availableTags,
+                                          onTemplateFilterChanged: (value) =>
+                                              ref
+                                                      .read(
+                                                        resourceTemplateFilterStateProvider(
+                                                          config.kind,
+                                                        ).notifier,
+                                                      )
+                                                      .value =
+                                                  value,
+                                          onSelectTags: (value) =>
+                                              ref
+                                                      .read(
+                                                        resourceTagFilterProvider(
+                                                          config.kind,
+                                                        ).notifier,
+                                                      )
+                                                      .selected =
+                                                  value,
+                                          onClearTags: () => ref
+                                              .read(
+                                                resourceTagFilterProvider(
+                                                  config.kind,
+                                                ).notifier,
+                                              )
+                                              .clear(),
+                                        ),
+                                      ),
+                                    ],
+                                  )
+                                : const SizedBox.shrink(),
+                          ),
+                          if (activeFilterCount > 0 &&
+                              panelCollapsed &&
+                              (!_isSearchVisible ||
+                                  activeFilterCount >
+                                      (searchQuery.trim().isNotEmpty
+                                          ? 1
+                                          : 0))) ...[
+                            const Gap(8),
+                            ResourceActiveFilterChips(
+                              listId: listId,
+                              onClearAll: clearAllFilters,
+                              extraChips: [
+                                if (!_isSearchVisible &&
+                                    searchQuery.trim().isNotEmpty)
+                                  ActiveFilterChip(
+                                    label: 'Search: ${searchQuery.trim()}',
+                                    onRemove: () {
+                                      _searchController.clear();
+                                      ref
+                                              .read(
+                                                resourceSearchQueryProvider(
+                                                  config.kind,
+                                                ).notifier,
+                                              )
+                                              .query =
+                                          '';
+                                    },
+                                  ),
+                                for (var i = 0; i < toggleStates.length; i++)
+                                  if (toggleStates[i])
+                                    ActiveFilterChip(
+                                      label: config.extraFilters[i].activeLabel,
+                                      onRemove: () => config.extraFilters[i]
+                                          .setEnabled(ref, enabled: false),
                                     ),
-                                  ],
-                                )
-                              : const SizedBox.shrink(),
-                        ),
-                        if (activeFilterCount > 0 &&
-                            panelCollapsed &&
-                            (!_isSearchVisible ||
-                                activeFilterCount >
-                                    (searchQuery.trim().isNotEmpty
-                                        ? 1
-                                        : 0))) ...[
-                          const Gap(8),
-                          ResourceActiveFilterChips(
-                            listId: listId,
-                            onClearAll: clearAllFilters,
-                            extraChips: [
-                              if (!_isSearchVisible &&
-                                  searchQuery.trim().isNotEmpty)
-                                ActiveFilterChip(
-                                  label: 'Search: ${searchQuery.trim()}',
-                                  onRemove: () {
-                                    _searchController.clear();
-                                    ref
+                                for (final tag in selectedTags)
+                                  ActiveFilterChip(
+                                    label: 'Tag: ${tagNameById[tag] ?? tag}',
+                                    onRemove: () => ref
+                                        .read(
+                                          resourceTagFilterProvider(
+                                            config.kind,
+                                          ).notifier,
+                                        )
+                                        .toggle(tag),
+                                  ),
+                                if (templateFilter != TemplateFilter.exclude)
+                                  ActiveFilterChip(
+                                    label: templateFilter == TemplateFilter.only
+                                        ? 'Only templates'
+                                        : 'With templates',
+                                    onRemove: () =>
+                                        ref
                                             .read(
-                                              resourceSearchQueryProvider(
+                                              resourceTemplateFilterStateProvider(
                                                 config.kind,
                                               ).notifier,
                                             )
-                                            .query =
-                                        '';
-                                  },
-                                ),
-                              for (var i = 0; i < toggleStates.length; i++)
-                                if (toggleStates[i])
-                                  ActiveFilterChip(
-                                    label: config.extraFilters[i].activeLabel,
-                                    onRemove: () => config.extraFilters[i]
-                                        .setEnabled(ref, enabled: false),
+                                            .value = TemplateFilter
+                                            .exclude,
                                   ),
-                              for (final tag in selectedTags)
-                                ActiveFilterChip(
-                                  label: 'Tag: ${tagNameById[tag] ?? tag}',
-                                  onRemove: () => ref
-                                      .read(
-                                        resourceTagFilterProvider(
-                                          config.kind,
-                                        ).notifier,
-                                      )
-                                      .toggle(tag),
-                                ),
-                              if (templateFilter != TemplateFilter.exclude)
-                                ActiveFilterChip(
-                                  label: templateFilter == TemplateFilter.only
-                                      ? 'Only templates'
-                                      : 'With templates',
-                                  onRemove: () =>
-                                      ref
-                                          .read(
-                                            resourceTemplateFilterStateProvider(
-                                              config.kind,
-                                            ).notifier,
-                                          )
-                                          .value = TemplateFilter
-                                          .exclude,
-                                ),
-                            ],
-                          ),
+                              ],
+                            ),
+                          ],
+                          const Gap(12),
                         ],
-                        const Gap(12),
-                      ],
+                      ),
                     ),
                   ),
-                ),
-                SliverToBoxAdapter(
-                  child: RefreshStatusHeader(
-                    async: itemsAsync,
-                    pulling: isPulling,
-                    onRetry: refreshData,
-                    bannerPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                  SliverToBoxAdapter(
+                    child: RefreshStatusHeader(
+                      async: itemsAsync,
+                      pulling: isPulling,
+                      onRetry: refreshData,
+                      bannerPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                    ),
                   ),
-                ),
-                if (listHeader != null)
-                  SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                    sliver: SliverToBoxAdapter(child: listHeader),
-                  ),
-                ...itemsAsync.when(
-                  skipLoadingOnRefresh: true,
-                  skipLoadingOnReload: true,
-                  skipError: true,
-                  data: (items) {
-                    final filtered = derived.filtered;
-                    if (filtered.isEmpty) {
-                      final fade = _transition('empty');
-                      return [
-                        _SliverFadeIn(
-                          key: const ValueKey('resource_list_empty'),
-                          play: fade,
-                          sliver: SliverPadding(
-                            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                            sliver: SliverToBoxAdapter(
-                              child: _EmptyState(
-                                icon: config.icon,
-                                resourceName: config.resourceName,
-                                emptyHint: config.emptyStateHint,
-                                hasFilters:
-                                    hasActiveResourceFilters(
-                                      query: searchQuery,
-                                      selectedTags: selectedTags,
-                                      templateFilter: templateFilter,
-                                    ) ||
-                                    toggleStates.any((enabled) => enabled) ||
-                                    prefs.activeCount > 0,
-                                onClearFilters: clearAllFilters,
-                                tagOptions: availableTags,
-                                onSelectTags: (value) =>
-                                    ref
-                                            .read(
-                                              resourceTagFilterProvider(
-                                                config.kind,
-                                              ).notifier,
-                                            )
-                                            .selected =
-                                        value,
+                  if (listHeader != null)
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                      sliver: SliverToBoxAdapter(child: listHeader),
+                    ),
+                  ...itemsAsync.when(
+                    skipLoadingOnRefresh: true,
+                    skipLoadingOnReload: true,
+                    skipError: true,
+                    data: (items) {
+                      final filtered = derived.filtered;
+                      if (filtered.isEmpty) {
+                        final fade = _transition('empty');
+                        return [
+                          _SliverFadeIn(
+                            key: const ValueKey('resource_list_empty'),
+                            play: fade,
+                            sliver: SliverPadding(
+                              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                              sliver: SliverToBoxAdapter(
+                                child: _EmptyState(
+                                  icon: config.icon,
+                                  resourceName: config.resourceName,
+                                  emptyHint: config.emptyStateHint,
+                                  hasFilters:
+                                      hasActiveResourceFilters(
+                                        query: searchQuery,
+                                        selectedTags: selectedTags,
+                                        templateFilter: templateFilter,
+                                      ) ||
+                                      toggleStates.any((enabled) => enabled) ||
+                                      prefs.activeCount > 0,
+                                  onClearFilters: clearAllFilters,
+                                  tagOptions: availableTags,
+                                  onSelectTags: (value) =>
+                                      ref
+                                              .read(
+                                                resourceTagFilterProvider(
+                                                  config.kind,
+                                                ).notifier,
+                                              )
+                                              .selected =
+                                          value,
+                                ),
                               ),
                             ),
                           ),
+                        ];
+                      }
+
+                      _lastKind = 'data';
+                      return [
+                        SliverPadding(
+                          padding: EdgeInsets.fromLTRB(
+                            16,
+                            0,
+                            16,
+                            24 + MediaQuery.paddingOf(context).bottom,
+                          ),
+                          sliver: SliverList.builder(
+                            itemCount: filtered.length,
+                            itemBuilder: (context, i) {
+                              final item = filtered[i];
+                              final card = config.cardBuilder(
+                                context,
+                                ref,
+                                item,
+                                resourceDisplayTags(
+                                  config.tagsOf(item),
+                                  tagNameById,
+                                ),
+                              );
+                              final idOf = config.idOf;
+                              return KeyedSubtree(
+                                key: card.key == null
+                                    ? null
+                                    : ObjectKey(card.key),
+                                child: Padding(
+                                  padding: const EdgeInsets.only(bottom: 12),
+                                  child: _intro.wrap(
+                                    i,
+                                    SelectionHighlight(
+                                      selected:
+                                          widget.selectedId != null &&
+                                          idOf != null &&
+                                          idOf(item) == widget.selectedId,
+                                      child: card,
+                                    ),
+                                    id: card.key,
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
                         ),
                       ];
-                    }
-
-                    _lastKind = 'data';
-                    return [
-                      SliverPadding(
-                        padding: EdgeInsets.fromLTRB(
-                          16,
-                          0,
-                          16,
-                          24 + MediaQuery.paddingOf(context).bottom,
-                        ),
-                        sliver: SliverList.builder(
-                          itemCount: filtered.length,
-                          itemBuilder: (context, i) {
-                            final item = filtered[i];
-                            final card = config.cardBuilder(
-                              context,
-                              ref,
-                              item,
-                              resourceDisplayTags(
-                                config.tagsOf(item),
-                                tagNameById,
-                              ),
-                            );
-                            final idOf = config.idOf;
-                            return KeyedSubtree(
-                              key: card.key == null
-                                  ? null
-                                  : ObjectKey(card.key),
-                              child: Padding(
-                                padding: const EdgeInsets.only(bottom: 12),
-                                child: _intro.wrap(
-                                  i,
-                                  SelectionHighlight(
-                                    selected:
-                                        widget.selectedId != null &&
-                                        idOf != null &&
-                                        idOf(item) == widget.selectedId,
-                                    child: card,
-                                  ),
-                                  id: card.key,
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-                      ),
-                    ];
-                  },
-                  loading: () => [
-                    _SliverFadeIn(
-                      key: const ValueKey('resource_list_loading'),
-                      play: _transition('loading'),
-                      sliver: SliverPadding(
-                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                        sliver: SliverToBoxAdapter(
-                          child: _ResourceSkeletonList(
-                            title: config.skeletonTitle,
-                            subtitle: config.skeletonSubtitle,
-                            chipLeft: config.skeletonChipLeft,
-                            chipRight: config.skeletonChipRight,
+                    },
+                    loading: () => [
+                      _SliverFadeIn(
+                        key: const ValueKey('resource_list_loading'),
+                        play: _transition('loading'),
+                        sliver: SliverPadding(
+                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                          sliver: SliverToBoxAdapter(
+                            child: _ResourceSkeletonList(
+                              title: config.skeletonTitle,
+                              subtitle: config.skeletonSubtitle,
+                              chipLeft: config.skeletonChipLeft,
+                              chipRight: config.skeletonChipRight,
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                  ],
-                  error: (error, stack) => [
-                    _SliverFadeIn(
-                      key: const ValueKey('resource_list_error'),
-                      play: _transition('error'),
-                      sliver: SliverPadding(
-                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                        sliver: SliverToBoxAdapter(
-                          child: ErrorStateView.fromError(
-                            title: 'Failed to load ${config.resourceName}',
-                            error: error,
-                            onRetry: () => config.invalidateList(ref),
+                    ],
+                    error: (error, stack) => [
+                      _SliverFadeIn(
+                        key: const ValueKey('resource_list_error'),
+                        play: _transition('error'),
+                        sliver: SliverPadding(
+                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                          sliver: SliverToBoxAdapter(
+                            child: ErrorStateView.fromError(
+                              title: 'Failed to load ${config.resourceName}',
+                              error: error,
+                              onRetry: () => config.invalidateList(ref),
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                  ],
-                ),
-              ],
+                    ],
+                  ),
+                ],
+              ),
             ),
-          ),
-          ActionBusyOverlay(busy: actionsState.isLoading),
-        ],
+            ActionBusyOverlay(busy: actionsState.isLoading),
+          ],
+        ),
       ),
     );
   }

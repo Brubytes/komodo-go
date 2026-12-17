@@ -873,6 +873,7 @@ class _MainShellState extends ConsumerState<MainShell> {
           left: strip.left && !railInStrip,
           right: strip.right && !railInStrip,
           child: Scaffold(
+            primary: false,
             body: useRail
                 ? Row(
                     children: [

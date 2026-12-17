@@ -162,6 +162,7 @@ class AsyncContent<T> extends StatelessWidget {
       builder: (context, constraints) {
         final bounded = constraints.hasBoundedHeight;
         return SingleChildScrollView(
+          primary: false,
           physics: const AlwaysScrollableScrollPhysics(),
           child: ConstrainedBox(
             constraints: BoxConstraints(

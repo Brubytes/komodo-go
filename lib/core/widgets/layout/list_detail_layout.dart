@@ -262,7 +262,7 @@ class _RememberedScrollController extends ScrollController {
   _RememberedScrollController(this.id)
     : super(initialScrollOffset: ListScrollMemory.offsetOf(id)) {
     addListener(() {
-      if (hasClients) ListScrollMemory._offsets[id] = offset;
+      if (positions.length == 1) ListScrollMemory._offsets[id] = offset;
     });
   }
 
