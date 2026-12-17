@@ -3,6 +3,7 @@ import 'package:fpdart/fpdart.dart';
 import 'package:komodo_go/core/api/api_client.dart';
 import 'package:komodo_go/core/api/api_exception.dart';
 import 'package:komodo_go/core/api/komodo_api_capabilities.dart';
+import 'package:komodo_go/core/api/update_tracking.dart';
 import 'package:komodo_go/core/error/failures.dart';
 import 'package:komodo_go/features/stacks/data/repositories/stack_repository.dart';
 import 'package:komodo_go/shared/logs/server_log.dart';
@@ -211,6 +212,84 @@ void main() {
           });
           verifyNever(() => client.write(any()));
           verifyNever(() => client.read(any()));
+        },
+      );
+
+      test(
+        'deployStackAndWait polls the update and maps a failed deploy to Left',
+        () async {
+          when(() => client.execute(any())).thenAnswer(
+            (_) async => <String, dynamic>{
+              'id': 'upd-1',
+              'status': 'InProgress',
+              'success': false,
+            },
+          );
+          when(() => client.read(any())).thenAnswer(
+            (_) async => <String, dynamic>{
+              'id': 'upd-1',
+              'status': 'Complete',
+              'success': false,
+              'logs': [
+                {'stage': 'Compose Up', 'success': false, 'stderr': 'boom'},
+              ],
+            },
+          );
+
+          final result = await repository.deployStackAndWait(
+            'stack-1',
+            pollInterval: Duration.zero,
+          );
+
+          expect(result.isLeft(), isTrue);
+          final request = capturedExecute();
+          expect(request.type, 'DeployStack');
+          expect((request.params as Map)['stack'], 'stack-1');
+          final read =
+              verify(() => client.read(captureAny())).captured.single
+                  as RpcRequest<dynamic>;
+          expect(read.type, 'GetUpdate');
+          expect(read.params, {'id': 'upd-1'});
+        },
+      );
+
+      test(
+        'deployStackAndWait reports completed and timed-out deploys',
+        () async {
+          when(() => client.execute(any())).thenAnswer(
+            (_) async => <String, dynamic>{
+              'id': 'upd-1',
+              'status': 'Complete',
+              'success': true,
+            },
+          );
+          expect(
+            _rightOrFail(await repository.deployStackAndWait('stack-1')),
+            UpdateOutcome.completed,
+          );
+
+          when(() => client.execute(any())).thenAnswer(
+            (_) async => <String, dynamic>{
+              'id': 'upd-2',
+              'status': 'InProgress',
+            },
+          );
+          when(() => client.read(any())).thenAnswer(
+            (_) async => <String, dynamic>{
+              'id': 'upd-2',
+              'status': 'InProgress',
+            },
+          );
+          expect(
+            _rightOrFail(
+              await repository.deployStackAndWait(
+                'stack-1',
+                timeout: Duration.zero,
+                pollInterval: Duration.zero,
+              ),
+            ),
+            UpdateOutcome.started,
+          );
         },
       );
 

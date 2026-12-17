@@ -4,7 +4,7 @@ import 'package:komodo_go/shared/resources/models/resource_batch.dart';
 import 'package:komodo_go/shared/resources/models/resource_kind.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// A resource-specific on/off filter (e.g. "Pending updates") shown as a chip
+/// A resource-specific on/off filter (e.g. "Update available") shown as a chip
 /// in the filters panel and as a removable chip in the active-filters row.
 class ResourceToggleFilter<T> {
   const ResourceToggleFilter({
@@ -14,6 +14,7 @@ class ResourceToggleFilter<T> {
     required this.watchEnabled,
     required this.setEnabled,
     required this.matches,
+    this.showCount = false,
   });
 
   /// Filter chip label in the filters panel.
@@ -31,6 +32,26 @@ class ResourceToggleFilter<T> {
 
   /// Whether an item passes the filter while it is on.
   final bool Function(T item) matches;
+
+  /// Whether to render the count of matching items on the filter chip.
+  final bool showCount;
+}
+
+/// An extra action rendered inside a resource list's page-level overflow menu.
+class ResourceListMenuAction {
+  const ResourceListMenuAction({
+    required this.label,
+    required this.icon,
+    required this.onSelected,
+    this.enabled = true,
+    this.key,
+  });
+
+  final String label;
+  final IconData icon;
+  final VoidCallback onSelected;
+  final bool enabled;
+  final Key? key;
 }
 
 /// Per-resource configuration consumed by `ResourceListView<T>`.
@@ -68,6 +89,10 @@ class ResourceListConfig<T> {
     this.batchItemOf,
     this.onCreate,
     this.extraFilters = const [],
+    this.extraMenuActions,
+    this.appBarBuilder,
+    this.listHeaderBuilder,
+    this.bottomBarBuilder,
     this.derivationKey,
     this.emptyStateHint,
   });
@@ -163,6 +188,44 @@ class ResourceListConfig<T> {
 
   /// Resource-specific on/off filters, applied before search and sorting.
   final List<ResourceToggleFilter<T>> extraFilters;
+
+  /// Optional resource-specific actions added to the page overflow menu.
+  final List<ResourceListMenuAction> Function(
+    BuildContext context,
+    WidgetRef ref,
+    List<T> loadedItems,
+    List<T> filteredItems,
+  )?
+  extraMenuActions;
+
+  /// Optional custom app bar (for example while selection mode is active).
+  /// When null or returning null, the default `MainAppBar` is rendered.
+  final PreferredSizeWidget? Function(
+    BuildContext context,
+    WidgetRef ref,
+    List<T> loadedItems,
+    List<T> filteredItems,
+    Widget filterToggleButton,
+  )?
+  appBarBuilder;
+
+  /// Optional widget rendered directly above the list items once data loads.
+  final Widget? Function(
+    BuildContext context,
+    WidgetRef ref,
+    List<T> loadedItems,
+    List<T> filteredItems,
+  )?
+  listHeaderBuilder;
+
+  /// Optional bottom bar rendered in the list scaffold (e.g. bulk actions).
+  final Widget? Function(
+    BuildContext context,
+    WidgetRef ref,
+    List<T> loadedItems,
+    List<T> filteredItems,
+  )?
+  bottomBarBuilder;
 
   /// Changes whenever data captured by this config's callbacks changes (for
   /// example a server-name lookup used by [serverNameOf] or
