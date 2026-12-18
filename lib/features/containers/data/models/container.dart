@@ -296,32 +296,32 @@ double? _parsePercent(String raw) {
   return double.tryParse(normalized);
 }
 
+final _bytePattern = RegExp(r'^([0-9]*\.?[0-9]+)\s*([a-zA-Z]+)?$');
+
+const _byteUnitMap = <String, double>{
+  'b': 1,
+  'kb': 1024,
+  'kib': 1024,
+  'mb': 1024 * 1024,
+  'mib': 1024 * 1024,
+  'gb': 1024 * 1024 * 1024,
+  'gib': 1024 * 1024 * 1024,
+  'tb': 1024 * 1024 * 1024 * 1024,
+  'tib': 1024 * 1024 * 1024 * 1024,
+  'pb': 1024 * 1024 * 1024 * 1024 * 1024,
+  'pib': 1024 * 1024 * 1024 * 1024 * 1024,
+};
+
 double? _parseByte(String raw) {
   final trimmed = raw.trim();
   if (trimmed.isEmpty) return null;
-  final match = RegExp(
-    r'^([0-9]*\.?[0-9]+)\s*([a-zA-Z]+)?$',
-  ).firstMatch(trimmed);
+  final match = _bytePattern.firstMatch(trimmed);
   if (match == null) return null;
   final value = double.tryParse(match.group(1) ?? '');
   if (value == null) return null;
   final unit = (match.group(2) ?? '').toLowerCase();
 
-  const unitMap = <String, double>{
-    'b': 1,
-    'kb': 1024,
-    'kib': 1024,
-    'mb': 1024 * 1024,
-    'mib': 1024 * 1024,
-    'gb': 1024 * 1024 * 1024,
-    'gib': 1024 * 1024 * 1024,
-    'tb': 1024 * 1024 * 1024 * 1024,
-    'tib': 1024 * 1024 * 1024 * 1024,
-    'pb': 1024 * 1024 * 1024 * 1024 * 1024,
-    'pib': 1024 * 1024 * 1024 * 1024 * 1024,
-  };
-
-  final multiplier = unitMap[unit] ?? 1;
+  final multiplier = _byteUnitMap[unit] ?? 1;
   return value * multiplier;
 }
 

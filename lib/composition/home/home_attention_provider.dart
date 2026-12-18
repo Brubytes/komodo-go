@@ -72,6 +72,30 @@ class HomeAttentionItem {
 
   bool get isDismissible =>
       kind == HomeAttentionKind.failedUpdate && updateId != null;
+
+  @override
+  bool operator ==(Object other) =>
+      other is HomeAttentionItem &&
+      other.kind == kind &&
+      other.title == title &&
+      other.reason == reason &&
+      other.route == route &&
+      other.isCritical == isCritical &&
+      other.timestamp == timestamp &&
+      other.updateTarget == updateTarget &&
+      other.updateId == updateId;
+
+  @override
+  int get hashCode => Object.hash(
+    kind,
+    title,
+    reason,
+    route,
+    isCritical,
+    timestamp,
+    updateTarget,
+    updateId,
+  );
 }
 
 @immutable
@@ -83,6 +107,13 @@ class HomeAttentionSnapshot {
 
   bool get isClear => items.isEmpty;
   int get total => items.length;
+
+  @override
+  bool operator ==(Object other) =>
+      other is HomeAttentionSnapshot && listEquals(other.items, items);
+
+  @override
+  int get hashCode => Object.hashAll(items);
 }
 
 /// How long a failed update stays relevant on the home screen.
@@ -94,19 +125,24 @@ String? _detailRoute(ResourceTargetType type, String id, String name) =>
       displayName: name,
     );
 
-/// Whether a newer successful run of the same operation on the same target
-/// exists, which makes [failed] obsolete.
-bool _supersededBySuccess(UpdateListItem failed, List<UpdateListItem> all) {
-  final target = failed.target;
-  if (target == null) return false;
-  return all.any(
-    (u) =>
-        u.status == UpdateStatus.success &&
-        u.operation == failed.operation &&
-        u.target?.type == target.type &&
-        u.target?.id == target.id &&
-        u.timestamp.isAfter(failed.timestamp),
-  );
+/// Indexes the latest successful timestamp per `(operation, targetType, targetId)`
+/// in a single O(U) pass so checking whether a failed update was superseded is O(1).
+Map<(String, ResourceTargetType, String), DateTime> _latestSuccessByTarget(
+  List<UpdateListItem> updates,
+) {
+  final latest = <(String, ResourceTargetType, String), DateTime>{};
+  for (final u in updates) {
+    if (u.status != UpdateStatus.success) continue;
+    final target = u.target;
+    if (target == null) continue;
+    final key = (u.operation, target.type, target.id);
+    final ts = u.timestamp;
+    final prev = latest[key];
+    if (prev == null || ts.isAfter(prev)) {
+      latest[key] = ts;
+    }
+  }
+  return latest;
 }
 
 /// Pure aggregation of everything that needs attention.
@@ -266,11 +302,18 @@ HomeAttentionSnapshot buildHomeAttention({
   }
 
   final cutoff = now.subtract(homeAttentionUpdateWindow);
+  final latestSuccess = _latestSuccessByTarget(updates);
   for (final update in updates) {
     if (update.status != UpdateStatus.failed) continue;
-    if (update.timestamp.isBefore(cutoff)) continue;
+    final ts = update.timestamp;
+    if (ts.isBefore(cutoff)) continue;
     if (dismissedUpdateIds.contains(update.id)) continue;
-    if (_supersededBySuccess(update, updates)) continue;
+    final target = update.target;
+    if (target != null) {
+      final successTs =
+          latestSuccess[(update.operation, target.type, target.id)];
+      if (successTs != null && successTs.isAfter(ts)) continue;
+    }
     items.add(
       HomeAttentionItem(
         kind: HomeAttentionKind.failedUpdate,
@@ -278,8 +321,8 @@ HomeAttentionSnapshot buildHomeAttention({
         reason: 'Failed update',
         route: routeForUpdate(update),
         isCritical: false,
-        timestamp: update.timestamp,
-        updateTarget: update.target,
+        timestamp: ts,
+        updateTarget: target,
         updateId: update.id,
       ),
     );

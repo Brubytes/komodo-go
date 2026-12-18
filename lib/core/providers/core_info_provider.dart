@@ -4,7 +4,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'core_info_provider.g.dart';
 
-@riverpod
+@Riverpod(keepAlive: true)
 Future<CoreInfo> coreInfo(Ref ref) async {
   final repo = ref.watch(coreRepositoryProvider);
   if (repo == null) {

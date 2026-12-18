@@ -72,6 +72,9 @@ class LiteralCodeEditor extends StatefulWidget {
 class _LiteralCodeEditorState extends State<LiteralCodeEditor> {
   final _lineNumberController = TextEditingController();
   double? _codeFieldWidth;
+  String? _lastLineNumberSource;
+  double? _lastLineNumberWidth;
+  TextStyle? _lastLineNumberStyle;
   final _codeScrollController = ScrollController();
   final _lineNumberScrollController = ScrollController();
   final _focusNode = FocusNode();
@@ -118,7 +121,25 @@ class _LiteralCodeEditorState extends State<LiteralCodeEditor> {
   }
 
   void _updateLineNumbers() {
-    _lineNumberController.text = _computeLineNumbers();
+    final width = _codeFieldWidth;
+    if (width == null) return;
+    final text = widget.controller.text;
+    // Selection/cursor moves notify the controller without changing the text;
+    // skip the full-document TextPainter layout when nothing affecting wrapping
+    // has changed.
+    if (text == _lastLineNumberSource &&
+        width == _lastLineNumberWidth &&
+        widget.textStyle == _lastLineNumberStyle) {
+      return;
+    }
+    _lastLineNumberSource = text;
+    _lastLineNumberWidth = width;
+    _lastLineNumberStyle = widget.textStyle;
+
+    final next = _computeLineNumbers(text, width);
+    if (_lineNumberController.text != next) {
+      _lineNumberController.text = next;
+    }
   }
 
   @override
@@ -127,6 +148,9 @@ class _LiteralCodeEditorState extends State<LiteralCodeEditor> {
     if (oldWidget.controller != widget.controller) {
       oldWidget.controller.removeListener(_updateLineNumbers);
       widget.controller.addListener(_updateLineNumbers);
+      _updateLineNumbers();
+    } else if (oldWidget.textStyle != widget.textStyle) {
+      _updateLineNumbers();
     }
   }
 
@@ -233,32 +257,29 @@ class _LiteralCodeEditorState extends State<LiteralCodeEditor> {
     );
   }
 
-  String _computeLineNumbers() {
-    if (_codeFieldWidth == null) {
-      return '';
-    }
-
-    final text = widget.controller.text;
+  String _computeLineNumbers(String text, double width) {
     final textPainter = TextPainter(
       textDirection: TextDirection.ltr,
       text: TextSpan(
         text: text,
         style: widget.textStyle,
       ),
-    )..layout(maxWidth: _codeFieldWidth!);
+    )..layout(maxWidth: width);
 
-    var lineNumberText = '';
+    final buffer = StringBuffer();
     var lineNumber = 1;
     var wroteLineNumber = false;
     final metrics = textPainter.computeLineMetrics();
 
     for (final metric in metrics) {
       if (!wroteLineNumber) {
-        lineNumberText += '$lineNumber\n';
+        buffer
+          ..write(lineNumber)
+          ..write('\n');
         lineNumber += 1;
         wroteLineNumber = true;
       } else {
-        lineNumberText += '\n';
+        buffer.write('\n');
       }
 
       if (metric.hardBreak) {
@@ -266,12 +287,8 @@ class _LiteralCodeEditorState extends State<LiteralCodeEditor> {
       }
     }
 
-    if (lineNumberText.isEmpty) {
-      lineNumberText = '1';
-    }
-
     textPainter.dispose();
-    return lineNumberText;
+    return buffer.isEmpty ? '1' : buffer.toString();
   }
 }
 

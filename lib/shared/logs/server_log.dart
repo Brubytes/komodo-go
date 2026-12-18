@@ -33,14 +33,25 @@ class ServerLogSnapshot {
   final int endTs;
   final bool truncated;
 
+  static final _combinedCache = Expando<String>('ServerLogSnapshot.combined');
+
   String get combined {
+    if (stdout.isEmpty && stderr.isEmpty) {
+      return truncated ? '[Output truncated to the selected tail limit]' : '';
+    }
+    final cached = _combinedCache[this];
+    if (cached != null) return cached;
+
     // Interleave by timestamp so stderr lines land in their real position.
     final output = mergeLogStreams(stdout.trim(), stderr.trim());
-    if (!truncated) return output;
-    return [
-      '[Output truncated to the selected tail limit]',
-      if (output.isNotEmpty) output,
-    ].join('\n');
+    final result = !truncated
+        ? output
+        : [
+            '[Output truncated to the selected tail limit]',
+            if (output.isNotEmpty) output,
+          ].join('\n');
+    _combinedCache[this] = result;
+    return result;
   }
 
   /// Caps eagerly-rendered log output before it reaches Flutter's text layout.

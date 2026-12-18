@@ -67,13 +67,14 @@ class _ServerDetailViewState extends PollingRouteAwareState<ServerDetailView>
 
   var _pulling = false;
   Timer? _statsRefreshTimer;
-  ProviderSubscription<AsyncValue<SystemStats?>>? _statsSubscription;
+  ProviderSubscription<bool>? _activeTabSubscription;
   final _configEditorKey = GlobalKey<ServerConfigEditorContentState>();
   var _configSaveInFlight = false;
   ServerStatsGranularity _historyGranularity = ServerStatsGranularity.oneMinute;
   final _lastHistory = LastAsyncValue<HistoricalSystemStatsPage?>();
   bool _useFixedPercentScale = true;
 
+  SystemStats? _lastRecordedStats;
   DateTime? _previousSampleTs;
   double? _previousIngressBytes;
   double? _previousEgressBytes;
@@ -84,29 +85,40 @@ class _ServerDetailViewState extends PollingRouteAwareState<ServerDetailView>
   void initState() {
     super.initState();
 
-    _statsSubscription = ref.listenManual<AsyncValue<SystemStats?>>(
-      serverStatsProvider(widget.serverId),
-      (previous, next) {
-        final stats = next.value;
-        if (stats == null) return;
-        _recordSample(stats);
+    _activeTabSubscription = ref.listenManual<bool>(
+      mainShellIndexProvider.select((i) => i == 1),
+      (_, isActive) {
+        if (!mounted) return;
+        _syncStatsTimer(isShellTabActive: isActive);
       },
     );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _syncStatsTimer(isShellTabActive: ref.read(mainShellIndexProvider) == 1);
+    });
   }
 
   @override
   void didUpdateWidget(ServerDetailView oldWidget) {
     super.didUpdateWidget(oldWidget);
     // The remembered history belongs to one server; never bridge to another.
-    if (oldWidget.serverId != widget.serverId) _lastHistory.clear();
+    if (oldWidget.serverId != widget.serverId) {
+      _lastHistory.clear();
+      _lastRecordedStats = null;
+      _previousSampleTs = null;
+      _previousIngressBytes = null;
+      _previousEgressBytes = null;
+      _ingressBytesPerSecond = null;
+      _egressBytesPerSecond = null;
+    }
   }
 
   @override
   void dispose() {
     _statsRefreshTimer?.cancel();
     _statsRefreshTimer = null;
-    _statsSubscription?.close();
-    _statsSubscription = null;
+    _activeTabSubscription?.close();
+    _activeTabSubscription = null;
     super.dispose();
   }
 
@@ -152,6 +164,11 @@ class _ServerDetailViewState extends PollingRouteAwareState<ServerDetailView>
   }
 
   void _recordSample(SystemStats stats) {
+    if (identical(stats, _lastRecordedStats) || stats == _lastRecordedStats) {
+      return;
+    }
+    _lastRecordedStats = stats;
+
     final now = DateTime.now();
     final previousSampleTs = _previousSampleTs;
     final previousIngressBytes = _previousIngressBytes;
@@ -180,22 +197,12 @@ class _ServerDetailViewState extends PollingRouteAwareState<ServerDetailView>
       }
     }
 
-    if (!mounted) return;
-    setState(() {
-      _ingressBytesPerSecond = ingressBps;
-      _egressBytesPerSecond = egressBps;
-    });
+    _ingressBytesPerSecond = ingressBps;
+    _egressBytesPerSecond = egressBps;
   }
 
   @override
   Widget build(BuildContext context) {
-    final isActiveTab = ref.watch(mainShellIndexProvider) == 1;
-
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      _syncStatsTimer(isShellTabActive: isActiveTab);
-    });
-
     final serverAsync = ref.watch(serverDetailProvider(widget.serverId));
     final statsAsync = ref.watch(serverStatsProvider(widget.serverId));
     // Switching granularity creates a new provider instance with no value;
@@ -209,24 +216,26 @@ class _ServerDetailViewState extends PollingRouteAwareState<ServerDetailView>
     final systemInfoAsync = ref.watch(
       serverSystemInformationProvider(widget.serverId),
     );
-    final serversListAsync = ref.watch(serversProvider);
-    final actionsState = ref.watch(serverActionsProvider);
-    final actionBusy = actionsState.isLoading;
+    final listServer = ref.watch(
+      serversProvider.select((async) {
+        final servers = async.value;
+        if (servers == null) return null;
+        for (final s in servers) {
+          if (s.id == widget.serverId) return s;
+        }
+        return null;
+      }),
+    );
+    final actionBusy = ref.watch(
+      serverActionsProvider.select((state) => state.isLoading),
+    );
 
     final server = serverAsync.value;
     final stats = statsAsync.value;
-    final systemInformation = systemInfoAsync.value;
-
-    Server? listServer;
-    final servers = serversListAsync.value;
-    if (servers != null) {
-      for (final s in servers) {
-        if (s.id == widget.serverId) {
-          listServer = s;
-          break;
-        }
-      }
+    if (stats != null) {
+      _recordSample(stats);
     }
+    final systemInformation = systemInfoAsync.value;
 
     return UnsavedChangesGuard(
       dirty: _dirty,

@@ -4,11 +4,19 @@ import 'package:komodo_go/core/ui/app_motion.dart';
 import 'package:komodo_go/core/widgets/detail/detail_surface.dart';
 import 'package:material_ui/material_ui.dart';
 
+@immutable
 class TagOption {
   const TagOption({required this.id, required this.name});
 
   final String id;
   final String name;
+
+  @override
+  bool operator ==(Object other) =>
+      other is TagOption && other.id == id && other.name == name;
+
+  @override
+  int get hashCode => Object.hash(id, name);
 }
 
 class TagFilterSheet extends StatefulWidget {
@@ -105,7 +113,7 @@ class _TagFilterSheetState extends State<TagFilterSheet> {
               16,
               8,
               16,
-              16 + MediaQuery.of(context).padding.bottom + 72,
+              16 + MediaQuery.paddingOf(context).bottom + 72,
             ),
             children: [
               Row(
@@ -223,7 +231,7 @@ class _TagFilterSheetState extends State<TagFilterSheet> {
           Positioned(
             left: 16,
             right: 16,
-            bottom: MediaQuery.of(context).padding.bottom - 16,
+            bottom: MediaQuery.paddingOf(context).bottom - 16,
             child: SafeArea(
               top: false,
               child: FilledButton(

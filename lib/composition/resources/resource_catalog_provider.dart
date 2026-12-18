@@ -129,72 +129,78 @@ List<ResourceOption> resourceOptionsFromLists({
   return options;
 }
 
-final resourceOptionsProvider = Provider<AsyncValue<List<ResourceOption>>>((
-  ref,
-) {
-  final serversAsync = ref.watch(serversProvider);
-  final stacksAsync = ref.watch(stacksProvider);
-  final deploymentsAsync = ref.watch(deploymentsProvider);
-  final buildsAsync = ref.watch(buildsProvider);
-  final reposAsync = ref.watch(reposProvider);
-  final proceduresAsync = ref.watch(proceduresProvider);
-  final actionsAsync = ref.watch(actionsProvider);
-  final syncsAsync = ref.watch(syncsProvider);
-  final buildersAsync = ref.watch(buildersProvider);
-  final alertersAsync = ref.watch(alertersProvider);
+final Provider<AsyncValue<List<ResourceOption>>> resourceOptionsProvider =
+    Provider.autoDispose<AsyncValue<List<ResourceOption>>>((
+      ref,
+    ) {
+      final serversAsync = ref.watch(serversProvider);
+      final stacksAsync = ref.watch(stacksProvider);
+      final deploymentsAsync = ref.watch(deploymentsProvider);
+      final buildsAsync = ref.watch(buildsProvider);
+      final reposAsync = ref.watch(reposProvider);
+      final proceduresAsync = ref.watch(proceduresProvider);
+      final actionsAsync = ref.watch(actionsProvider);
+      final syncsAsync = ref.watch(syncsProvider);
+      final buildersAsync = ref.watch(buildersProvider);
+      final alertersAsync = ref.watch(alertersProvider);
 
-  final asyncValues = [
-    serversAsync,
-    stacksAsync,
-    deploymentsAsync,
-    buildsAsync,
-    reposAsync,
-    proceduresAsync,
-    actionsAsync,
-    syncsAsync,
-    buildersAsync,
-    alertersAsync,
-  ];
+      final asyncValues = [
+        serversAsync,
+        stacksAsync,
+        deploymentsAsync,
+        buildsAsync,
+        reposAsync,
+        proceduresAsync,
+        actionsAsync,
+        syncsAsync,
+        buildersAsync,
+        alertersAsync,
+      ];
 
-  final hasLoading = asyncValues.any((value) => value.isLoading);
-  final firstError = asyncValues.where((value) => value.hasError).firstOrNull;
-  if (firstError != null && !hasLoading) {
-    return AsyncValue.error(
-      firstError.error!,
-      firstError.stackTrace ?? StackTrace.current,
-    );
-  }
+      final hasLoading = asyncValues.any((value) => value.isLoading);
+      final firstError = asyncValues
+          .where((value) => value.hasError)
+          .firstOrNull;
+      if (firstError != null && !hasLoading) {
+        return AsyncValue.error(
+          firstError.error!,
+          firstError.stackTrace ?? StackTrace.current,
+        );
+      }
 
-  final options = resourceOptionsFromLists(
-    servers: _asyncListOrEmpty(serversAsync),
-    stacks: _asyncListOrEmpty(stacksAsync),
-    deployments: _asyncListOrEmpty(deploymentsAsync),
-    builds: _asyncListOrEmpty(buildsAsync),
-    repos: _asyncListOrEmpty(reposAsync),
-    procedures: _asyncListOrEmpty(proceduresAsync),
-    actions: _asyncListOrEmpty(actionsAsync),
-    syncs: _asyncListOrEmpty(syncsAsync),
-    builders: _asyncListOrEmpty(buildersAsync),
-    alerters: _asyncListOrEmpty(alertersAsync),
-  );
-
-  if (hasLoading) {
-    return const AsyncValue<List<ResourceOption>>.loading()
-    // ignore: invalid_use_of_internal_member, preserves previous option data during loading
-    .copyWithPrevious(AsyncValue.data(options));
-  }
-  return AsyncValue.data(options);
-});
-
-final resourceNameLookupProvider = Provider<Map<String, String>>((ref) {
-  final options = ref
-      .watch(resourceOptionsProvider)
-      .maybeWhen(
-        data: (value) => value,
-        orElse: () => const <ResourceOption>[],
+      final options = resourceOptionsFromLists(
+        servers: _asyncListOrEmpty(serversAsync),
+        stacks: _asyncListOrEmpty(stacksAsync),
+        deployments: _asyncListOrEmpty(deploymentsAsync),
+        builds: _asyncListOrEmpty(buildsAsync),
+        repos: _asyncListOrEmpty(reposAsync),
+        procedures: _asyncListOrEmpty(proceduresAsync),
+        actions: _asyncListOrEmpty(actionsAsync),
+        syncs: _asyncListOrEmpty(syncsAsync),
+        builders: _asyncListOrEmpty(buildersAsync),
+        alerters: _asyncListOrEmpty(alertersAsync),
       );
-  return {
-    for (final option in options)
-      if (option.name.trim().isNotEmpty) option.key: option.name.trim(),
-  };
-});
+
+      if (hasLoading) {
+        return const AsyncValue<List<ResourceOption>>.loading()
+        // ignore: invalid_use_of_internal_member, preserves previous option data during loading
+        .copyWithPrevious(AsyncValue.data(options));
+      }
+      return AsyncValue.data(options);
+    });
+
+final Provider<Map<String, String>> resourceNameLookupProvider =
+    Provider.autoDispose<Map<String, String>>((
+      ref,
+    ) {
+      final options = ref
+          .watch(resourceOptionsProvider)
+          .maybeWhen(
+            data: (value) => value,
+            orElse: () => const <ResourceOption>[],
+          );
+      return {
+        for (final option in options)
+          if (option.name.trim().isNotEmpty) option.key: option.name.trim(),
+      };
+    });

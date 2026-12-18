@@ -7,11 +7,13 @@ import 'package:komodo_go/features/terminals/data/services/komodo_terminal_socke
 import 'package:komodo_go/features/terminals/presentation/providers/terminals_provider.dart';
 import 'package:komodo_go/features/terminals/presentation/views/terminal_session_view.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:xterm/xterm.dart';
 
 class _FakeTerminalConnection implements TerminalConnection {
   final _output = StreamController<String>.broadcast();
   final _done = StreamController<void>.broadcast();
   final List<String> sentInputs = [];
+  final sizes = <(int, int)>[];
   var _connected = true;
 
   @override
@@ -29,7 +31,8 @@ class _FakeTerminalConnection implements TerminalConnection {
   void sendInput(String data) => sentInputs.add(data);
 
   @override
-  void sendResize({required int cols, required int rows}) {}
+  void sendResize({required int cols, required int rows}) =>
+      sizes.add((cols, rows));
 
   @override
   Future<void> close() async {
@@ -73,6 +76,22 @@ void main() {
       expect(find.text('Connected'), findsOneWidget);
       expect(find.text('main'), findsOneWidget);
       expect(find.text('ops'), findsOneWidget);
+
+      final terminal = tester
+          .widget<TerminalView>(find.byType(TerminalView))
+          .terminal;
+      fakeConn
+        ..emit('first')
+        ..emit(' second');
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 20));
+      expect(terminal.buffer.getText(), contains('first second'));
+
+      fakeConn.sizes.clear();
+      terminal.onResize!(90, 30, 0, 0);
+      terminal.onResize!(100, 40, 0, 0);
+      await tester.pump(const Duration(milliseconds: 90));
+      expect(fakeConn.sizes, [(100, 40)]);
 
       await tester.tap(find.text('Ctrl+C'));
       await tester.tap(find.text('TAB'));

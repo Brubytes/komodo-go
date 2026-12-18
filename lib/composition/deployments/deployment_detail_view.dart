@@ -128,8 +128,11 @@ class _DeploymentDetailViewState
 
   @override
   Widget build(BuildContext context) {
-    ref.listen<int>(mainShellIndexProvider, (previous, next) {
-      _syncBuildPolling(isShellTabActive: next == 1);
+    ref.listen<bool>(mainShellIndexProvider.select((i) => i == 1), (
+      previous,
+      isActive,
+    ) {
+      _syncBuildPolling(isShellTabActive: isActive);
     });
 
     final deploymentId = widget.deploymentId;
@@ -138,7 +141,9 @@ class _DeploymentDetailViewState
     final serversListAsync = ref.watch(serversProvider);
     final registryAccountsAsync = ref.watch(dockerRegistryAccountsProvider);
     final deployment = deploymentAsync.value;
-    final isShellActive = ref.watch(mainShellIndexProvider) == 1;
+    final isShellActive = ref.watch(
+      mainShellIndexProvider.select((i) => i == 1),
+    );
     final logsPolling = shouldPoll(
       isActiveTab: isShellActive && _activeTabId == _tabLogs,
       enabled: _autoRefreshLogs,

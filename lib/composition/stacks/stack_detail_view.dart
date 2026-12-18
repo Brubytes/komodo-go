@@ -123,7 +123,9 @@ class _StackDetailViewState extends PollingRouteAwareState<StackDetailView>
 
   @override
   Widget build(BuildContext context) {
-    final isShellActive = ref.watch(mainShellIndexProvider) == 1;
+    final isShellActive = ref.watch(
+      mainShellIndexProvider.select((i) => i == 1),
+    );
     final logsPolling = shouldPoll(
       isActiveTab: isShellActive && _activeTabId == _tabLogs,
       enabled: _autoRefreshLogs,
@@ -132,23 +134,21 @@ class _StackDetailViewState extends PollingRouteAwareState<StackDetailView>
     final stackAsync = ref.watch(stackDetailProvider(widget.stackId));
     final coreInfoAsync = ref.watch(coreInfoProvider);
     final servicesAsync = ref.watch(stackServicesProvider(widget.stackId));
-    final stacksListAsync = ref.watch(stacksProvider);
+    final listItem = ref.watch(
+      stacksProvider.select((async) {
+        final stacks = async.value;
+        if (stacks == null) return null;
+        for (final s in stacks) {
+          if (s.id == widget.stackId) return s;
+        }
+        return null;
+      }),
+    );
     final serversListAsync = ref.watch(serversProvider);
     final reposListAsync = ref.watch(reposProvider);
     final registryAccountsAsync = ref.watch(dockerRegistryAccountsProvider);
     final tagsAsync = ref.watch(tagsProvider);
     final actionsState = ref.watch(stackActionsProvider);
-
-    StackListItem? listItem;
-    final stacks = stacksListAsync.value;
-    if (stacks != null) {
-      for (final s in stacks) {
-        if (s.id == widget.stackId) {
-          listItem = s;
-          break;
-        }
-      }
-    }
 
     final services = servicesAsync.value;
     final serviceCount = services?.length;

@@ -199,15 +199,18 @@ String mergeLogStreams(String first, String second) {
 
 /// Groups lines into records: a timestamped line plus its continuations.
 List<({String? key, String text})> _records(String text) {
-  final records = <({String? key, String text})>[];
+  final records = <({String? key, StringBuffer buffer})>[];
   for (final line in text.split('\n')) {
     final key = _sortKey(line);
     if (key == null && records.isNotEmpty) {
-      final last = records.removeLast();
-      records.add((key: last.key, text: '${last.text}\n$line'));
+      records.last.buffer
+        ..write('\n')
+        ..write(line);
     } else {
-      records.add((key: key, text: line));
+      records.add((key: key, buffer: StringBuffer(line)));
     }
   }
-  return records;
+  return [
+    for (final r in records) (key: r.key, text: r.buffer.toString()),
+  ];
 }

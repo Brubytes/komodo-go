@@ -99,16 +99,9 @@ class StackInfoTabContentState extends State<StackInfoTabContent> {
   }
 
   CodeEditorController _createCodeController({required String text}) {
-    return CodeEditorController(
+    return AppSyntaxHighlight.createController(
+      language: 'yaml',
       text: text,
-      lightHighlighter: Highlighter(
-        language: 'yaml',
-        theme: AppSyntaxHighlight.lightTheme,
-      ),
-      darkHighlighter: Highlighter(
-        language: 'yaml',
-        theme: AppSyntaxHighlight.darkTheme,
-      ),
     );
   }
 
@@ -119,20 +112,23 @@ class StackInfoTabContentState extends State<StackInfoTabContent> {
   }
 
   void _handleControllerChanged(String path) {
-    _updateDirtyForPath(path);
-    if (!mounted) return;
+    if (!_updateDirtyForPath(path) || !mounted) return;
     setState(() {});
   }
 
-  void _updateDirtyForPath(String path) {
+  bool _updateDirtyForPath(String path) {
     final controller = _controllers[path];
-    if (controller == null) return;
-    if (controller.text != (_initialContents[path] ?? '')) {
+    if (controller == null) return false;
+    final wasDirty = _dirtyPaths.contains(path);
+    final isDirty = controller.text != (_initialContents[path] ?? '');
+    if (wasDirty == isDirty) return false;
+    if (isDirty) {
       _dirtyPaths.add(path);
     } else {
       _dirtyPaths.remove(path);
     }
     _notifyDirtyChanged();
+    return true;
   }
 
   void _notifyDirtyChanged() {

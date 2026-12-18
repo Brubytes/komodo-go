@@ -52,6 +52,7 @@ class LogLineRow extends StatelessWidget {
     required this.terms,
     required this.styles,
     required this.wrap,
+    this.highlightPattern,
     super.key,
   });
 
@@ -60,18 +61,25 @@ class LogLineRow extends StatelessWidget {
   final LogRowStyles styles;
   final bool wrap;
 
+  /// Optional pre-compiled regex from [compileLogHighlightPattern] so the list
+  /// compiles the pattern once per query instead of once per visible row.
+  final RegExp? highlightPattern;
+
   @override
   Widget build(BuildContext context) {
     final bar = styles.barColor(line.severity);
     final time = line.time;
     final service = line.service;
+    final spans = highlightPattern != null
+        ? highlightLogPattern(line.message, highlightPattern, styles.match)
+        : highlightLogTerms(line.message, terms, styles.match);
     final message = Text.rich(
       TextSpan(
         children: [
           // Inline so wrapped lines use the full width under the service.
           if (service != null)
             TextSpan(text: '$service  ', style: styles.service),
-          ...highlightLogTerms(line.message, terms, styles.match),
+          ...spans,
         ],
       ),
       style: styles.base,
@@ -163,18 +171,19 @@ class _LogLineSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
-    final media = MediaQuery.of(context);
+    final screenHeight = MediaQuery.sizeOf(context).height;
+    final bottomViewPadding = MediaQuery.viewPaddingOf(context).bottom;
     final date = line.date;
     final time = line.time;
     return ConstrainedBox(
       // Tall enough to sit clear of the home indicator even for short lines.
-      constraints: BoxConstraints(minHeight: media.size.height * 0.35),
+      constraints: BoxConstraints(minHeight: screenHeight * 0.35),
       child: SingleChildScrollView(
         padding: EdgeInsets.fromLTRB(
           20,
           0,
           20,
-          AppSpacing.xl + media.viewPadding.bottom,
+          AppSpacing.xl + bottomViewPadding,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -235,29 +244,50 @@ class _LogLineSheet extends StatelessWidget {
   }
 }
 
-/// Splits [text] into spans, styling case-insensitive occurrences of [terms].
-List<TextSpan> highlightLogTerms(
-  String text,
-  List<String> terms,
-  TextStyle matchStyle,
-) {
+/// Compiles a case-insensitive regex matching any non-empty term in [terms],
+/// ordered longest-first so overlapping terms prefer the fuller match.
+RegExp? compileLogHighlightPattern(List<String> terms) {
+  if (terms.isEmpty) return null;
   final patterns = terms.where((term) => term.isNotEmpty).toList();
-  if (patterns.isEmpty) return [TextSpan(text: text)];
-  // Longest first so overlapping terms prefer the fuller match.
+  if (patterns.isEmpty) return null;
   patterns.sort((a, b) => b.length.compareTo(a.length));
-  final regex = RegExp(
+  return RegExp(
     patterns.map(RegExp.escape).join('|'),
     caseSensitive: false,
   );
+}
+
+/// Splits [text] into spans using a pre-compiled [pattern].
+List<TextSpan> highlightLogPattern(
+  String text,
+  RegExp? pattern,
+  TextStyle matchStyle,
+) {
+  if (pattern == null) return [TextSpan(text: text)];
   final spans = <TextSpan>[];
   var cursor = 0;
-  for (final match in regex.allMatches(text)) {
+  for (final match in pattern.allMatches(text)) {
     if (match.start > cursor) {
       spans.add(TextSpan(text: text.substring(cursor, match.start)));
     }
     spans.add(TextSpan(text: match[0], style: matchStyle));
     cursor = match.end;
   }
+  if (cursor == 0) return [TextSpan(text: text)];
   if (cursor < text.length) spans.add(TextSpan(text: text.substring(cursor)));
   return spans;
+}
+
+/// Splits [text] into spans, styling case-insensitive occurrences of [terms].
+List<TextSpan> highlightLogTerms(
+  String text,
+  List<String> terms,
+  TextStyle matchStyle,
+) {
+  if (terms.isEmpty) return [TextSpan(text: text)];
+  return highlightLogPattern(
+    text,
+    compileLogHighlightPattern(terms),
+    matchStyle,
+  );
 }
