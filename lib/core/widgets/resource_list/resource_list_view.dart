@@ -117,7 +117,7 @@ class _ResourceListViewState<T> extends ConsumerState<ResourceListView<T>>
     final previous = _derived;
     if (previous != null &&
         previous.kind == config.kind &&
-        previous.derivationKey == config.derivationKey &&
+        _derivationKeysEqual(previous.derivationKey, config.derivationKey) &&
         listEquals(previous.toggleStates, toggleStates) &&
         previous.query == query &&
         previous.templateFilter == templateFilter &&
@@ -1047,4 +1047,10 @@ class _Derived<T> {
   final Map<String, String> tagNameById;
   final List<String> stateOptions;
   final List<String> serverOptions;
+}
+
+bool _derivationKeysEqual(Object? a, Object? b) {
+  if (identical(a, b)) return true;
+  if (a is List && b is List) return listEquals(a, b);
+  return a == b;
 }

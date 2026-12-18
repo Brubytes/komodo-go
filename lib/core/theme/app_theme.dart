@@ -278,7 +278,16 @@ class AppTheme {
     );
   }
 
-  static ThemeData get lightTheme => _themeFor(_lightScheme());
+  static final Map<TargetPlatform, ThemeData> _lightThemeCache = {};
+  static final Map<TargetPlatform, ThemeData> _darkThemeCache = {};
 
-  static ThemeData get darkTheme => _themeFor(_darkScheme());
+  static ThemeData get lightTheme => _lightThemeCache.putIfAbsent(
+    defaultTargetPlatform,
+    () => _themeFor(_lightScheme()),
+  );
+
+  static ThemeData get darkTheme => _darkThemeCache.putIfAbsent(
+    defaultTargetPlatform,
+    () => _themeFor(_darkScheme()),
+  );
 }

@@ -62,4 +62,25 @@ void main() {
       expect(notifier.state.versionOf(ActivityScope.repos), 0);
     });
   });
+
+  test('rapid duplicate pulses for the same scope coalesce follow-ups', () {
+    fakeAsync((async) {
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+      final notifier = container.read(resourceActivityProvider.notifier)
+        ..markChanged(scopes: {ActivityScope.stacks})
+        ..markChanged(scopes: {ActivityScope.stacks})
+        ..markChanged(scopes: {ActivityScope.stacks});
+      // 3 immediate pulses.
+      expect(notifier.state.versionOf(ActivityScope.stacks), 3);
+
+      // Coalesced into a single +2s follow-up and a single +8s follow-up.
+      async.elapse(const Duration(seconds: 2));
+      expect(notifier.state.versionOf(ActivityScope.stacks), 4);
+      async.elapse(const Duration(seconds: 6));
+      expect(notifier.state.versionOf(ActivityScope.stacks), 5);
+      async.elapse(const Duration(seconds: 60));
+      expect(notifier.state.versionOf(ActivityScope.stacks), 5);
+    });
+  });
 }

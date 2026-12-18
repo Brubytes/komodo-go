@@ -355,16 +355,9 @@ class StackConfigEditorContentState extends State<StackConfigEditorContent> {
     required String language,
     required String text,
   }) {
-    return CodeEditorController(
+    return AppSyntaxHighlight.createController(
+      language: language,
       text: text,
-      lightHighlighter: Highlighter(
-        language: language,
-        theme: AppSyntaxHighlight.lightTheme,
-      ),
-      darkHighlighter: Highlighter(
-        language: language,
-        theme: AppSyntaxHighlight.darkTheme,
-      ),
     );
   }
 

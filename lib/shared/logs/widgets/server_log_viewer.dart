@@ -54,7 +54,15 @@ class _ServerLogViewerState extends State<ServerLogViewer> {
   String? _shownText;
   int _shownVersion = -1;
   List<LogEntry> _entries = const [];
-  String _rawContent = '';
+  int _lineCount = 0;
+  int _longestLineChars = 0;
+  String? _rawContent;
+  String? _cachedHighlightQuery;
+  bool _cachedHighlightInvert = false;
+  RegExp? _cachedHighlightPattern;
+  TextStyle? _cachedCharWidthStyle;
+  TextScaler? _cachedCharWidthScaler;
+  double? _cachedCharWidth;
   var _shownRaw = false;
   var _following = true;
   var _atTop = false;
@@ -108,7 +116,7 @@ class _ServerLogViewerState extends State<ServerLogViewer> {
     }
     final queryChanged = _controller.logVersion != _shownVersion;
     if (queryChanged || (_following && !raw) || _shownText == null) {
-      _adopt();
+      _adopt(latest);
       if (queryChanged) _jumpToBottom(animate: false);
     } else {
       _pending = _countNewLines(_shownText!, latest);
@@ -117,14 +125,50 @@ class _ServerLogViewerState extends State<ServerLogViewer> {
   }
 
   /// Shows the controller's latest snapshot.
-  void _adopt() {
-    final text = _controller.log?.combined;
+  void _adopt([String? precomputedText]) {
+    final text = precomputedText ?? _controller.log?.combined;
     _pending = null;
     _shownVersion = _controller.logVersion;
     if (text == _shownText) return;
     _shownText = text;
-    _entries = parseLogEntries(text ?? '');
-    _rawContent = stripAnsi(text ?? '').replaceAll('\r', '');
+    _rawContent = null;
+    final source = text ?? '';
+    _entries = parseLogEntries(source);
+    var lines = 0;
+    var longest = 0;
+    for (final entry in _entries) {
+      if (entry is! LogLineEntry) continue;
+      lines++;
+      final line = entry.line;
+      final length =
+          line.message.length +
+          (line.time == null ? 0 : 10) +
+          (line.service == null ? 0 : line.service!.length + 2);
+      if (length > longest) longest = length;
+    }
+    _lineCount = lines;
+    _longestLineChars = longest;
+  }
+
+  String _ensureRawContent() {
+    final cached = _rawContent;
+    if (cached != null) return cached;
+    final computed = stripAnsi(_shownText ?? '').replaceAll('\r', '');
+    _rawContent = computed;
+    return computed;
+  }
+
+  RegExp? _highlightPatternFor(List<String> terms) {
+    final query = _controller.query;
+    final invert = _controller.invert;
+    if (_cachedHighlightQuery == query && _cachedHighlightInvert == invert) {
+      return _cachedHighlightPattern;
+    }
+    _cachedHighlightQuery = query;
+    _cachedHighlightInvert = invert;
+    return _cachedHighlightPattern = invert
+        ? null
+        : compileLogHighlightPattern(terms);
   }
 
   void _onScroll() {
@@ -192,6 +236,7 @@ class _ServerLogViewerState extends State<ServerLogViewer> {
     );
     final footer = _Footer(
       text: _shownText ?? '',
+      lineCount: _lineCount,
       updatedAt: _controller.updatedAt,
       rawText: _controller.rawText,
       onRawTextChanged: (value) => _controller.setRawText(value: value),
@@ -253,6 +298,7 @@ class _ServerLogViewerState extends State<ServerLogViewer> {
     final styles = LogRowStyles.of(context);
     // Inverted searches return non-matching lines, so nothing to highlight.
     final terms = _controller.invert ? const <String>[] : _controller.terms;
+    final highlightPattern = _highlightPatternFor(terms);
     final wrap = _controller.wrapLines;
 
     if (_controller.rawText) return _buildRawBody(styles, wrap: wrap);
@@ -280,6 +326,7 @@ class _ServerLogViewerState extends State<ServerLogViewer> {
                     LogLineEntry(:final line) => LogLineRow(
                       line: line,
                       terms: terms,
+                      highlightPattern: highlightPattern,
                       styles: styles,
                       wrap: wrap,
                     ),
@@ -357,7 +404,7 @@ class _ServerLogViewerState extends State<ServerLogViewer> {
 
   Widget _buildRawBody(LogRowStyles styles, {required bool wrap}) {
     final text = SelectableText(
-      _rawContent,
+      _ensureRawContent(),
       key: const ValueKey('server_log_raw_text'),
       style: styles.base,
     );
@@ -415,24 +462,23 @@ class _ServerLogViewerState extends State<ServerLogViewer> {
 
   /// Width needed to show the longest line unwrapped (monospace font).
   double _unwrappedWidth(BuildContext context, LogRowStyles styles) {
-    final painter = TextPainter(
-      text: TextSpan(text: '0', style: styles.base),
-      textDirection: TextDirection.ltr,
-      textScaler: MediaQuery.textScalerOf(context),
-    )..layout();
-    final charWidth = painter.width;
-    painter.dispose();
-    var longest = 0;
-    for (final entry in _entries) {
-      if (entry is! LogLineEntry) continue;
-      final line = entry.line;
-      final length =
-          line.message.length +
-          (line.time == null ? 0 : 10) +
-          (line.service == null ? 0 : line.service!.length + 2);
-      if (length > longest) longest = length;
+    final scaler = MediaQuery.textScalerOf(context);
+    var charWidth = _cachedCharWidth;
+    if (charWidth == null ||
+        _cachedCharWidthStyle != styles.base ||
+        _cachedCharWidthScaler != scaler) {
+      final painter = TextPainter(
+        text: TextSpan(text: '0', style: styles.base),
+        textDirection: TextDirection.ltr,
+        textScaler: scaler,
+      )..layout();
+      charWidth = painter.width;
+      painter.dispose();
+      _cachedCharWidthStyle = styles.base;
+      _cachedCharWidthScaler = scaler;
+      _cachedCharWidth = charWidth;
     }
-    return longest * charWidth + 32;
+    return _longestLineChars * charWidth + 32;
   }
 }
 
@@ -520,6 +566,7 @@ class _Message extends StatelessWidget {
 class _Footer extends StatelessWidget {
   const _Footer({
     required this.text,
+    required this.lineCount,
     required this.updatedAt,
     required this.rawText,
     required this.onRawTextChanged,
@@ -527,6 +574,7 @@ class _Footer extends StatelessWidget {
   });
 
   final String text;
+  final int lineCount;
   final DateTime? updatedAt;
   final bool rawText;
   final ValueChanged<bool> onRawTextChanged;
@@ -538,7 +586,6 @@ class _Footer extends StatelessWidget {
     final style = Theme.of(
       context,
     ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant);
-    final lineCount = text.isEmpty ? 0 : '\n'.allMatches(text).length + 1;
     final updatedAt = this.updatedAt;
     final parts = [
       '$lineCount ${lineCount == 1 ? 'line' : 'lines'}',

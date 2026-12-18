@@ -629,99 +629,101 @@ class AlertTile extends ConsumerWidget {
     // side, as a page otherwise); the icon jumps to its target.
     final canOpen = alert.id.isNotEmpty;
 
-    return SelectionHighlight(
-      selected: selected,
-      child: AppPressable(
-        enabled: canOpen,
-        child: AppCardSurface(
-          padding: EdgeInsets.zero,
-          child: Material(
-            color: Colors.transparent,
-            borderRadius: cardRadius,
-            clipBehavior: Clip.antiAlias,
-            child: ListTile(
-              titleAlignment: ListTileTitleAlignment.top,
-              // Room for the status chip plus the open-resource icon.
-              isThreeLine: true,
-              leading: Icon(_iconForAlert(alert), color: severityColor),
-              title: Text(title),
-              subtitle: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (primary != null && primary.isNotEmpty) Text(primary),
-                  // The target name usually equals the payload's primary name;
-                  // only show it when it adds information.
-                  if (targetName != null &&
-                      targetName.isNotEmpty &&
-                      targetName != primary) ...[
-                    const Gap(AppSpacing.xs),
-                    Text(
-                      targetName,
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: scheme.onSurfaceVariant,
+    return RepaintBoundary(
+      child: SelectionHighlight(
+        selected: selected,
+        child: AppPressable(
+          enabled: canOpen,
+          child: AppCardSurface(
+            padding: EdgeInsets.zero,
+            child: Material(
+              color: Colors.transparent,
+              borderRadius: cardRadius,
+              clipBehavior: Clip.antiAlias,
+              child: ListTile(
+                titleAlignment: ListTileTitleAlignment.top,
+                // Room for the status chip plus the open-resource icon.
+                isThreeLine: true,
+                leading: Icon(_iconForAlert(alert), color: severityColor),
+                title: Text(title),
+                subtitle: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (primary != null && primary.isNotEmpty) Text(primary),
+                    // The target name usually equals the payload's primary name;
+                    // only show it when it adds information.
+                    if (targetName != null &&
+                        targetName.isNotEmpty &&
+                        targetName != primary) ...[
+                      const Gap(AppSpacing.xs),
+                      Text(
+                        targetName,
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
                       ),
+                    ],
+                    const Gap(AppSpacing.xs),
+                    Row(
+                      children: [
+                        Icon(
+                          AppIcons.clock,
+                          size: 16,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                        const Gap(AppSpacing.xs),
+                        Expanded(
+                          child: Text(
+                            _formatTimestamp(alert.timestamp.toLocal()),
+                            style: Theme.of(context).textTheme.bodyMedium
+                                ?.copyWith(
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                          ),
+                        ),
+                      ],
                     ),
                   ],
-                  const Gap(AppSpacing.xs),
-                  Row(
-                    children: [
-                      Icon(
-                        AppIcons.clock,
-                        size: 16,
-                        color: scheme.onSurfaceVariant,
-                      ),
-                      const Gap(AppSpacing.xs),
-                      Expanded(
-                        child: Text(
-                          _formatTimestamp(alert.timestamp.toLocal()),
-                          style: Theme.of(context).textTheme.bodyMedium
-                              ?.copyWith(
-                                color: scheme.onSurfaceVariant,
-                              ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-              trailing: SizedBox(
-                width: 108,
-                child: OverflowBox(
-                  alignment: Alignment.topRight,
-                  maxHeight: 96,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      if (alert.resolved)
-                        const NotificationsStatusChip(
-                          label: 'RESOLVED',
-                          kind: NotificationsStatusChipKind.neutral,
-                        )
-                      else
-                        NotificationsStatusChip(
-                          label: _labelForSeverity(alert.level),
-                          kind: _chipKindForAlertLevel(alert.level),
-                        ),
-                      if (route != null)
-                        OpenResourceButton(
-                          key: ValueKey('alert_open_resource_${alert.id}'),
-                          route: route,
-                          replaceStack: true,
-                        )
-                      else
-                        // Keeps the row height stable without a destination.
-                        const SizedBox(height: 32),
-                    ],
+                ),
+                trailing: SizedBox(
+                  width: 108,
+                  child: OverflowBox(
+                    alignment: Alignment.topRight,
+                    maxHeight: 96,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        if (alert.resolved)
+                          const NotificationsStatusChip(
+                            label: 'RESOLVED',
+                            kind: NotificationsStatusChipKind.neutral,
+                          )
+                        else
+                          NotificationsStatusChip(
+                            label: _labelForSeverity(alert.level),
+                            kind: _chipKindForAlertLevel(alert.level),
+                          ),
+                        if (route != null)
+                          OpenResourceButton(
+                            key: ValueKey('alert_open_resource_${alert.id}'),
+                            route: route,
+                            replaceStack: true,
+                          )
+                        else
+                          // Keeps the row height stable without a destination.
+                          const SizedBox(height: 32),
+                      ],
+                    ),
                   ),
                 ),
-              ),
 
-              onTap: !canOpen
-                  ? null
-                  : () => context.openDetail(
-                      '${AppRoutes.alertDetails}/${Uri.encodeComponent(alert.id)}',
-                    ),
+                onTap: !canOpen
+                    ? null
+                    : () => context.openDetail(
+                        '${AppRoutes.alertDetails}/${Uri.encodeComponent(alert.id)}',
+                      ),
+              ),
             ),
           ),
         ),
@@ -786,88 +788,94 @@ class UpdateTile extends ConsumerWidget {
     );
     final cardRadius = BorderRadius.circular(AppTokens.radiusLg);
 
-    return SelectionHighlight(
-      selected: selected,
-      child: AppPressable(
-        enabled: route != null,
-        child: AppCardSurface(
-          padding: EdgeInsets.zero,
-          child: Material(
-            color: Colors.transparent,
-            borderRadius: cardRadius,
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              onTap: route == null ? null : () => context.openDetail(route),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.lg,
-                  AppSpacing.md,
-                  AppSpacing.md,
-                  AppSpacing.md,
-                ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.only(top: 2),
-                      child: Icon(
-                        _iconForTargetType(target?.type),
-                        color: scheme.primary,
-                        size: 22,
+    return RepaintBoundary(
+      child: SelectionHighlight(
+        selected: selected,
+        child: AppPressable(
+          enabled: route != null,
+          child: AppCardSurface(
+            padding: EdgeInsets.zero,
+            child: Material(
+              color: Colors.transparent,
+              borderRadius: cardRadius,
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: route == null ? null : () => context.openDetail(route),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.lg,
+                    AppSpacing.md,
+                    AppSpacing.md,
+                    AppSpacing.md,
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Icon(
+                          _iconForTargetType(target?.type),
+                          color: scheme.primary,
+                          size: 22,
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: AppSpacing.md),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: textTheme.titleSmall?.copyWith(
-                              fontWeight: FontWeight.w600,
+                      const SizedBox(width: AppSpacing.md),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: textTheme.titleSmall?.copyWith(
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
-                          ),
-                          if (!isCurrent)
+                            if (!isCurrent)
+                              Padding(
+                                padding: const EdgeInsets.only(
+                                  top: AppSpacing.xxs,
+                                ),
+                                child: Text(
+                                  targetName,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: muted,
+                                ),
+                              ),
                             Padding(
                               padding: const EdgeInsets.only(
                                 top: AppSpacing.xxs,
                               ),
                               child: Text(
-                                targetName,
+                                operator == null
+                                    ? startTime
+                                    : '$startTime  ·  $operator',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: muted,
                               ),
                             ),
-                          Padding(
-                            padding: const EdgeInsets.only(top: AppSpacing.xxs),
-                            child: Text(
-                              operator == null
-                                  ? startTime
-                                  : '$startTime  ·  $operator',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: muted,
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          _updateStatusPill(update),
+                          if (resourceRoute != null)
+                            OpenResourceButton(
+                              key: ValueKey(
+                                'update_open_resource_${update.id}',
+                              ),
+                              route: resourceRoute,
                             ),
-                          ),
                         ],
                       ),
-                    ),
-                    const SizedBox(width: AppSpacing.sm),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        _updateStatusPill(update),
-                        if (resourceRoute != null)
-                          OpenResourceButton(
-                            key: ValueKey('update_open_resource_${update.id}'),
-                            route: resourceRoute,
-                          ),
-                      ],
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -1233,9 +1241,13 @@ String _formatTimestamp(DateTime dateTime) {
   return '$y-$m-$d';
 }
 
+final _variantCamelPattern = RegExp('(?<=[a-z0-9])(?=[A-Z])');
+final _opaqueHexPattern = RegExp(r'^[a-fA-F0-9]{12,}$');
+final _opaqueDigitsPattern = RegExp(r'^[0-9]{12,}$');
+
 String _humanizeVariant(String value) {
   final withSpaces = value.replaceAllMapped(
-    RegExp('(?<=[a-z0-9])(?=[A-Z])'),
+    _variantCamelPattern,
     (_) => ' ',
   );
   if (withSpaces.isEmpty) return value;
@@ -1264,8 +1276,8 @@ String? _shortId(String raw) {
   if (value.isEmpty) return null;
   if (value.length <= 12) return value;
 
-  final isHexish = RegExp(r'^[a-fA-F0-9]{12,}$').hasMatch(value);
-  final isDigits = RegExp(r'^[0-9]{12,}$').hasMatch(value);
+  final isHexish = _opaqueHexPattern.hasMatch(value);
+  final isDigits = _opaqueDigitsPattern.hasMatch(value);
   if (!isHexish && !isDigits) return null;
 
   return '${value.substring(0, 6)}…${value.substring(value.length - 4)}';

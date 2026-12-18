@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:komodo_go/composition/containers/containers_provider.dart';
@@ -49,8 +50,10 @@ class _ContainersViewState extends PollingRouteAwareState<ContainersView>
   late final FocusNode _searchFocusNode;
   late final ScrollController _scrollController;
   ProviderSubscription<String>? _searchQuerySubscription;
+  ProviderSubscription<bool>? _activeTabSubscription;
   bool _isSearchVisible = false;
   late final _intro = AppListIntro();
+  _ContainersDerived? _derived;
 
   @override
   void initState() {
@@ -72,17 +75,75 @@ class _ContainersViewState extends PollingRouteAwareState<ContainersView>
         );
       },
     );
+    _activeTabSubscription = ref.listenManual<bool>(
+      mainShellIndexProvider.select((i) => i == 2),
+      (_, isActive) {
+        if (!mounted) return;
+        _syncRefreshTimer(isActiveTab: isActive);
+      },
+    );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _syncRefreshTimer(isActiveTab: ref.read(mainShellIndexProvider) == 2);
+    });
   }
 
   @override
   void dispose() {
     _stopRefreshTimer();
+    _activeTabSubscription?.close();
+    _activeTabSubscription = null;
     _searchQuerySubscription?.close();
     _searchQuerySubscription = null;
     _searchFocusNode.dispose();
     _scrollController.dispose();
     _searchController.dispose();
     super.dispose();
+  }
+
+  _ContainersDerived _derive(
+    List<ContainerOverviewItem> items, {
+    required String? serverId,
+    required String query,
+    required ContainersSortState sort,
+    required bool problemsOnly,
+    required Set<String> states,
+  }) {
+    final previous = _derived;
+    if (previous != null &&
+        previous.serverId == serverId &&
+        previous.query == query &&
+        previous.sort == sort &&
+        previous.problemsOnly == problemsOnly &&
+        setEquals(previous.states, states) &&
+        (identical(previous.items, items) ||
+            listEquals(previous.items, items))) {
+      return previous;
+    }
+
+    final stateOptions = collectDistinct<ContainerOverviewItem>(
+      items,
+      (item) => resourceStateLabel(item.container.state),
+    );
+    final filtered = _applyFilters(
+      items,
+      serverId: serverId,
+      query: query,
+      sort: sort,
+      problemsOnly: problemsOnly,
+      states: states,
+    );
+
+    return _derived = _ContainersDerived(
+      items: items,
+      serverId: serverId,
+      query: query,
+      sort: sort,
+      problemsOnly: problemsOnly,
+      states: Set<String>.of(states),
+      stateOptions: stateOptions,
+      filtered: filtered,
+    );
   }
 
   @override
@@ -121,22 +182,30 @@ class _ContainersViewState extends PollingRouteAwareState<ContainersView>
   @override
   Widget build(BuildContext context) {
     final containersAsync = ref.watch(containersProvider);
-    final actionsState = ref.watch(containerActionsProvider);
-    final serversAsync = ref.watch(serversProvider);
+    final actionBusy = ref.watch(
+      containerActionsProvider.select((state) => state.isLoading),
+    );
+    final servers = ref.watch(
+      serversProvider.select((value) => value.value ?? const <Server>[]),
+    );
     final selectedServerId = ref.watch(containersServerFilterProvider);
     final searchQuery = ref.watch(containersSearchQueryProvider);
     final sortState = ref.watch(containersSortProvider);
-    final isActiveTab = ref.watch(mainShellIndexProvider) == 2;
     const listId = 'containers';
     final prefs = watchResourceViewPrefs(ref, listId);
     final activeFilterCount =
         (searchQuery.trim().isEmpty ? 0 : 1) +
         (selectedServerId == null ? 0 : 1) +
         prefs.activeCount;
-    final stateOptions = collectDistinct<ContainerOverviewItem>(
+    final derived = _derive(
       containersAsync.value?.items ?? const <ContainerOverviewItem>[],
-      (item) => resourceStateLabel(item.container.state),
+      serverId: selectedServerId,
+      query: searchQuery,
+      sort: sortState,
+      problemsOnly: prefs.problemsOnly,
+      states: prefs.states,
     );
+    final stateOptions = derived.stateOptions;
     void clearAllFilters() {
       _searchController.clear();
       ref.read(containersSearchQueryProvider.notifier).query = '';
@@ -144,10 +213,89 @@ class _ContainersViewState extends PollingRouteAwareState<ContainersView>
       clearResourceViewFilters(ref, listId);
     }
 
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      _syncRefreshTimer(isActiveTab: isActiveTab);
-    });
+    final bottomPadding = 16 + MediaQuery.paddingOf(context).bottom;
+    final data = containersAsync.value;
+    final List<Widget> contentSlivers;
+    if (data != null) {
+      final filtered = derived.filtered;
+      if (filtered.isEmpty) {
+        contentSlivers = const [
+          SliverPadding(
+            padding: EdgeInsets.symmetric(horizontal: 16),
+            sliver: SliverToBoxAdapter(
+              child: _EmptyState(key: ValueKey('containers_empty')),
+            ),
+          ),
+        ];
+      } else {
+        contentSlivers = [
+          if (data.errors.isNotEmpty)
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+              sliver: SliverToBoxAdapter(
+                child: _PartialErrorBanner(errors: data.errors),
+              ),
+            ),
+          SliverPadding(
+            key: const ValueKey('containers_data'),
+            padding: EdgeInsets.fromLTRB(16, 0, 16, bottomPadding + 12),
+            sliver: SliverList.builder(
+              itemCount: filtered.length,
+              itemBuilder: (context, i) {
+                final item = filtered[i];
+                final containerKey = item.container.id ?? item.container.name;
+                final fullId = '${item.serverId}/$containerKey';
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: _intro.wrap(
+                    i,
+                    id: fullId,
+                    SelectionHighlight(
+                      selected: widget.selectedId == fullId,
+                      child: ContainerCard(
+                        item: item,
+                        onTap: () => context.openDetail(
+                          '${AppRoutes.containers}/${item.serverId}/${Uri.encodeComponent(containerKey)}',
+                          extra: item,
+                        ),
+                        onAction: (action) => unawaited(
+                          _handleAction(context, ref, item, action),
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ];
+      }
+    } else if (containersAsync.hasError) {
+      contentSlivers = [
+        SliverPadding(
+          padding: EdgeInsets.fromLTRB(16, 0, 16, bottomPadding),
+          sliver: SliverToBoxAdapter(
+            child: ErrorStateView.fromError(
+              key: const ValueKey('containers_error'),
+              title: 'Failed to load containers',
+              error: containersAsync.error!,
+              onRetry: () => ref.invalidate(containersProvider),
+            ),
+          ),
+        ),
+      ];
+    } else {
+      contentSlivers = [
+        SliverPadding(
+          padding: EdgeInsets.fromLTRB(16, 16, 16, bottomPadding),
+          sliver: const SliverToBoxAdapter(
+            child: _ContainersSkeletonBlock(
+              key: ValueKey('containers_loading'),
+            ),
+          ),
+        ),
+      ];
+    }
 
     return PrimaryScrollController(
       controller: _scrollController,
@@ -189,197 +337,121 @@ class _ContainersViewState extends PollingRouteAwareState<ContainersView>
                   children: [
                     RefreshIndicator(
                       onRefresh: pullRefresh,
-                      child: ListView(
+                      child: CustomScrollView(
                         controller: _scrollController,
                         keyboardDismissBehavior:
                             ScrollViewKeyboardDismissBehavior.onDrag,
                         physics: const AlwaysScrollableScrollPhysics(),
-                        padding: EdgeInsets.fromLTRB(
-                          16,
-                          16,
-                          16,
-                          16 + MediaQuery.paddingOf(context).bottom,
-                        ),
-                        children: [
-                          _FiltersRow(
-                            servers: serversAsync.value ?? const <Server>[],
-                            selectedServerId: selectedServerId,
-                            onServerChanged: (value) =>
-                                ref
-                                        .read(
-                                          containersServerFilterProvider
-                                              .notifier,
-                                        )
-                                        .serverId =
-                                    value,
-                            stateOptions: stateOptions,
-                            problemsOnly: prefs.problemsOnly,
-                            selectedStates: prefs.states,
-                            onFilterChanged: (value) =>
-                                _setQuickFilter(value, listId),
-                          ),
-                          const Gap(AppSpacing.md),
-                          _SortRow(
-                            sortState: sortState,
-                            onFieldChanged: (value) =>
-                                ref
-                                        .read(containersSortProvider.notifier)
-                                        .field =
-                                    value,
-                            onToggleDirection: () => ref
-                                .read(containersSortProvider.notifier)
-                                .toggleDirection(),
-                          ),
-                          AppSwitcher(
-                            child: _isSearchVisible
-                                ? Padding(
-                                    padding: const EdgeInsets.only(top: 12),
-                                    child: _SearchField(
-                                      focusNode: _searchFocusNode,
-                                      controller: _searchController,
-                                      onChanged: (value) =>
-                                          ref
-                                                  .read(
-                                                    containersSearchQueryProvider
-                                                        .notifier,
-                                                  )
-                                                  .query =
-                                              value,
-                                      onClear: () {
-                                        _searchController.clear();
+                        slivers: [
+                          SliverPadding(
+                            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                            sliver: SliverToBoxAdapter(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  _FiltersRow(
+                                    servers: servers,
+                                    selectedServerId: selectedServerId,
+                                    onServerChanged: (value) =>
                                         ref
                                                 .read(
-                                                  containersSearchQueryProvider
+                                                  containersServerFilterProvider
                                                       .notifier,
                                                 )
-                                                .query =
-                                            '';
-                                      },
-                                    ),
-                                  )
-                                : const SizedBox.shrink(),
-                          ),
-                          if (!_isSearchVisible &&
-                              searchQuery.trim().isNotEmpty) ...[
-                            const Gap(8),
-                            ResourceActiveFilterChips(
-                              listId: listId,
-                              includeQuickFilters: false,
-                              onClearAll: clearAllFilters,
-                              extraChips: [
-                                ActiveFilterChip(
-                                  label: 'Search: ${searchQuery.trim()}',
-                                  onRemove: () {
-                                    _searchController.clear();
-                                    ref
-                                            .read(
-                                              containersSearchQueryProvider
-                                                  .notifier,
-                                            )
-                                            .query =
-                                        '';
-                                  },
-                                ),
-                              ],
-                            ),
-                          ],
-                          const Gap(12),
-                          RefreshStatusHeader(
-                            async: containersAsync,
-                            pulling: isPulling,
-                            onRetry: refreshData,
-                          ),
-                          AppSwitcher(
-                            animateSize: false,
-                            child: containersAsync.when(
-                              skipLoadingOnRefresh: true,
-                              skipLoadingOnReload: true,
-                              skipError: true,
-                              data: (result) {
-                                final filtered = _applyFilters(
-                                  result.items,
-                                  serverId: selectedServerId,
-                                  query: searchQuery,
-                                  sort: sortState,
-                                  problemsOnly: prefs.problemsOnly,
-                                  states: prefs.states,
-                                );
-
-                                if (filtered.isEmpty) {
-                                  return const _EmptyState(
-                                    key: ValueKey('containers_empty'),
-                                  );
-                                }
-
-                                return Column(
-                                  key: const ValueKey('containers_data'),
-                                  children: [
-                                    if (result.errors.isNotEmpty) ...[
-                                      _PartialErrorBanner(
-                                        errors: result.errors,
-                                      ),
-                                      const Gap(12),
-                                    ],
-                                    for (
-                                      var i = 0;
-                                      i < filtered.length;
-                                      i++
-                                    ) ...[
-                                      _intro.wrap(
-                                        i,
-                                        id:
-                                            '${filtered[i].serverId}/'
-                                            '${filtered[i].container.id ?? filtered[i].container.name}',
-                                        SelectionHighlight(
-                                          selected:
-                                              widget.selectedId ==
-                                              '${filtered[i].serverId}/${filtered[i].container.id ?? filtered[i].container.name}',
-                                          child: ContainerCard(
-                                            item: filtered[i],
-                                            onTap: () {
-                                              final containerKey =
-                                                  filtered[i].container.id ??
-                                                  filtered[i].container.name;
-                                              context.openDetail(
-                                                '${AppRoutes.containers}/${filtered[i].serverId}/${Uri.encodeComponent(containerKey)}',
-                                                extra: filtered[i],
-                                              );
-                                            },
-                                            onAction: (action) => unawaited(
-                                              _handleAction(
-                                                context,
-                                                ref,
-                                                filtered[i],
-                                                action,
-                                              ),
+                                                .serverId =
+                                            value,
+                                    stateOptions: stateOptions,
+                                    problemsOnly: prefs.problemsOnly,
+                                    selectedStates: prefs.states,
+                                    onFilterChanged: (value) =>
+                                        _setQuickFilter(value, listId),
+                                  ),
+                                  const Gap(AppSpacing.md),
+                                  _SortRow(
+                                    sortState: sortState,
+                                    onFieldChanged: (value) =>
+                                        ref
+                                                .read(
+                                                  containersSortProvider
+                                                      .notifier,
+                                                )
+                                                .field =
+                                            value,
+                                    onToggleDirection: () => ref
+                                        .read(containersSortProvider.notifier)
+                                        .toggleDirection(),
+                                  ),
+                                  AppSwitcher(
+                                    child: _isSearchVisible
+                                        ? Padding(
+                                            padding: const EdgeInsets.only(
+                                              top: 12,
                                             ),
-                                          ),
+                                            child: _SearchField(
+                                              focusNode: _searchFocusNode,
+                                              controller: _searchController,
+                                              onChanged: (value) =>
+                                                  ref
+                                                          .read(
+                                                            containersSearchQueryProvider
+                                                                .notifier,
+                                                          )
+                                                          .query =
+                                                      value,
+                                              onClear: () {
+                                                _searchController.clear();
+                                                ref
+                                                        .read(
+                                                          containersSearchQueryProvider
+                                                              .notifier,
+                                                        )
+                                                        .query =
+                                                    '';
+                                              },
+                                            ),
+                                          )
+                                        : const SizedBox.shrink(),
+                                  ),
+                                  if (!_isSearchVisible &&
+                                      searchQuery.trim().isNotEmpty) ...[
+                                    const Gap(8),
+                                    ResourceActiveFilterChips(
+                                      listId: listId,
+                                      includeQuickFilters: false,
+                                      onClearAll: clearAllFilters,
+                                      extraChips: [
+                                        ActiveFilterChip(
+                                          label:
+                                              'Search: ${searchQuery.trim()}',
+                                          onRemove: () {
+                                            _searchController.clear();
+                                            ref
+                                                    .read(
+                                                      containersSearchQueryProvider
+                                                          .notifier,
+                                                    )
+                                                    .query =
+                                                '';
+                                          },
                                         ),
-                                      ),
-                                      const Gap(12),
-                                    ],
-                                    const SizedBox(height: 12),
+                                      ],
+                                    ),
                                   ],
-                                );
-                              },
-                              loading: () => const Padding(
-                                key: ValueKey('containers_loading'),
-                                padding: EdgeInsets.only(top: 16),
-                                child: _ContainersSkeletonBlock(),
-                              ),
-                              error: (error, stack) => ErrorStateView.fromError(
-                                key: const ValueKey('containers_error'),
-                                title: 'Failed to load containers',
-                                error: error,
-                                onRetry: () =>
-                                    ref.invalidate(containersProvider),
+                                  const Gap(12),
+                                  RefreshStatusHeader(
+                                    async: containersAsync,
+                                    pulling: isPulling,
+                                    onRetry: refreshData,
+                                  ),
+                                ],
                               ),
                             ),
                           ),
+                          ...contentSlivers,
                         ],
                       ),
                     ),
-                    ActionBusyOverlay(busy: actionsState.isLoading),
+                    ActionBusyOverlay(busy: actionBusy),
                   ],
                 ),
               ),
@@ -664,6 +736,36 @@ class _SortRow extends StatelessWidget {
   }
 }
 
+class _ContainersDerived {
+  const _ContainersDerived({
+    required this.items,
+    required this.serverId,
+    required this.query,
+    required this.sort,
+    required this.problemsOnly,
+    required this.states,
+    required this.stateOptions,
+    required this.filtered,
+  });
+
+  final List<ContainerOverviewItem> items;
+  final String? serverId;
+  final String query;
+  final ContainersSortState sort;
+  final bool problemsOnly;
+  final Set<String> states;
+  final List<String> stateOptions;
+  final List<ContainerOverviewItem> filtered;
+}
+
+class _ContainerSortEntry {
+  const _ContainerSortEntry(this.item, this.nameLower, this.metric);
+
+  final ContainerOverviewItem item;
+  final String nameLower;
+  final double? metric;
+}
+
 List<ContainerOverviewItem> _applyFilters(
   List<ContainerOverviewItem> items, {
   required String? serverId,
@@ -674,27 +776,60 @@ List<ContainerOverviewItem> _applyFilters(
 }) {
   final normalizedQuery = query.trim().toLowerCase();
 
-  final filtered = items.where((item) {
-    if (serverId != null && item.serverId != serverId) return false;
+  // Decorate-sort-undecorate: parse metrics and lowercase names once per item
+  // instead of O(N log N) times inside List.sort.
+  final entries = <_ContainerSortEntry>[];
+  for (final item in items) {
+    if (serverId != null && item.serverId != serverId) continue;
     if (problemsOnly &&
         containerSeverity(item.container) > ResourceSeverity.maxProblem) {
-      return false;
+      continue;
     }
     if (states.isNotEmpty &&
         !states.contains(resourceStateLabel(item.container.state))) {
-      return false;
+      continue;
     }
-    if (normalizedQuery.isEmpty) return true;
+    final nameLower = item.container.name.toLowerCase();
+    if (normalizedQuery.isNotEmpty) {
+      final image = (item.container.image ?? '').toLowerCase();
+      final serverName = item.serverName.toLowerCase();
+      if (!nameLower.contains(normalizedQuery) &&
+          !image.contains(normalizedQuery) &&
+          !serverName.contains(normalizedQuery)) {
+        continue;
+      }
+    }
+    entries.add(
+      _ContainerSortEntry(
+        item,
+        nameLower,
+        _metricValue(item.container.stats, sort.field),
+      ),
+    );
+  }
 
-    final name = item.container.name.toLowerCase();
-    final image = (item.container.image ?? '').toLowerCase();
-    final serverName = item.serverName.toLowerCase();
-    return name.contains(normalizedQuery) ||
-        image.contains(normalizedQuery) ||
-        serverName.contains(normalizedQuery);
-  }).toList();
+  entries.sort((a, b) {
+    final result = sort.field == ContainersSortField.name
+        ? (sort.descending
+              ? -a.nameLower.compareTo(b.nameLower)
+              : a.nameLower.compareTo(b.nameLower))
+        : _compareMetric(a.metric, b.metric, sort.descending);
+    return result != 0 ? result : a.nameLower.compareTo(b.nameLower);
+  });
 
-  return filtered..sort((a, b) => _compareBySort(a, b, sort));
+  return [for (final e in entries) e.item];
+}
+
+double? _metricValue(ContainerStats? stats, ContainersSortField field) {
+  if (stats == null) return null;
+  return switch (field) {
+    ContainersSortField.name => null,
+    ContainersSortField.cpu => stats.cpuPercentValue,
+    ContainersSortField.memory => stats.memPercentValue,
+    ContainersSortField.network => stats.netIoTotalBytes,
+    ContainersSortField.blockIo => stats.blockIoTotalBytes,
+    ContainersSortField.pids => stats.pidsValue?.toDouble(),
+  };
 }
 
 class _PartialErrorBanner extends StatelessWidget {
@@ -731,48 +866,6 @@ class _PartialErrorBanner extends StatelessWidget {
       ),
     );
   }
-}
-
-int _compareBySort(
-  ContainerOverviewItem a,
-  ContainerOverviewItem b,
-  ContainersSortState sort,
-) {
-  final nameA = a.container.name.toLowerCase();
-  final nameB = b.container.name.toLowerCase();
-
-  final result = switch (sort.field) {
-    ContainersSortField.name =>
-      sort.descending ? -nameA.compareTo(nameB) : nameA.compareTo(nameB),
-    ContainersSortField.cpu => _compareMetric(
-      a.container.stats?.cpuPercentValue,
-      b.container.stats?.cpuPercentValue,
-      sort.descending,
-    ),
-    ContainersSortField.memory => _compareMetric(
-      a.container.stats?.memPercentValue,
-      b.container.stats?.memPercentValue,
-      sort.descending,
-    ),
-    ContainersSortField.network => _compareMetric(
-      a.container.stats?.netIoTotalBytes,
-      b.container.stats?.netIoTotalBytes,
-      sort.descending,
-    ),
-    ContainersSortField.blockIo => _compareMetric(
-      a.container.stats?.blockIoTotalBytes,
-      b.container.stats?.blockIoTotalBytes,
-      sort.descending,
-    ),
-    ContainersSortField.pids => _compareMetric(
-      a.container.stats?.pidsValue?.toDouble(),
-      b.container.stats?.pidsValue?.toDouble(),
-      sort.descending,
-    ),
-  };
-
-  if (result != 0) return result;
-  return nameA.compareTo(nameB);
 }
 
 int _compareMetric(double? a, double? b, bool descending) {
@@ -821,7 +914,7 @@ class _EmptyState extends StatelessWidget {
 }
 
 class _ContainersSkeletonBlock extends StatelessWidget {
-  const _ContainersSkeletonBlock();
+  const _ContainersSkeletonBlock({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -861,7 +954,10 @@ int containerSeverity(ContainerListItem container) {
   };
 }
 
+final _exitedCodePattern = RegExp(r'Exited \((\d+)\)');
+
 bool _exitedWithError(String? status) {
-  final match = RegExp(r'Exited \((\d+)\)').firstMatch(status ?? '');
+  if (status == null || status.isEmpty) return false;
+  final match = _exitedCodePattern.firstMatch(status);
   return match != null && match.group(1) != '0';
 }

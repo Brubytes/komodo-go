@@ -93,16 +93,9 @@ class _ActionDetailViewState extends ConsumerState<ActionDetailView>
       return _fileContentsController!;
     }
 
-    _fileContentsController = CodeEditorController(
+    _fileContentsController = AppSyntaxHighlight.createController(
+      language: 'typescript',
       text: text,
-      lightHighlighter: Highlighter(
-        language: 'typescript',
-        theme: AppSyntaxHighlight.lightTheme,
-      ),
-      darkHighlighter: Highlighter(
-        language: 'typescript',
-        theme: AppSyntaxHighlight.darkTheme,
-      ),
     );
     return _fileContentsController!;
   }
@@ -626,16 +619,9 @@ class ActionConfigEditorContentState extends State<ActionConfigEditorContent> {
     required String language,
     required String text,
   }) {
-    return CodeEditorController(
+    return AppSyntaxHighlight.createController(
+      language: language,
       text: text,
-      lightHighlighter: Highlighter(
-        language: language,
-        theme: AppSyntaxHighlight.lightTheme,
-      ),
-      darkHighlighter: Highlighter(
-        language: language,
-        theme: AppSyntaxHighlight.darkTheme,
-      ),
     );
   }
 

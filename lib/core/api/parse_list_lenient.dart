@@ -21,10 +21,13 @@ List<T> parseListLenient<T>(
   for (final item in json) {
     total += 1;
     try {
-      if (item is! Map) {
+      if (item is Map<String, dynamic>) {
+        result.add(fromJson(item));
+      } else if (item is Map) {
+        result.add(fromJson(Map<String, dynamic>.from(item)));
+      } else {
         throw TypeError();
       }
-      result.add(fromJson(Map<String, dynamic>.from(item)));
     } on Object catch (e) {
       final failure = parseFailureFrom(e);
       if (failure == null) rethrow;

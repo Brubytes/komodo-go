@@ -70,7 +70,19 @@ class _ContainerDetailViewState
   Widget build(BuildContext context) {
     final serverId = widget.serverId;
     final container = _container;
-    final containersAsync = ref.watch(containersProvider);
+    final containerSlice = ref.watch(
+      containersProvider.select((async) {
+        final value = async.value;
+        return (
+          hasValue: value != null,
+          item: value == null ? null : _findItem(value.items),
+          isBackgroundRefresh: async.isBackgroundRefresh,
+          hasStaleError: async.hasStaleError,
+          hasError: async.hasError,
+          error: async.error,
+        );
+      }),
+    );
     final inspectionAsync = ref.watch(
       containerInspectionProvider(
         serverIdOrName: serverId,
@@ -83,8 +95,12 @@ class _ContainerDetailViewState
         containerIdOrName: container,
       ),
     );
-    ref.watch(containerActionsProvider);
-    final isShellActive = ref.watch(mainShellIndexProvider) == 2;
+    // Keep the autoDispose actions notifier alive while this screen is shown
+    // without rebuilding on unrelated action transitions.
+    ref.watch(containerActionsProvider.select((state) => state.isLoading));
+    final isShellActive = ref.watch(
+      mainShellIndexProvider.select((i) => i == 2),
+    );
     final logsPolling = shouldPoll(
       isActiveTab: isShellActive && _activeTabId == _tabLogs,
       enabled: _autoRefreshLogs,
@@ -94,14 +110,13 @@ class _ContainerDetailViewState
     // loaded once. After that the live list is the truth, and it keeps its
     // previous value while refreshing, so the header never reverts to a
     // stale snapshot.
-    final containers = containersAsync.value;
     final ContainerOverviewItem? item;
-    if (containers == null) {
+    if (!containerSlice.hasValue) {
       item = widget.initialItem;
     } else {
-      item = _findItem(containers.items);
+      item = containerSlice.item;
     }
-    final notFound = containers != null && item == null;
+    final notFound = containerSlice.hasValue && item == null;
 
     final Widget headerContent;
     if (item != null) {
@@ -110,11 +125,11 @@ class _ContainerDetailViewState
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           RefreshProgressBar(
-            active: containersAsync.isBackgroundRefresh && !_pulling,
+            active: containerSlice.isBackgroundRefresh && !_pulling,
           ),
           StaleDataBanner(
-            visible: containersAsync.hasStaleError,
-            error: containersAsync.error,
+            visible: containerSlice.hasStaleError,
+            error: containerSlice.error,
             onRetry: () => ref.invalidate(containersProvider),
             padding: const EdgeInsets.only(bottom: AppSpacing.md),
           ),
@@ -123,11 +138,11 @@ class _ContainerDetailViewState
           _buildActionBar(context, item),
         ],
       );
-    } else if (containersAsync.hasError) {
+    } else if (containerSlice.hasError) {
       headerContent = ErrorStateView.fromError(
         key: const ValueKey('container_header_error'),
         title: 'Failed to load container',
-        error: containersAsync.error!,
+        error: containerSlice.error!,
         onRetry: () => ref.invalidate(containersProvider),
       );
     } else if (notFound) {

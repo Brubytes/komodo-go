@@ -15,6 +15,7 @@ import 'package:komodo_go/features/alerters/data/models/alerter_list_item.dart';
 import 'package:komodo_go/features/alerters/presentation/providers/alerters_provider.dart';
 import 'package:komodo_go/features/alerters/presentation/views/alerters_view.dart';
 import 'package:komodo_go/features/containers/data/models/container.dart';
+import 'package:komodo_go/features/containers/presentation/widgets/container_card.dart';
 import 'package:komodo_go/features/notifications/presentation/providers/alerts_provider.dart';
 import 'package:komodo_go/features/servers/data/models/server.dart';
 import 'package:komodo_go/features/servers/presentation/providers/servers_provider.dart';
@@ -281,8 +282,17 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final listView = tester.widget<ListView>(find.byType(ListView));
-      final controller = listView.controller!..jumpTo(500);
+      // Build the visible cards and scroll cache, not the entire list.
+      expect(find.byType(ContainerCard), findsWidgets);
+      expect(
+        find.byType(ContainerCard).evaluate().length,
+        lessThan(items.length),
+      );
+
+      final scrollView = tester.widget<CustomScrollView>(
+        find.byType(CustomScrollView),
+      );
+      final controller = scrollView.controller!..jumpTo(500);
       await tester.pump();
       expect(controller.offset, greaterThanOrEqualTo(400));
 

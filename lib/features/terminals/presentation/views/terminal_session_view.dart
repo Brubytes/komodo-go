@@ -64,12 +64,57 @@ class _TerminalSessionViewState extends ConsumerState<TerminalSessionView> {
   double _fontSize = 13;
   var _disposed = false;
 
+  // Coalesce bursty PTY output chunks into one Terminal.write per frame (~16ms)
+  // and debounce intermediate resize events during keyboard/split animations.
+  final StringBuffer _pendingOutput = StringBuffer();
+  Timer? _outputFlushTimer;
+  Timer? _resizeDebounceTimer;
+  (int, int)? _lastSentSize;
+  (int, int)? _pendingResize;
+
   /// Incremented for every bootstrap/connect/delete so results of superseded
   /// in-flight connects can be detected and closed.
   var _connectGeneration = 0;
 
   bool _isStale(int generation) =>
       _disposed || !mounted || generation != _connectGeneration;
+
+  void _enqueueOutput(String chunk) {
+    if (chunk.isEmpty) return;
+    _pendingOutput.write(chunk);
+    _outputFlushTimer ??= Timer(
+      const Duration(milliseconds: 16),
+      _flushOutput,
+    );
+  }
+
+  void _flushOutput() {
+    _outputFlushTimer?.cancel();
+    _outputFlushTimer = null;
+    if (_disposed || _pendingOutput.isEmpty) {
+      _pendingOutput.clear();
+      return;
+    }
+    final batch = _pendingOutput.toString();
+    _pendingOutput.clear();
+    _terminal.write(batch);
+  }
+
+  void _scheduleResize(int cols, int rows) {
+    if (cols <= 0 || rows <= 0) return;
+    final next = (cols, rows);
+    if (next == _lastSentSize && _resizeDebounceTimer == null) return;
+    _pendingResize = next;
+    _resizeDebounceTimer?.cancel();
+    _resizeDebounceTimer = Timer(const Duration(milliseconds: 80), () {
+      _resizeDebounceTimer = null;
+      final size = _pendingResize;
+      _pendingResize = null;
+      if (_disposed || size == null || size == _lastSentSize) return;
+      _lastSentSize = size;
+      _connection?.sendResize(cols: size.$1, rows: size.$2);
+    });
+  }
 
   @override
   void initState() {
@@ -80,7 +125,7 @@ class _TerminalSessionViewState extends ConsumerState<TerminalSessionView> {
         _connection?.sendInput(data);
       }
       ..onResize = (width, height, pixelWidth, pixelHeight) {
-        _connection?.sendResize(cols: width, rows: height);
+        _scheduleResize(width, height);
       };
     _controller = TerminalController();
     _terminalFocusNode = FocusNode()..addListener(_handleTerminalFocus);
@@ -106,6 +151,11 @@ class _TerminalSessionViewState extends ConsumerState<TerminalSessionView> {
   @override
   void dispose() {
     _disposed = true;
+    _outputFlushTimer?.cancel();
+    _outputFlushTimer = null;
+    _pendingOutput.clear();
+    _resizeDebounceTimer?.cancel();
+    _resizeDebounceTimer = null;
     unawaited(_disconnect());
     _terminalFocusNode
       ..removeListener(_handleTerminalFocus)
@@ -203,10 +253,12 @@ class _TerminalSessionViewState extends ConsumerState<TerminalSessionView> {
       }
 
       _connection = conn;
+      _lastSentSize = null;
       _outputSub = conn.output.listen(
-        _terminal.write,
+        _enqueueOutput,
         onError: (Object err) {
           if (_disposed || !mounted) return;
+          _flushOutput();
           setState(() {
             _status = _ConnectionState.error;
             _errorMessage = err.toString();
@@ -215,11 +267,13 @@ class _TerminalSessionViewState extends ConsumerState<TerminalSessionView> {
       );
       _doneSub = conn.done.listen((_) {
         if (_disposed || !mounted) return;
+        _flushOutput();
         _terminal.write('\r\n\x1b[33m[Session closed]\x1b[0m\r\n');
         setState(() => _status = _ConnectionState.disconnected);
       });
 
       if (_terminal.viewWidth > 0 && _terminal.viewHeight > 0) {
+        _lastSentSize = (_terminal.viewWidth, _terminal.viewHeight);
         conn.sendResize(cols: _terminal.viewWidth, rows: _terminal.viewHeight);
       }
 
@@ -234,6 +288,13 @@ class _TerminalSessionViewState extends ConsumerState<TerminalSessionView> {
   }
 
   Future<void> _disconnect() async {
+    _outputFlushTimer?.cancel();
+    _outputFlushTimer = null;
+    _pendingOutput.clear();
+    _resizeDebounceTimer?.cancel();
+    _resizeDebounceTimer = null;
+    _lastSentSize = null;
+    _pendingResize = null;
     await _outputSub?.cancel();
     _outputSub = null;
     await _doneSub?.cancel();
@@ -440,12 +501,14 @@ class _TerminalSessionViewState extends ConsumerState<TerminalSessionView> {
                       ),
                     ),
                   )
-                : TerminalView(
-                    _terminal,
-                    controller: _controller,
-                    focusNode: _terminalFocusNode,
-                    padding: const EdgeInsets.all(AppSpacing.sm),
-                    textStyle: TerminalStyle(fontSize: _fontSize),
+                : RepaintBoundary(
+                    child: TerminalView(
+                      _terminal,
+                      controller: _controller,
+                      focusNode: _terminalFocusNode,
+                      padding: const EdgeInsets.all(AppSpacing.sm),
+                      textStyle: TerminalStyle(fontSize: _fontSize),
+                    ),
                   ),
           ),
           _MobileTerminalKeyBar(

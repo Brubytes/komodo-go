@@ -37,27 +37,14 @@ class DetailCodeEditor extends StatelessWidget {
       padding: const EdgeInsets.all(12),
       child: Stack(
         children: [
-          ListenableBuilder(
-            listenable: controller,
-            builder: (context, _) {
-              final lines = '\n'.allMatches(controller.text).length + 1;
-              final height = (lines * 18.0 + 12).clamp(
-                minHeight,
-                maxHeight < minHeight ? minHeight : maxHeight,
-              );
-              return SizedBox(
-                height: height,
-                width: double.infinity,
-                child: LiteralCodeEditor(
-                  controller: controller,
-                  readOnly: readOnly,
-                  scrollOnlyWhenFocused: true,
-                  textStyle:
-                      textTheme.bodySmall?.copyWith(fontFamily: 'monospace') ??
-                      const TextStyle(fontFamily: 'monospace', fontSize: 12),
-                ),
-              );
-            },
+          _AutoHeightCodeEditor(
+            controller: controller,
+            minHeight: minHeight,
+            maxHeight: maxHeight,
+            readOnly: readOnly,
+            textStyle:
+                textTheme.bodySmall?.copyWith(fontFamily: 'monospace') ??
+                const TextStyle(fontFamily: 'monospace', fontSize: 12),
           ),
           if (enableFullscreen)
             Positioned(
@@ -100,6 +87,98 @@ class DetailCodeEditor extends StatelessWidget {
               ),
             ),
         ],
+      ),
+    );
+  }
+}
+
+class _AutoHeightCodeEditor extends StatefulWidget {
+  const _AutoHeightCodeEditor({
+    required this.controller,
+    required this.minHeight,
+    required this.maxHeight,
+    required this.readOnly,
+    required this.textStyle,
+  });
+
+  final CodeEditorController controller;
+  final double minHeight;
+  final double maxHeight;
+  final bool readOnly;
+  final TextStyle textStyle;
+
+  @override
+  State<_AutoHeightCodeEditor> createState() => _AutoHeightCodeEditorState();
+}
+
+class _AutoHeightCodeEditorState extends State<_AutoHeightCodeEditor> {
+  String? _lastText;
+  late double _height;
+
+  @override
+  void initState() {
+    super.initState();
+    _height = _computeHeight(widget.controller.text);
+    widget.controller.addListener(_onControllerChanged);
+  }
+
+  @override
+  void didUpdateWidget(covariant _AutoHeightCodeEditor oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      oldWidget.controller.removeListener(_onControllerChanged);
+      widget.controller.addListener(_onControllerChanged);
+      _lastText = null;
+      _height = _computeHeight(widget.controller.text);
+    } else if (oldWidget.minHeight != widget.minHeight ||
+        oldWidget.maxHeight != widget.maxHeight) {
+      _lastText = null;
+      _height = _computeHeight(widget.controller.text);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_onControllerChanged);
+    super.dispose();
+  }
+
+  void _onControllerChanged() {
+    final text = widget.controller.text;
+    if (text == _lastText) return;
+    final nextHeight = _computeHeight(text);
+    if (nextHeight != _height) {
+      setState(() => _height = nextHeight);
+    }
+  }
+
+  double _computeHeight(String text) {
+    _lastText = text;
+    final upper = widget.maxHeight < widget.minHeight
+        ? widget.minHeight
+        : widget.maxHeight;
+    // Stop scanning once we already hit maxHeight.
+    final maxLinesNeeded = ((upper - 12) / 18.0).ceil();
+    var lines = 1;
+    for (var i = 0; i < text.length; i++) {
+      if (text.codeUnitAt(i) == 10) {
+        lines++;
+        if (lines >= maxLinesNeeded) break;
+      }
+    }
+    return (lines * 18.0 + 12).clamp(widget.minHeight, upper);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: _height,
+      width: double.infinity,
+      child: LiteralCodeEditor(
+        controller: widget.controller,
+        readOnly: widget.readOnly,
+        scrollOnlyWhenFocused: true,
+        textStyle: widget.textStyle,
       ),
     );
   }

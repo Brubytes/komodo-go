@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:komodo_go/features/actions/data/models/action.dart';
 import 'package:komodo_go/features/builds/data/models/build.dart';
 import 'package:komodo_go/features/deployments/data/models/deployment.dart';
@@ -9,6 +10,7 @@ import 'package:komodo_go/shared/resources/providers/resources_target_provider.d
 
 enum HomeOpsTone { healthy, active, attention, failed, unknown }
 
+@immutable
 class HomeOpsStatusCount {
   const HomeOpsStatusCount({
     required this.label,
@@ -19,8 +21,19 @@ class HomeOpsStatusCount {
   final String label;
   final int count;
   final HomeOpsTone tone;
+
+  @override
+  bool operator ==(Object other) =>
+      other is HomeOpsStatusCount &&
+      other.label == label &&
+      other.count == count &&
+      other.tone == tone;
+
+  @override
+  int get hashCode => Object.hash(label, count, tone);
 }
 
+@immutable
 class HomeOpsRowData {
   const HomeOpsRowData({
     required this.title,
@@ -32,24 +45,55 @@ class HomeOpsRowData {
   final ResourceType type;
   final List<HomeOpsStatusCount> statuses;
 
-  int get total => statuses.fold(0, (sum, status) => sum + status.count);
+  int get total {
+    var sum = 0;
+    for (final status in statuses) {
+      sum += status.count;
+    }
+    return sum;
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is HomeOpsRowData &&
+      other.title == title &&
+      other.type == type &&
+      listEquals(other.statuses, statuses);
+
+  @override
+  int get hashCode => Object.hash(title, type, Object.hashAll(statuses));
 }
 
+@immutable
 class HomeOpsSnapshot {
   const HomeOpsSnapshot(this.rows);
 
   final List<HomeOpsRowData> rows;
 
-  int count(HomeOpsTone tone) => rows.fold(
-    0,
-    (sum, row) =>
-        sum +
-        row.statuses
-            .where((status) => status.tone == tone)
-            .fold(0, (rowSum, status) => rowSum + status.count),
-  );
+  int count(HomeOpsTone tone) {
+    var sum = 0;
+    for (final row in rows) {
+      for (final status in row.statuses) {
+        if (status.tone == tone) sum += status.count;
+      }
+    }
+    return sum;
+  }
 
-  int get totalResources => rows.fold(0, (sum, row) => sum + row.total);
+  int get totalResources {
+    var sum = 0;
+    for (final row in rows) {
+      sum += row.total;
+    }
+    return sum;
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is HomeOpsSnapshot && listEquals(other.rows, rows);
+
+  @override
+  int get hashCode => Object.hashAll(rows);
 }
 
 HomeOpsSnapshot buildHomeOpsSnapshot({
@@ -61,181 +105,347 @@ HomeOpsSnapshot buildHomeOpsSnapshot({
   required List<ActionListItem> actions,
   required List<ResourceSyncListItem> syncs,
 }) {
-  final deploymentStates = deployments
-      .where((item) => !item.template)
-      .map((item) => item.info?.state ?? DeploymentState.unknown);
-  final stackStates = stacks
-      .where((item) => !item.template)
-      .map((item) => item.info.state);
-  final buildStates = builds
-      .where((item) => !item.template)
-      .map((item) => item.info.state);
-  final repoStates = repos
-      .where((item) => !item.template)
-      .map((item) => item.info.state);
-  final procedureStates = procedures
-      .where((item) => !item.template)
-      .map((item) => item.info.state);
-  final actionStates = actions
-      .where((item) => !item.template)
-      .map((item) => item.info.state);
-  final syncStates = syncs
-      .where((item) => !item.template)
-      .map((item) => item.info.state);
+  var stackRunning = 0;
+  var stackInProgress = 0;
+  var stackStopped = 0;
+  var stackUnhealthy = 0;
+  var stackUnknown = 0;
+  for (final item in stacks) {
+    if (item.template) continue;
+    switch (item.info.state) {
+      case StackState.running:
+        stackRunning++;
+      case StackState.deploying || StackState.restarting || StackState.removing:
+        stackInProgress++;
+      case StackState.paused ||
+          StackState.stopped ||
+          StackState.created ||
+          StackState.down:
+        stackStopped++;
+      case StackState.unhealthy || StackState.dead:
+        stackUnhealthy++;
+      case StackState.unknown:
+        stackUnknown++;
+    }
+  }
+
+  var depRunning = 0;
+  var depInProgress = 0;
+  var depStopped = 0;
+  var depFailed = 0;
+  var depUnknown = 0;
+  for (final item in deployments) {
+    if (item.template) continue;
+    switch (item.info?.state ?? DeploymentState.unknown) {
+      case DeploymentState.running:
+        depRunning++;
+      case DeploymentState.deploying ||
+          DeploymentState.restarting ||
+          DeploymentState.stopping ||
+          DeploymentState.removing:
+        depInProgress++;
+      case DeploymentState.created ||
+          DeploymentState.paused ||
+          DeploymentState.exited ||
+          DeploymentState.notDeployed:
+        depStopped++;
+      case DeploymentState.unhealthy || DeploymentState.dead:
+        depFailed++;
+      case DeploymentState.unknown:
+        depUnknown++;
+    }
+  }
+
+  var buildOk = 0;
+  var buildBuilding = 0;
+  var buildFailed = 0;
+  var buildUnknown = 0;
+  for (final item in builds) {
+    if (item.template) continue;
+    switch (item.info.state) {
+      case BuildState.ok:
+        buildOk++;
+      case BuildState.building:
+        buildBuilding++;
+      case BuildState.failed:
+        buildFailed++;
+      case BuildState.unknown:
+        buildUnknown++;
+    }
+  }
+
+  var repoOk = 0;
+  var repoWorking = 0;
+  var repoFailed = 0;
+  var repoUnknown = 0;
+  for (final item in repos) {
+    if (item.template) continue;
+    switch (item.info.state) {
+      case RepoState.ok:
+        repoOk++;
+      case RepoState.cloning || RepoState.pulling || RepoState.building:
+        repoWorking++;
+      case RepoState.failed:
+        repoFailed++;
+      case RepoState.unknown:
+        repoUnknown++;
+    }
+  }
+
+  var procOk = 0;
+  var procRunning = 0;
+  var procFailed = 0;
+  var procUnknown = 0;
+  for (final item in procedures) {
+    if (item.template) continue;
+    switch (item.info.state) {
+      case ProcedureState.ok:
+        procOk++;
+      case ProcedureState.running:
+        procRunning++;
+      case ProcedureState.failed:
+        procFailed++;
+      case ProcedureState.unknown:
+        procUnknown++;
+    }
+  }
+
+  var actionOk = 0;
+  var actionRunning = 0;
+  var actionFailed = 0;
+  var actionUnknown = 0;
+  for (final item in actions) {
+    if (item.template) continue;
+    switch (item.info.state) {
+      case ActionState.ok:
+        actionOk++;
+      case ActionState.running:
+        actionRunning++;
+      case ActionState.failed:
+        actionFailed++;
+      case ActionState.unknown:
+        actionUnknown++;
+    }
+  }
+
+  var syncOk = 0;
+  var syncSyncing = 0;
+  var syncPending = 0;
+  var syncFailed = 0;
+  var syncUnknown = 0;
+  for (final item in syncs) {
+    if (item.template) continue;
+    switch (item.info.state) {
+      case ResourceSyncState.ok:
+        syncOk++;
+      case ResourceSyncState.syncing:
+        syncSyncing++;
+      case ResourceSyncState.pending:
+        syncPending++;
+      case ResourceSyncState.failed:
+        syncFailed++;
+      case ResourceSyncState.unknown:
+        syncUnknown++;
+    }
+  }
 
   return HomeOpsSnapshot([
     HomeOpsRowData(
       title: 'Stacks',
       type: ResourceType.stacks,
       statuses: [
-        _status('Running', HomeOpsTone.healthy, stackStates, {
-          StackState.running,
-        }),
-        _status('In progress', HomeOpsTone.active, stackStates, {
-          StackState.deploying,
-          StackState.restarting,
-          StackState.removing,
-        }),
-        _status('Stopped', HomeOpsTone.attention, stackStates, {
-          StackState.paused,
-          StackState.stopped,
-          StackState.created,
-          StackState.down,
-        }),
-        _status('Unhealthy', HomeOpsTone.failed, stackStates, {
-          StackState.unhealthy,
-          StackState.dead,
-        }),
-        _status('Unknown', HomeOpsTone.unknown, stackStates, {
-          StackState.unknown,
-        }),
+        HomeOpsStatusCount(
+          label: 'Running',
+          count: stackRunning,
+          tone: HomeOpsTone.healthy,
+        ),
+        HomeOpsStatusCount(
+          label: 'In progress',
+          count: stackInProgress,
+          tone: HomeOpsTone.active,
+        ),
+        HomeOpsStatusCount(
+          label: 'Stopped',
+          count: stackStopped,
+          tone: HomeOpsTone.attention,
+        ),
+        HomeOpsStatusCount(
+          label: 'Unhealthy',
+          count: stackUnhealthy,
+          tone: HomeOpsTone.failed,
+        ),
+        HomeOpsStatusCount(
+          label: 'Unknown',
+          count: stackUnknown,
+          tone: HomeOpsTone.unknown,
+        ),
       ],
     ),
     HomeOpsRowData(
       title: 'Deployments',
       type: ResourceType.deployments,
       statuses: [
-        _status('Running', HomeOpsTone.healthy, deploymentStates, {
-          DeploymentState.running,
-        }),
-        _status('In progress', HomeOpsTone.active, deploymentStates, {
-          DeploymentState.deploying,
-          DeploymentState.restarting,
-          DeploymentState.stopping,
-          DeploymentState.removing,
-        }),
-        _status('Stopped', HomeOpsTone.attention, deploymentStates, {
-          DeploymentState.created,
-          DeploymentState.paused,
-          DeploymentState.exited,
-          DeploymentState.notDeployed,
-        }),
-        _status('Failed', HomeOpsTone.failed, deploymentStates, {
-          DeploymentState.unhealthy,
-          DeploymentState.dead,
-        }),
-        _status('Unknown', HomeOpsTone.unknown, deploymentStates, {
-          DeploymentState.unknown,
-        }),
+        HomeOpsStatusCount(
+          label: 'Running',
+          count: depRunning,
+          tone: HomeOpsTone.healthy,
+        ),
+        HomeOpsStatusCount(
+          label: 'In progress',
+          count: depInProgress,
+          tone: HomeOpsTone.active,
+        ),
+        HomeOpsStatusCount(
+          label: 'Stopped',
+          count: depStopped,
+          tone: HomeOpsTone.attention,
+        ),
+        HomeOpsStatusCount(
+          label: 'Failed',
+          count: depFailed,
+          tone: HomeOpsTone.failed,
+        ),
+        HomeOpsStatusCount(
+          label: 'Unknown',
+          count: depUnknown,
+          tone: HomeOpsTone.unknown,
+        ),
       ],
     ),
     HomeOpsRowData(
       title: 'Builds',
       type: ResourceType.builds,
       statuses: [
-        _status('Ok', HomeOpsTone.healthy, buildStates, {BuildState.ok}),
-        _status('Building', HomeOpsTone.active, buildStates, {
-          BuildState.building,
-        }),
-        _status('Failed', HomeOpsTone.failed, buildStates, {
-          BuildState.failed,
-        }),
-        _status('Unknown', HomeOpsTone.unknown, buildStates, {
-          BuildState.unknown,
-        }),
+        HomeOpsStatusCount(
+          label: 'Ok',
+          count: buildOk,
+          tone: HomeOpsTone.healthy,
+        ),
+        HomeOpsStatusCount(
+          label: 'Building',
+          count: buildBuilding,
+          tone: HomeOpsTone.active,
+        ),
+        HomeOpsStatusCount(
+          label: 'Failed',
+          count: buildFailed,
+          tone: HomeOpsTone.failed,
+        ),
+        HomeOpsStatusCount(
+          label: 'Unknown',
+          count: buildUnknown,
+          tone: HomeOpsTone.unknown,
+        ),
       ],
     ),
     HomeOpsRowData(
       title: 'Repos',
       type: ResourceType.repos,
       statuses: [
-        _status('Ok', HomeOpsTone.healthy, repoStates, {RepoState.ok}),
-        _status('Working', HomeOpsTone.active, repoStates, {
-          RepoState.cloning,
-          RepoState.pulling,
-          RepoState.building,
-        }),
-        _status('Failed', HomeOpsTone.failed, repoStates, {RepoState.failed}),
-        _status('Unknown', HomeOpsTone.unknown, repoStates, {
-          RepoState.unknown,
-        }),
+        HomeOpsStatusCount(
+          label: 'Ok',
+          count: repoOk,
+          tone: HomeOpsTone.healthy,
+        ),
+        HomeOpsStatusCount(
+          label: 'Working',
+          count: repoWorking,
+          tone: HomeOpsTone.active,
+        ),
+        HomeOpsStatusCount(
+          label: 'Failed',
+          count: repoFailed,
+          tone: HomeOpsTone.failed,
+        ),
+        HomeOpsStatusCount(
+          label: 'Unknown',
+          count: repoUnknown,
+          tone: HomeOpsTone.unknown,
+        ),
       ],
     ),
     HomeOpsRowData(
       title: 'Procedures',
       type: ResourceType.procedures,
       statuses: [
-        _status('Ok', HomeOpsTone.healthy, procedureStates, {
-          ProcedureState.ok,
-        }),
-        _status('Running', HomeOpsTone.active, procedureStates, {
-          ProcedureState.running,
-        }),
-        _status('Failed', HomeOpsTone.failed, procedureStates, {
-          ProcedureState.failed,
-        }),
-        _status('Unknown', HomeOpsTone.unknown, procedureStates, {
-          ProcedureState.unknown,
-        }),
+        HomeOpsStatusCount(
+          label: 'Ok',
+          count: procOk,
+          tone: HomeOpsTone.healthy,
+        ),
+        HomeOpsStatusCount(
+          label: 'Running',
+          count: procRunning,
+          tone: HomeOpsTone.active,
+        ),
+        HomeOpsStatusCount(
+          label: 'Failed',
+          count: procFailed,
+          tone: HomeOpsTone.failed,
+        ),
+        HomeOpsStatusCount(
+          label: 'Unknown',
+          count: procUnknown,
+          tone: HomeOpsTone.unknown,
+        ),
       ],
     ),
     HomeOpsRowData(
       title: 'Actions',
       type: ResourceType.actions,
       statuses: [
-        _status('Ok', HomeOpsTone.healthy, actionStates, {ActionState.ok}),
-        _status('Running', HomeOpsTone.active, actionStates, {
-          ActionState.running,
-        }),
-        _status('Failed', HomeOpsTone.failed, actionStates, {
-          ActionState.failed,
-        }),
-        _status('Unknown', HomeOpsTone.unknown, actionStates, {
-          ActionState.unknown,
-        }),
+        HomeOpsStatusCount(
+          label: 'Ok',
+          count: actionOk,
+          tone: HomeOpsTone.healthy,
+        ),
+        HomeOpsStatusCount(
+          label: 'Running',
+          count: actionRunning,
+          tone: HomeOpsTone.active,
+        ),
+        HomeOpsStatusCount(
+          label: 'Failed',
+          count: actionFailed,
+          tone: HomeOpsTone.failed,
+        ),
+        HomeOpsStatusCount(
+          label: 'Unknown',
+          count: actionUnknown,
+          tone: HomeOpsTone.unknown,
+        ),
       ],
     ),
     HomeOpsRowData(
       title: 'Syncs',
       type: ResourceType.syncs,
       statuses: [
-        _status('Ok', HomeOpsTone.healthy, syncStates, {
-          ResourceSyncState.ok,
-        }),
-        _status('Syncing', HomeOpsTone.active, syncStates, {
-          ResourceSyncState.syncing,
-        }),
-        _status('Pending', HomeOpsTone.attention, syncStates, {
-          ResourceSyncState.pending,
-        }),
-        _status('Failed', HomeOpsTone.failed, syncStates, {
-          ResourceSyncState.failed,
-        }),
-        _status('Unknown', HomeOpsTone.unknown, syncStates, {
-          ResourceSyncState.unknown,
-        }),
+        HomeOpsStatusCount(
+          label: 'Ok',
+          count: syncOk,
+          tone: HomeOpsTone.healthy,
+        ),
+        HomeOpsStatusCount(
+          label: 'Syncing',
+          count: syncSyncing,
+          tone: HomeOpsTone.active,
+        ),
+        HomeOpsStatusCount(
+          label: 'Pending',
+          count: syncPending,
+          tone: HomeOpsTone.attention,
+        ),
+        HomeOpsStatusCount(
+          label: 'Failed',
+          count: syncFailed,
+          tone: HomeOpsTone.failed,
+        ),
+        HomeOpsStatusCount(
+          label: 'Unknown',
+          count: syncUnknown,
+          tone: HomeOpsTone.unknown,
+        ),
       ],
     ),
   ]);
 }
-
-HomeOpsStatusCount _status<T>(
-  String label,
-  HomeOpsTone tone,
-  Iterable<T> states,
-  Set<T> matches,
-) => HomeOpsStatusCount(
-  label: label,
-  count: states.where(matches.contains).length,
-  tone: tone,
-);

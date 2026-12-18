@@ -56,7 +56,7 @@ class ActiveConnection extends _$ActiveConnection {
 
 /// Provides the Dio HTTP client configured for Komodo API.
 /// Returns null if no active connection is configured (user not authenticated).
-@riverpod
+@Riverpod(keepAlive: true)
 Dio? dio(Ref ref) {
   final activeConnection = ref.watch(activeConnectionProvider);
   final credentials = activeConnection?.credentials;
@@ -101,7 +101,7 @@ Dio? dio(Ref ref) {
 
 /// Provides the Komodo API client.
 /// Returns null if Dio is not configured (user not authenticated).
-@riverpod
+@Riverpod(keepAlive: true)
 KomodoApiClient? apiClient(Ref ref) {
   final dio = ref.watch(dioProvider);
   final capabilities = ref.watch(komodoApiCapabilitiesProvider);

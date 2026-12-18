@@ -135,14 +135,19 @@ List<String> collectDistinct<T>(
     ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
 }
 
+final _camelCaseBoundary = RegExp('(?<=[a-z])(?=[A-Z])');
+final _stateLabelCache = <Enum, String>{};
+
 /// Human label for a state enum value, e.g. `notOk` -> `Not ok`.
 String resourceStateLabel(Enum value) {
-  final spaced = value.name.replaceAllMapped(
-    RegExp('(?<=[a-z])(?=[A-Z])'),
-    (_) => ' ',
-  );
-  final lower = spaced.toLowerCase();
-  return lower.isEmpty ? lower : lower[0].toUpperCase() + lower.substring(1);
+  return _stateLabelCache.putIfAbsent(value, () {
+    final spaced = value.name.replaceAllMapped(
+      _camelCaseBoundary,
+      (_) => ' ',
+    );
+    final lower = spaced.toLowerCase();
+    return lower.isEmpty ? lower : lower[0].toUpperCase() + lower.substring(1);
+  });
 }
 
 /// Number of filters that deviate from their defaults.

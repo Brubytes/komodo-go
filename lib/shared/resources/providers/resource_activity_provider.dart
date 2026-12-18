@@ -92,14 +92,15 @@ class ResourceActivityNotifier extends Notifier<ResourceActivity> {
   @visibleForTesting
   static const followUps = [Duration(seconds: 2), Duration(seconds: 8)];
 
-  final List<Timer> _timers = <Timer>[];
+  final List<_ScheduledPulse> _scheduled = <_ScheduledPulse>[];
 
   @override
   ResourceActivity build() {
     ref.onDispose(() {
-      for (final timer in _timers) {
-        timer.cancel();
+      for (final entry in _scheduled) {
+        entry.timer.cancel();
       }
+      _scheduled.clear();
     });
     return const ResourceActivity();
   }
@@ -113,11 +114,39 @@ class ResourceActivityNotifier extends Notifier<ResourceActivity> {
   }
 
   void _schedulePulse(Duration delay, Set<ActivityScope> scopes) {
-    late final Timer timer;
-    timer = Timer(delay, () {
-      _timers.remove(timer);
-      state = state.bump(scopes);
+    // Coalesce overlapping follow-up timers for the same delay so rapid or
+    // batch actions don't trigger redundant refetch waves.
+    for (var i = _scheduled.length - 1; i >= 0; i--) {
+      final existing = _scheduled[i];
+      if (existing.delay != delay) continue;
+      existing.scopes.removeAll(scopes);
+      if (existing.scopes.isEmpty) {
+        existing.timer.cancel();
+        _scheduled.removeAt(i);
+      }
+    }
+
+    final pendingScopes = Set<ActivityScope>.of(scopes);
+    late final _ScheduledPulse entry;
+    final timer = Timer(delay, () {
+      _scheduled.remove(entry);
+      if (pendingScopes.isNotEmpty) {
+        state = state.bump(pendingScopes);
+      }
     });
-    _timers.add(timer);
+    entry = _ScheduledPulse(delay: delay, scopes: pendingScopes, timer: timer);
+    _scheduled.add(entry);
   }
+}
+
+class _ScheduledPulse {
+  _ScheduledPulse({
+    required this.delay,
+    required this.scopes,
+    required this.timer,
+  });
+
+  final Duration delay;
+  final Set<ActivityScope> scopes;
+  final Timer timer;
 }

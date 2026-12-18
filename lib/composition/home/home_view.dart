@@ -334,7 +334,9 @@ class _ServerStatTiles extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final servers = ref.watch(serversProvider).value ?? const [];
+    final servers = ref.watch(
+      serversProvider.select((value) => value.value ?? const <Server>[]),
+    );
     return SizedBox(
       height: 130,
       child: ListView.separated(
@@ -503,34 +505,90 @@ class HomeAlertsSection extends ConsumerWidget {
   }
 }
 
+/// Derived ops pulse state so [HomeOpsPulseSection] only rebuilds when the
+/// aggregated snapshot, error, or first-load state actually changes.
+final Provider<AsyncValue<HomeOpsSnapshot>> _homeOpsPulseProvider =
+    Provider.autoDispose<AsyncValue<HomeOpsSnapshot>>(
+      (ref) {
+        final deploymentsAsync = ref.watch(deploymentsProvider);
+        final stacksAsync = ref.watch(stacksProvider);
+        final reposAsync = ref.watch(reposProvider);
+        final syncsAsync = ref.watch(syncsProvider);
+        final buildsAsync = ref.watch(buildsProvider);
+        final proceduresAsync = ref.watch(proceduresProvider);
+        final actionsAsync = ref.watch(actionsProvider);
+
+        final asyncValues = <AsyncValue<dynamic>>[
+          deploymentsAsync,
+          stacksAsync,
+          reposAsync,
+          syncsAsync,
+          buildsAsync,
+          proceduresAsync,
+          actionsAsync,
+        ];
+
+        final hasAnyValue = asyncValues.any((value) => value.hasValue);
+        if (!hasAnyValue) {
+          final errorValue = asyncValues
+              .where((value) => value.hasError)
+              .firstOrNull;
+          if (errorValue != null) {
+            return AsyncValue.error(
+              errorValue.error!,
+              errorValue.stackTrace ?? StackTrace.empty,
+            );
+          }
+          return const AsyncValue.loading();
+        }
+
+        return AsyncValue.data(
+          buildHomeOpsSnapshot(
+            deployments: deploymentsAsync.value ?? const <Deployment>[],
+            stacks: stacksAsync.value ?? const <StackListItem>[],
+            builds: buildsAsync.value ?? const <BuildListItem>[],
+            repos: reposAsync.value ?? const <RepoListItem>[],
+            procedures: proceduresAsync.value ?? const <ProcedureListItem>[],
+            actions: actionsAsync.value ?? const <ActionListItem>[],
+            syncs: syncsAsync.value ?? const <ResourceSyncListItem>[],
+          ),
+        );
+      },
+    );
+
 /// Operational resource overview across all resource kinds.
 class HomeOpsPulseSection extends ConsumerWidget {
   const HomeOpsPulseSection({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final opsAsync = ref.watch(_homeOpsPulseProvider);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const HomeSectionHeader(title: 'Ops pulse'),
         const Gap(8),
         AppSwitcher(
-          child: _buildOpsPulseCard(
-            context: context,
-            deploymentsAsync: ref.watch(deploymentsProvider),
-            stacksAsync: ref.watch(stacksProvider),
-            reposAsync: ref.watch(reposProvider),
-            syncsAsync: ref.watch(syncsProvider),
-            buildsAsync: ref.watch(buildsProvider),
-            proceduresAsync: ref.watch(proceduresProvider),
-            actionsAsync: ref.watch(actionsProvider),
-            onNavigate: (row) => _goToResources(
-              context,
-              ref,
-              row.type,
-              problemsOnly: row.statuses.any(
-                (s) => s.tone == HomeOpsTone.failed && s.count > 0,
+          child: opsAsync.when(
+            data: (snapshot) => _buildOpsPulseData(
+              context: context,
+              snapshot: snapshot,
+              onNavigate: (row) => _goToResources(
+                context,
+                ref,
+                row.type,
+                problemsOnly: row.statuses.any(
+                  (s) => s.tone == HomeOpsTone.failed && s.count > 0,
+                ),
               ),
+            ),
+            loading: () => const HomeLoadingTile(
+              key: ValueKey('home_loading'),
+              minHeight: 260,
+            ),
+            error: (error, _) => HomeErrorTile(
+              key: const ValueKey('home_error'),
+              message: error.toString(),
             ),
           ),
         ),
@@ -540,61 +598,11 @@ class HomeOpsPulseSection extends ConsumerWidget {
   }
 }
 
-Widget _buildOpsPulseCard({
+Widget _buildOpsPulseData({
   required BuildContext context,
-  required AsyncValue<List<Deployment>> deploymentsAsync,
-  required AsyncValue<List<StackListItem>> stacksAsync,
-  required AsyncValue<List<RepoListItem>> reposAsync,
-  required AsyncValue<List<ResourceSyncListItem>> syncsAsync,
-  required AsyncValue<List<BuildListItem>> buildsAsync,
-  required AsyncValue<List<ProcedureListItem>> proceduresAsync,
-  required AsyncValue<List<ActionListItem>> actionsAsync,
+  required HomeOpsSnapshot snapshot,
   required void Function(HomeOpsRowData row) onNavigate,
 }) {
-  final asyncValues = <AsyncValue<dynamic>>[
-    deploymentsAsync,
-    stacksAsync,
-    reposAsync,
-    syncsAsync,
-    buildsAsync,
-    proceduresAsync,
-    actionsAsync,
-  ];
-
-  // Only a first-load failure (no source has a value) replaces the card;
-  // a source that errors or reloads keeps its previous value.
-  final hasAnyValue = asyncValues.any((value) => value.hasValue);
-  if (!hasAnyValue) {
-    final errorValue = asyncValues.where((value) => value.hasError).firstOrNull;
-    if (errorValue != null) {
-      return HomeErrorTile(
-        key: const ValueKey('home_error'),
-        message: errorValue.error.toString(),
-      );
-    }
-    return const HomeLoadingTile(
-      key: ValueKey('home_loading'),
-      minHeight: 260,
-    );
-  }
-
-  final deployments = deploymentsAsync.value ?? <Deployment>[];
-  final stacks = stacksAsync.value ?? <StackListItem>[];
-  final repos = reposAsync.value ?? <RepoListItem>[];
-  final syncs = syncsAsync.value ?? <ResourceSyncListItem>[];
-  final builds = buildsAsync.value ?? <BuildListItem>[];
-  final procedures = proceduresAsync.value ?? <ProcedureListItem>[];
-  final actions = actionsAsync.value ?? <ActionListItem>[];
-
-  final snapshot = buildHomeOpsSnapshot(
-    deployments: deployments,
-    stacks: stacks,
-    builds: builds,
-    repos: repos,
-    procedures: procedures,
-    actions: actions,
-    syncs: syncs,
-  );
   if (snapshot.totalResources == 0) {
     return const HomeEmptyListTile(
       icon: AppIcons.activity,
