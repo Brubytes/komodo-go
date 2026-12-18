@@ -1,215 +1,65 @@
 <p align="center">
-  <img src="assets/komodo-go-logo_circle.png" alt="Komodo Go logo" width="140">
+  <img src="assets/komodo-go-logo_circle_small.png" width="96" alt="">
+</p>
+<h1 align="center">Komodo Go</h1>
+<p align="center">
+  Manage your <a href="https://komo.do">Komodo</a> servers, stacks and containers from iOS or Android.
+</p>
+<p align="center">
+  <strong><a href="https://apps.apple.com/app/id6758161017">App Store</a></strong> ·
+  <strong><a href="https://play.google.com/store/apps/details?id=com.brubytes.komodo_go">Google Play</a></strong> ·
+  <a href="https://komodogo.eu">Website</a> ·
+  <a href="CHANGELOG.md">Changelog</a>
 </p>
 
-# Komodo Go
+<p align="center">
+  <a href="docs/images/home_dashboard.webp"><img src="docs/images/home_dashboard.webp" width="30%" alt="Dashboard showing an unreachable server, a failed build and fleet-wide usage"></a>
+  &nbsp;
+  <a href="docs/images/server_detail.webp"><img src="docs/images/server_detail.webp" width="30%" alt="Primary Node with CPU, memory and disk usage over time"></a>
+  &nbsp;
+  <a href="docs/images/stack_logs.webp"><img src="docs/images/stack_logs.webp" width="30%" alt="Searchable Demo Stack logs with output from multiple services"></a>
+</p>
 
-[![License: GPL-3.0](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
-[![PR Checks](https://github.com/Brubytes/komodo-go/actions/workflows/flutter-analyze.yml/badge.svg)](https://github.com/Brubytes/komodo-go/actions/workflows/flutter-analyze.yml)
+## Try it out
 
-| Platform | Status |
-| --- | --- |
-| Android | [![Android CI](https://api.codemagic.io/apps/697fac44dbc045a607ea177d/release-android/status_badge.svg)](https://codemagic.io/app/697fac44dbc045a607ea177d/release-android/latest_build) |
-| iOS | [![iOS CI](https://api.codemagic.io/apps/697fac44dbc045a607ea177d/release-ios/status_badge.svg)](https://codemagic.io/app/697fac44dbc045a607ea177d/release-ios/latest_build) |
+Select **Komodo Demo** on the login screen to explore the dashboard, inspect a server and search stack logs. The demo runs on your device with sample data. You can try it without a server or credentials.
 
- Komodo Go is a native iOS/Android application that allows you to control Komodo on the go. While it covers many options, it is not feature-complete compared to the Komodo Web UI.
+To connect your own instance, enter your **Server URL**, **API Key** and **API Secret**. Use an HTTPS URL reachable from your device and a key with only the permissions you need.
 
- The app is currently in beta, if you want to join you can find the download links [on the website](https://komodogo.eu/beta).
+## What you can do
 
-## Komodo project
+- **Investigate an alert.** Check which server is unreachable, review resource usage and trace a failed build through its logs.
+- **Deploy a change.** Edit a stack’s Compose file, deploy it and follow the logs across services.
+- **Troubleshoot Docker.** Inspect images, networks and volumes, check Swarm services or open a shell on a server or in a container.
+- **Manage automation.** Review schedules, edit procedure stages and run actions.
 
-Komodo Go is a third-party client for [Komodo 🦎](https://komo.do).
+Komodo Go is an independent Flutter client. Some administration and configuration tasks still require the Komodo web UI.
 
-## Requirements
+## Run from source
 
-- Flutter, pinned via [FVM](https://fvm.app/) in `.fvmrc`
-Optional tools:
-- [Patrol](https://patrol.leancode.co/) for running integration tests
-- [Maestro](https://docs.maestro.dev/) and [storepix](https://www.npmjs.com/package/storepix) for App Store screenshot generation
-
-## Development
-
-- `fvm flutter pub get` to install dependencies
-- `fvm dart run build_runner build --delete-conflicting-outputs` to generate code
-- `fvm flutter run` to run the app
-- `fvm flutter analyze` to analyze the code
-- `fvm flutter test` to run tests
-  
-## Testing
-
-See [TESTING.md](TESTING.md) for the full testing strategy, available test suites, and
-step-by-step commands.
-
-### Integration tests (Patrol)
-
-More advanced tests are implemented with [Patrol](https://patrol.leancode.co/) and located in `integration_test/`.
-
-Run the Patrol iOS integration test suite on a simulator via the Patrol CLI:
-
-- `patrol test -t integration_test/app_test.dart -d <SIMULATOR_UDID> -v`
-- `patrol test -t integration_test/resource_flows/stacks_services_logs_test.dart -d <SIMULATOR_UDID> -v`
-
-Tip: you can list simulator device IDs with `xcrun simctl list` or `fvm flutter devices`.
-
-Note: Xcode UI tests often run on a temporary cloned simulator instance, which may shut down when the run finishes.
-
-## Releases
-
-- `rc-*` tags trigger Codemagic signed build verification (`release-verify-android`, `release-verify-ios`) without publishing.
-- RC verification includes static analysis and the unit/widget suite. CI enforces `pubspec.lock` so verification and publishing use the same resolved packages.
-- `v*` tags trigger actual release workflows (`release-android`, `release-ios`).
-- Release version name is taken from the tag (for example `v1.2.3` -> `1.2.3`), while release build number is auto-incremented from Google Play/TestFlight.
-- Version 0.6.0 requires iOS 15 or later.
-
-Use the interactive helper from the repository root:
+Install [FVM](https://fvm.app/) and set up an [iOS or Android development environment](https://docs.flutter.dev/get-started/install). Start a simulator or emulator, or connect a device.
 
 ```bash
-./scripts/release_tag.sh
+git clone https://github.com/Brubytes/komodo-go.git
+cd komodo-go
+fvm install
+fvm flutter pub get
+fvm dart run build_runner build
+fvm flutter run --dart-define=KOMODO_DEMO_MODE=true
 ```
 
-The helper can also optionally create a GitHub Release for `v*` tags when `gh` is installed and authenticated. If `release-notes/<version>.md` exists, the helper uses those curated notes; otherwise it generates notes from merged changes.
-On non-`main` branches, it can also open a PR to `main` for version-bump commits.
-
-[`CHANGELOG.md`](CHANGELOG.md) has a short summary of every release; add an entry for each new version.
-
-Release notes for each version come from one place and reach GitHub, the App Store, and Google Play:
-
-- `release-notes/<version>.md`: GitHub release body. Codemagic converts it to plain text for TestFlight "What to Test" and App Store "What's New" (max 4,000 characters).
-- `release-notes/<version>.store.txt`: Google Play release notes (max 500 characters).
-- `metadata/version/<version>/en-US.json` (optional): App Store description, keywords, promotional text, and URLs submitted with the release.
-
-`scripts/store_release_notes.py` builds Codemagic's `release_notes.json` from these files during `v*` builds, and `rc-*` builds fail early if they're missing or too long. Check locally with `python3 scripts/store_release_notes.py check <version>`. `v*` iOS builds are submitted for App Store review with a manual release.
-
-## Demo mode
-
-The app always exposes a demo connection backed by an in-process fake backend.
-It is available as an option on the login screen.
-
-- Auto-connect on startup: `--dart-define=KOMODO_DEMO_MODE=true`
-- Optional overrides:
-  - `KOMODO_DEMO_NAME` (default: `Komodo Demo`)
-  - `KOMODO_DEMO_API_KEY` (default: `demo-key`)
-  - `KOMODO_DEMO_API_SECRET` (default: `demo-secret`)
-  - `KOMODO_DEMO_AVAILABLE` (default: `true`)
-
-## Design system / theming
-
-The app uses a single unified Material 3 theme on both iOS and Android (no platform-specific split, except for the main navigation bar).
-
-- Brand colors:
-  - Primary: `#014226`
-  - Secondary: `#4EB333`
-- Theme entry points:
-  - Tokens: [`lib/core/theme/app_tokens.dart`](lib/core/theme/app_tokens.dart)
-  - Theme: [`lib/core/theme/app_theme.dart`](lib/core/theme/app_theme.dart)
-
-Guidelines:
-
-- Prefer `Theme.of(context).colorScheme` for UI colors.
-- Don’t hard-code hex colors in widgets unless there is a strong reason.
-
-## App Store screenshots (Maestro + storepix)
-
-The project includes a Maestro flow for capturing iOS screenshots and a storepix configuration for producing App Store-ready assets.
-
-### Prerequisites
-
-- [Maestro](https://docs.maestro.dev/getting-started/installing-maestro) installed globally
-- [storepix](https://www.npmjs.com/package/storepix) installed globally
-- Xcode + iOS Simulator for iOS screenshots
-- Android Studio + Android Emulator for Android screenshots
-- FVM Flutter (`fvm`)
-
-### Generate raw screenshots (Maestro)
-
-The flows (`.maestro/screenshots*.yaml`) run against a demo build (`--dart-define=KOMODO_DEMO_MODE=true`, mock backend, no real server needed). The default `mixed` mode captures shots 01-05 in dark mode and 06-08 in light mode:
-
-| # | Screen | Mode |
-|---|--------|------|
-| 01 | Home dashboard ("Needs attention") | dark |
-| 02 | Servers list | dark |
-| 03 | Server detail | dark |
-| 04 | Stack config (compose) | dark |
-| 05 | Stack logs | dark |
-| 06 | Containers | light |
-| 07 | Resources overview | light |
-| 08 | Notifications | light |
-
-```bash
-# Modes: mixed (default) | light | dark | all
-.maestro/run_screenshots.sh --build mixed
-```
-
-Options: `--build` (always rebuild the simulator app), `--device "<simulator name>"` (or env `DEVICE_NAME`, default `iPhone 14 Plus`), `--output <dir>` (or env `OUTPUT_DIR`, default `.maestro/screenshots`). Simulators booted by the script are shut down again afterwards. Pick one of `xcrun simctl list devices available`; the capture size is the simulator's native resolution.
-
-Capture the App Store sizes (iPhone 6.9" = 1320x2868, iPad 13" = 2064x2752):
-
-```bash
-.maestro/run_screenshots.sh --build --device "iPhone 18 Pro Max" --output .maestro/screenshots/iPhone
-.maestro/run_screenshots.sh --device "iPad Pro 13-inch (M5)" --output .maestro/screenshots/iPad
-```
-
-Notes:
-
-- Use an iPad Pro 13" simulator for 2064x2752. The iPad Air 13" is 2048x2732 and fails storepix validation.
-- If Maestro hangs at startup, something on your machine is listening on a local port that Maestro's Android (adb) discovery probes. Check with `lsof -iTCP -sTCP:LISTEN -P`, or wrap Maestro with a sandbox profile that denies that port via `MAESTRO_CMD_PREFIX="sandbox-exec -f deny.sb"`.
-- The raw PNGs are git-ignored. Review every PNG before framing (no spinners, errors or debug banner).
-
-### Prepare Storepix inputs
-
-Copy the raw captures into the per-device Storepix input folders (same file names in both):
-
-```bash
-cp .maestro/screenshots/iPhone/*.png storepix/screenshots/iPhone/
-cp .maestro/screenshots/iPad/*.png   storepix/screenshots/iPad/
-```
-
-Storepix picks `storepix/screenshots/iPhone/` for `iphone-*` devices and `storepix/screenshots/iPad/` for `ipad-*` devices (the config references `./screenshots/<file>.png`).
-
-### Generate App Store assets (storepix)
-
-Run from the project root. The config generates `iphone-6.9` (1320x2868), `iphone-6.5` (1284x2778) and `ipad-13` (2064x2752). The 6.5" size is scaled from the 6.9" captures, which storepix rejects by default, so skip its exact-size validation:
-
-```bash
-storepix generate --skip-validation
-```
-
-Outputs are saved to `storepix/output/<device>/` (git-ignored):
-
-- `storepix/output/iphone-6.9/`
-- `storepix/output/iphone-6.5/`
-- `storepix/output/ipad-13/`
-
-Apple requires 6.9" (or 6.5") iPhone and 13" iPad screenshots; PNGs must have no alpha channel (`sips -g hasAlpha <file>` should print `no`). Captions are defined in `storepix/storepix.config.js`.
-
-### Generate Google Play feature graphic (storepix)
-
-This repo includes a dedicated Storepix config for the Google Play feature graphic (1024×500):
-
-- `storepix/storepix.feature-graphic.config.js`
-
-Run from the project root:
-
-```bash
-storepix generate \
-  --device android-feature-graphic \
-  --template feature-graphic \
-  --config ./storepix/storepix.feature-graphic.config.js
-```
-
-Output:
-
-- `storepix/output/feature-graphic/android-feature-graphic/feature-graphic.png`
-
-## License
-
-This project is licensed under the GNU General Public License v3.0. See [LICENSE](LICENSE).
+Complete onboarding on first launch. If prompted, choose **Komodo Demo**. On later launches, the flag selects the demo when no connection is active.
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, workflow, and test guidance.
+Start with the [contributor guide](CONTRIBUTING.md) for the code layout and development workflow. Before opening a pull request, run the same checks as [CI](https://github.com/Brubytes/komodo-go/actions/workflows/flutter-analyze.yml).
 
-## Community
+```bash
+./scripts/format.sh --check
+fvm flutter analyze
+fvm flutter test
+```
 
-- [Code of Conduct](CODE_OF_CONDUCT.md)
-- [Security Policy](SECURITY.md)
+[Testing](TESTING.md) · [Screenshots](docs/screenshots.md) · [Releases](docs/releases.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [Report a vulnerability](SECURITY.md)
+
+Licensed under the [GNU General Public License v3.0](LICENSE).
