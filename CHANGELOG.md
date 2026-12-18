@@ -2,6 +2,10 @@
 
 What changed in each Komodo Go release, in a few lines. The full notes for each version, as shown in the App Store and on GitHub, are in [`release-notes/`](release-notes/).
 
+## 0.10.0 (Unreleased)
+
+Redeploy multiple stacks and retry just the failures. With Komodo Core 2.4, you can cancel deploys, check container health and set up alerts for unhealthy workloads. Large container lists scroll more smoothly. [Full notes](release-notes/0.10.0.md)
+
 ## 0.9.0 (2026-12-11)
 
 Terminals, Docker and Swarm management, and creating and editing every kind of resource.

@@ -1,0 +1,4 @@
+• Redeploy multiple stacks, track each result and retry just the failures.
+• With Komodo Core 2.4, cancel deploys, check container health, enable unhealthy alerts and force stacks to recreate containers.
+• Runs that made no changes are hidden from Updates.
+• Large container lists scroll more smoothly, and log search keeps keyboard focus.
