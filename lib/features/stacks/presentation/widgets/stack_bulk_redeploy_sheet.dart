@@ -2,17 +2,12 @@ import 'dart:async';
 
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:komodo_go/core/api/update_tracking.dart';
-import 'package:komodo_go/core/error/failures.dart';
-import 'package:komodo_go/core/review/app_review_policy.dart';
-import 'package:komodo_go/core/review/app_review_provider.dart';
 import 'package:komodo_go/core/theme/status_colors.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
 import 'package:komodo_go/core/ui/app_motion.dart';
+import 'package:komodo_go/core/ui/app_snack_bar.dart';
 import 'package:komodo_go/features/stacks/data/models/stack.dart';
-import 'package:komodo_go/features/stacks/data/repositories/stack_repository.dart';
-import 'package:komodo_go/features/stacks/presentation/providers/stacks_provider.dart';
-import 'package:komodo_go/shared/resources/providers/resource_activity_provider.dart';
+import 'package:komodo_go/features/stacks/presentation/providers/stack_bulk_redeploy_provider.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Shows a confirmation dialog listing the selected stacks and count before
@@ -166,477 +161,393 @@ Future<bool> showStackBulkRedeployConfirmation(
   return result ?? false;
 }
 
-/// Opens a modal progress sheet that redeploys each selected stack via the
-/// standard `StackRepository.deployStack` workflow and reports progress,
-/// successes, skips, and failures individually.
-Future<void> showStackBulkRedeploySheet(
-  BuildContext context, {
+/// Starts a bulk redeploy of [stacks] and opens its progress sheet.
+///
+/// The deploys run in [stackBulkRedeployProvider], not in the sheet, so the
+/// sheet can be closed at any time while they continue in the background;
+/// [showStackBulkRedeploySheet] reopens it. Returns false when another bulk
+/// redeploy is still running (its sheet is shown instead).
+Future<bool> startStackBulkRedeploy(
+  BuildContext context,
+  WidgetRef ref, {
   required List<StackListItem> stacks,
   required Map<String, String> serverNames,
-  VoidCallback? onCompleted,
 }) async {
-  if (stacks.isEmpty) return;
+  if (stacks.isEmpty) return false;
+  final started = ref
+      .read(stackBulkRedeployProvider.notifier)
+      .start(stacks, serverNames: serverNames);
+  if (!context.mounted) return started;
+  if (!started) {
+    AppSnackBar.show(
+      context,
+      'A bulk redeploy is already running.',
+      tone: AppSnackBarTone.warning,
+    );
+  }
+  unawaited(showStackBulkRedeploySheet(context));
+  return started;
+}
+
+/// Opens the progress sheet of the current bulk redeploy, if any. Closing it
+/// only hides the progress; the redeploy keeps running.
+Future<void> showStackBulkRedeploySheet(BuildContext context) async {
   await showModalBottomSheet<void>(
     context: context,
     sheetAnimationStyle: AppMotion.sheetStyle(context),
     isScrollControlled: true,
-    isDismissible: false,
-    enableDrag: false,
     useSafeArea: true,
     useRootNavigator: true,
-    builder: (_) => _StackBulkRedeploySheet(
-      stacks: stacks,
-      serverNames: serverNames,
-      onCompleted: onCompleted,
-    ),
+    builder: (_) => const _StackBulkRedeploySheet(),
   );
 }
 
-enum _StackRedeployStatus {
-  pending,
-  deploying,
-  succeeded,
-
-  /// Komodo accepted the deploy but it was still running when we stopped
-  /// waiting for it; its final result is not known here.
-  started,
-  failed,
-  skippedDeploying,
-  cancelled,
-}
-
-class _StackRedeployEntry {
-  _StackRedeployEntry({
-    required this.stack,
-    this.status = _StackRedeployStatus.pending,
-  });
-
-  final StackListItem stack;
-  _StackRedeployStatus status;
-  String? error;
-
-  bool get isDone => switch (status) {
-    _StackRedeployStatus.pending || _StackRedeployStatus.deploying => false,
-    _StackRedeployStatus.succeeded ||
-    _StackRedeployStatus.started ||
-    _StackRedeployStatus.failed ||
-    _StackRedeployStatus.skippedDeploying ||
-    _StackRedeployStatus.cancelled => true,
-  };
-}
-
-class _StackBulkRedeploySheet extends ConsumerStatefulWidget {
-  const _StackBulkRedeploySheet({
-    required this.stacks,
-    required this.serverNames,
-    this.onCompleted,
-  });
-
-  final List<StackListItem> stacks;
-  final Map<String, String> serverNames;
-  final VoidCallback? onCompleted;
+class _StackBulkRedeploySheet extends ConsumerWidget {
+  const _StackBulkRedeploySheet();
 
   @override
-  ConsumerState<_StackBulkRedeploySheet> createState() =>
-      _StackBulkRedeploySheetState();
-}
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final run = ref.watch(stackBulkRedeployProvider);
+    final controller = ref.read(stackBulkRedeployProvider.notifier);
 
-class _StackBulkRedeploySheetState
-    extends ConsumerState<_StackBulkRedeploySheet> {
-  late final List<_StackRedeployEntry> _entries;
-  var _running = true;
-  var _stopRequested = false;
+    if (run == null) return const SizedBox.shrink();
 
-  @override
-  void initState() {
-    super.initState();
-    _entries = [
-      for (final stack in widget.stacks)
-        _StackRedeployEntry(
-          stack: stack,
-          status: stack.info.state == StackState.deploying
-              ? _StackRedeployStatus.skippedDeploying
-              : _StackRedeployStatus.pending,
+    final running = run.running;
+    final total = run.total;
+    final completed = run.completed;
+    final failed = run.count(StackRedeployStatus.failed);
+    final activeEntry = run.activeEntry;
+
+    void close() => Navigator.pop(context);
+    void finish() {
+      close();
+      controller.clear();
+    }
+
+    return FractionallySizedBox(
+      heightFactor: 0.85,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: Container(
+                width: 42,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: scheme.outlineVariant,
+                  borderRadius: BorderRadius.circular(99),
+                ),
+              ),
+            ),
+            const Gap(18),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    running ? 'Redeploying stacks' : 'Bulk redeploy complete',
+                    style: textTheme.headlineSmall,
+                  ),
+                ),
+                IconButton(
+                  key: const ValueKey('bulk_redeploy_close'),
+                  tooltip: running ? 'Hide' : 'Close',
+                  onPressed: close,
+                  icon: const Icon(Icons.close),
+                ),
+              ],
+            ),
+            const Gap(8),
+            Text(
+              running
+                  ? activeEntry != null
+                        ? '$completed of $total completed · '
+                              'Deploying ${activeEntry.stack.name}…'
+                        : '$completed of $total completed'
+                  : run.summary,
+              key: const ValueKey('bulk_redeploy_summary'),
+              style: textTheme.bodyMedium?.copyWith(
+                color: scheme.onSurfaceVariant,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const Gap(10),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(999),
+              child: LinearProgressIndicator(
+                value: running && completed == 0 ? null : run.progress,
+                minHeight: 6,
+              ),
+            ),
+            if (running) ...[
+              const Gap(8),
+              Text(
+                'You can close this sheet; the redeploy continues in the '
+                'background.',
+                style: textTheme.bodySmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+            const Gap(14),
+            Expanded(
+              child: ListView.separated(
+                itemCount: run.entries.length,
+                separatorBuilder: (_, _) => Divider(
+                  height: 1,
+                  color: scheme.outlineVariant.withValues(alpha: 0.35),
+                ),
+                itemBuilder: (context, index) => _StackRedeployTile(
+                  entry: run.entries[index],
+                  serverNames: run.serverNames,
+                ),
+              ),
+            ),
+            const Gap(12),
+            if (running)
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      key: const ValueKey('bulk_redeploy_stop'),
+                      onPressed: run.stopRequested
+                          ? null
+                          : controller.requestStop,
+                      child: Text(
+                        run.stopRequested
+                            ? 'Stopping remaining…'
+                            : 'Stop remaining',
+                      ),
+                    ),
+                  ),
+                  const Gap(12),
+                  Expanded(
+                    child: FilledButton.tonal(
+                      key: const ValueKey('bulk_redeploy_hide'),
+                      onPressed: close,
+                      child: const Text('Hide'),
+                    ),
+                  ),
+                ],
+              )
+            else if (failed > 0)
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      key: const ValueKey('bulk_redeploy_retry_failed'),
+                      onPressed: controller.retryFailed,
+                      icon: const Icon(Icons.refresh),
+                      label: Text('Retry failed ($failed)'),
+                    ),
+                  ),
+                  const Gap(12),
+                  Expanded(
+                    child: FilledButton(
+                      key: const ValueKey('bulk_redeploy_done'),
+                      onPressed: finish,
+                      child: const Text('Done'),
+                    ),
+                  ),
+                ],
+              )
+            else
+              FilledButton(
+                key: const ValueKey('bulk_redeploy_done'),
+                onPressed: finish,
+                child: const Text('Done'),
+              ),
+          ],
         ),
-    ];
-    unawaited(_runEntries());
-  }
-
-  Future<void> _runEntries({bool retryFailedOnly = false}) async {
-    final repository = ref.read(stackRepositoryProvider);
-    if (repository == null) {
-      if (!mounted) return;
-      setState(() {
-        for (final entry in _entries) {
-          if (entry.status == _StackRedeployStatus.pending ||
-              (retryFailedOnly &&
-                  entry.status == _StackRedeployStatus.failed)) {
-            entry
-              ..status = _StackRedeployStatus.failed
-              ..error = 'No active Komodo connection.';
-          }
-        }
-        _running = false;
-      });
-      return;
-    }
-
-    setState(() {
-      _running = true;
-      _stopRequested = false;
-      if (retryFailedOnly) {
-        for (final entry in _entries) {
-          if (entry.status == _StackRedeployStatus.failed) {
-            entry
-              ..status = _StackRedeployStatus.pending
-              ..error = null;
-          }
-        }
-      }
-    });
-
-    // Best-effort live refresh before deploying so we never trigger a
-    // duplicate deployment for a stack that just transitioned to deploying.
-    final liveStates = await _fetchLiveStates(repository);
-    if (!mounted) return;
-
-    var attempted = 0;
-    var succeededThisRun = 0;
-    var failedThisRun = 0;
-
-    for (final entry in _entries) {
-      if (entry.status != _StackRedeployStatus.pending) continue;
-
-      if (_stopRequested) {
-        setState(() {
-          for (final remaining in _entries) {
-            if (remaining.status == _StackRedeployStatus.pending) {
-              remaining.status = _StackRedeployStatus.cancelled;
-            }
-          }
-        });
-        break;
-      }
-
-      final currentState =
-          liveStates[entry.stack.id] ?? _cachedState(entry.stack.id);
-      if (currentState == StackState.deploying) {
-        setState(() {
-          entry.status = _StackRedeployStatus.skippedDeploying;
-        });
-        continue;
-      }
-
-      attempted++;
-      setState(() {
-        entry
-          ..status = _StackRedeployStatus.deploying
-          ..error = null;
-      });
-
-      final result = await repository.deployStackAndWait(entry.stack.id);
-      if (!mounted) return;
-
-      setState(() {
-        result.fold(
-          (failure) {
-            failedThisRun++;
-            entry
-              ..status = _StackRedeployStatus.failed
-              ..error = failure.displayMessage;
-          },
-          (outcome) {
-            if (outcome == UpdateOutcome.completed) {
-              succeededThisRun++;
-              entry.status = _StackRedeployStatus.succeeded;
-            } else {
-              entry.status = _StackRedeployStatus.started;
-            }
-          },
-        );
-      });
-    }
-
-    if (!mounted) return;
-    setState(() => _running = false);
-
-    if (attempted > 0) {
-      ref.invalidate(stacksProvider);
-      ref
-          .read(resourceActivityProvider.notifier)
-          .markChanged(
-            scopes: {ActivityScope.stacks, ActivityScope.containers},
-          );
-      final review = ref.read(appReviewServiceProvider);
-      if (failedThisRun > 0) {
-        review.recordSessionError();
-      } else if (succeededThisRun > 0) {
-        unawaited(
-          review.recordPositiveAction(
-            trigger: ReviewPromptTrigger.autoUpdateDeploy,
-          ),
-        );
-      }
-    }
-    widget.onCompleted?.call();
-  }
-
-  Future<Map<String, StackState>> _fetchLiveStates(
-    StackRepository repository,
-  ) async {
-    final result = await repository.listStacks();
-    return result.fold(
-      (_) => const <String, StackState>{},
-      (items) => {for (final item in items) item.id: item.info.state},
+      ),
     );
   }
+}
 
-  StackState? _cachedState(String stackId) {
-    final cached = ref.read(stacksProvider).value;
-    if (cached == null) return null;
-    for (final item in cached) {
-      if (item.id == stackId) return item.info.state;
-    }
-    return null;
-  }
+class _StackRedeployTile extends StatelessWidget {
+  const _StackRedeployTile({required this.entry, required this.serverNames});
+
+  final StackRedeployEntry entry;
+  final Map<String, String> serverNames;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
+    final server = _resolveServerName(entry.stack, serverNames);
+    final (leading, subtitle, subtitleColor) = switch (entry.status) {
+      StackRedeployStatus.pending => (
+        Icon(Icons.schedule_outlined, color: scheme.onSurfaceVariant),
+        'Waiting…',
+        scheme.onSurfaceVariant,
+      ),
+      StackRedeployStatus.deploying => (
+        const SizedBox.square(
+          dimension: 20,
+          child: CircularProgressIndicator(strokeWidth: 2),
+        ),
+        'Deploying…',
+        scheme.primary,
+      ),
+      StackRedeployStatus.succeeded => (
+        Icon(Icons.check_circle_outline, color: scheme.statusSuccess),
+        'Redeploy succeeded',
+        scheme.statusSuccess,
+      ),
+      StackRedeployStatus.started => (
+        Icon(Icons.hourglass_top_outlined, color: scheme.primary),
+        'Deploy started · still running',
+        scheme.primary,
+      ),
+      StackRedeployStatus.failed => (
+        Icon(Icons.error_outline, color: scheme.error),
+        entry.error ?? 'Redeploy failed',
+        scheme.error,
+      ),
+      StackRedeployStatus.skippedDeploying => (
+        Icon(Icons.block_outlined, color: scheme.statusWarning),
+        'Skipped · Already deploying',
+        scheme.statusWarning,
+      ),
+      StackRedeployStatus.cancelled => (
+        Icon(Icons.remove_circle_outline, color: scheme.onSurfaceVariant),
+        'Cancelled',
+        scheme.onSurfaceVariant,
+      ),
+    };
 
-    final total = _entries.length;
-    final completed = _entries.where((e) => e.isDone).length;
-    final succeeded = _entries
-        .where((e) => e.status == _StackRedeployStatus.succeeded)
-        .length;
-    final started = _entries
-        .where((e) => e.status == _StackRedeployStatus.started)
-        .length;
-    final failed = _entries
-        .where((e) => e.status == _StackRedeployStatus.failed)
-        .length;
-    final skipped = _entries
-        .where((e) => e.status == _StackRedeployStatus.skippedDeploying)
-        .length;
-    final cancelled = _entries
-        .where((e) => e.status == _StackRedeployStatus.cancelled)
-        .length;
-    final activeEntry = _entries
-        .where((e) => e.status == _StackRedeployStatus.deploying)
-        .firstOrNull;
-    final progress = total == 0 ? 1.0 : completed / total;
+    return ListTile(
+      key: ValueKey('bulk_redeploy_item_${entry.stack.id}'),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+      leading: SizedBox(width: 24, height: 24, child: Center(child: leading)),
+      title: Text(
+        entry.stack.name,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+      ),
+      subtitle: Text(
+        server == null ? subtitle : '$server · $subtitle',
+        style: textTheme.bodySmall?.copyWith(color: subtitleColor),
+      ),
+    );
+  }
+}
 
-    final summaryParts = <String>[
-      if (succeeded > 0 ||
-          (started == 0 && failed == 0 && skipped == 0 && cancelled == 0))
-        '$succeeded succeeded',
-      if (started > 0) '$started still running',
-      if (failed > 0) '$failed failed',
-      if (skipped > 0) '$skipped skipped',
-      if (cancelled > 0) '$cancelled cancelled',
-    ];
+/// Compact status row shown above the stacks list while a bulk redeploy runs
+/// (or has finished) so a hidden progress sheet can be reopened.
+class StackBulkRedeployBanner extends ConsumerWidget {
+  const StackBulkRedeployBanner({super.key});
 
-    return PopScope(
-      canPop: !_running,
-      child: FractionallySizedBox(
-        heightFactor: 0.85,
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final run = ref.watch(stackBulkRedeployProvider);
+    if (run == null) return const SizedBox.shrink();
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final failed = run.count(StackRedeployStatus.failed);
+    final tone = run.running
+        ? scheme.primary
+        : failed > 0
+        ? scheme.error
+        : scheme.statusSuccess;
+    final activeEntry = run.activeEntry;
+    final subtitle = run.running
+        ? activeEntry != null
+              ? '${run.completed} of ${run.total} · '
+                    'Deploying ${activeEntry.stack.name}…'
+              : '${run.completed} of ${run.total} completed'
+        : run.summary;
+
+    return Material(
+      key: const ValueKey('stacks_bulk_redeploy_banner'),
+      color: tone.withValues(alpha: 0.08),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(color: tone.withValues(alpha: 0.25)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => showStackBulkRedeploySheet(context),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
+          padding: const EdgeInsets.fromLTRB(12, 10, 4, 10),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Center(
-                child: Container(
-                  width: 42,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: scheme.outlineVariant,
-                    borderRadius: BorderRadius.circular(99),
-                  ),
-                ),
-              ),
-              const Gap(18),
               Row(
                 children: [
+                  if (run.running)
+                    const SizedBox.square(
+                      dimension: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  else
+                    Icon(
+                      failed > 0
+                          ? Icons.error_outline
+                          : Icons.check_circle_outline,
+                      size: 18,
+                      color: tone,
+                    ),
+                  const Gap(10),
                   Expanded(
-                    child: Text(
-                      _running
-                          ? 'Redeploying stacks'
-                          : 'Bulk redeploy complete',
-                      style: textTheme.headlineSmall,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          run.running
+                              ? 'Redeploying stacks'
+                              : 'Bulk redeploy complete',
+                          style: textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        Text(
+                          subtitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: textTheme.bodySmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  IconButton(
-                    tooltip: 'Close',
-                    onPressed: _running ? null : () => Navigator.pop(context),
-                    icon: const Icon(Icons.close),
-                  ),
+                  if (run.running)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: Icon(
+                        Icons.chevron_right,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    )
+                  else
+                    IconButton(
+                      key: const ValueKey('stacks_bulk_redeploy_dismiss'),
+                      tooltip: 'Dismiss',
+                      visualDensity: VisualDensity.compact,
+                      icon: const Icon(Icons.close, size: 18),
+                      onPressed: () =>
+                          ref.read(stackBulkRedeployProvider.notifier).clear(),
+                    ),
                 ],
               ),
-              const Gap(8),
-              Text(
-                _running
-                    ? activeEntry != null
-                          ? '$completed of $total completed · '
-                                'Deploying ${activeEntry.stack.name}…'
-                          : '$completed of $total completed'
-                    : summaryParts.join(' · '),
-                key: const ValueKey('bulk_redeploy_summary'),
-                style: textTheme.bodyMedium?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const Gap(10),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(999),
-                child: LinearProgressIndicator(
-                  value: _running && completed == 0 ? null : progress,
-                  minHeight: 6,
-                ),
-              ),
-              const Gap(14),
-              Expanded(
-                child: ListView.separated(
-                  itemCount: _entries.length,
-                  separatorBuilder: (_, _) => Divider(
-                    height: 1,
-                    color: scheme.outlineVariant.withValues(alpha: 0.35),
-                  ),
-                  itemBuilder: (context, index) {
-                    final entry = _entries[index];
-                    final server = _resolveServerName(
-                      entry.stack,
-                      widget.serverNames,
-                    );
-                    final (
-                      leading,
-                      subtitle,
-                      subtitleColor,
-                    ) = switch (entry.status) {
-                      _StackRedeployStatus.pending => (
-                        Icon(
-                          Icons.schedule_outlined,
-                          color: scheme.onSurfaceVariant,
-                        ),
-                        'Waiting…',
-                        scheme.onSurfaceVariant,
-                      ),
-                      _StackRedeployStatus.deploying => (
-                        const SizedBox.square(
-                          dimension: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        ),
-                        'Deploying…',
-                        scheme.primary,
-                      ),
-                      _StackRedeployStatus.succeeded => (
-                        Icon(
-                          Icons.check_circle_outline,
-                          color: scheme.statusSuccess,
-                        ),
-                        'Redeploy succeeded',
-                        scheme.statusSuccess,
-                      ),
-                      _StackRedeployStatus.started => (
-                        Icon(
-                          Icons.hourglass_top_outlined,
-                          color: scheme.primary,
-                        ),
-                        'Deploy started · still running',
-                        scheme.primary,
-                      ),
-                      _StackRedeployStatus.failed => (
-                        Icon(Icons.error_outline, color: scheme.error),
-                        entry.error ?? 'Redeploy failed',
-                        scheme.error,
-                      ),
-                      _StackRedeployStatus.skippedDeploying => (
-                        Icon(
-                          Icons.block_outlined,
-                          color: scheme.statusWarning,
-                        ),
-                        'Skipped · Already deploying',
-                        scheme.statusWarning,
-                      ),
-                      _StackRedeployStatus.cancelled => (
-                        Icon(
-                          Icons.remove_circle_outline,
-                          color: scheme.onSurfaceVariant,
-                        ),
-                        'Cancelled',
-                        scheme.onSurfaceVariant,
-                      ),
-                    };
-
-                    return ListTile(
-                      key: ValueKey('bulk_redeploy_item_${entry.stack.id}'),
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 4,
-                        vertical: 2,
-                      ),
-                      leading: SizedBox(
-                        width: 24,
-                        height: 24,
-                        child: Center(child: leading),
-                      ),
-                      title: Text(
-                        entry.stack.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      subtitle: Text(
-                        server == null ? subtitle : '$server · $subtitle',
-                        style: textTheme.bodySmall?.copyWith(
-                          color: subtitleColor,
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ),
-              const Gap(12),
-              if (_running)
-                OutlinedButton(
-                  key: const ValueKey('bulk_redeploy_stop'),
-                  onPressed: _stopRequested
-                      ? null
-                      : () => setState(() => _stopRequested = true),
-                  child: Text(
-                    _stopRequested ? 'Stopping remaining…' : 'Stop remaining',
-                  ),
-                )
-              else if (failed > 0)
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        key: const ValueKey('bulk_redeploy_retry_failed'),
-                        onPressed: () => _runEntries(retryFailedOnly: true),
-                        icon: const Icon(Icons.refresh),
-                        label: Text('Retry failed ($failed)'),
-                      ),
+              if (run.running) ...[
+                const Gap(8),
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(999),
+                    child: LinearProgressIndicator(
+                      value: run.completed == 0 ? null : run.progress,
+                      minHeight: 4,
                     ),
-                    const Gap(12),
-                    Expanded(
-                      child: FilledButton(
-                        key: const ValueKey('bulk_redeploy_done'),
-                        onPressed: () => Navigator.pop(context),
-                        child: const Text('Done'),
-                      ),
-                    ),
-                  ],
-                )
-              else
-                FilledButton(
-                  key: const ValueKey('bulk_redeploy_done'),
-                  onPressed: () => Navigator.pop(context),
-                  child: const Text('Done'),
+                  ),
                 ),
+              ],
             ],
           ),
         ),

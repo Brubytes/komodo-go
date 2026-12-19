@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart' hide Tags;
 import 'package:fpdart/fpdart.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -100,6 +102,12 @@ StackListItem _stack({
     },
   });
 }
+
+Finder _sheetSummary(String text) => find.descendant(
+  of: find.byKey(const ValueKey('bulk_redeploy_summary')),
+  matching: find.text(text),
+  matchRoot: true,
+);
 
 void main() {
   final servers = [
@@ -255,7 +263,7 @@ void main() {
 
       // Only s1 and s2 were redeployed; s3 and s4 were untouched.
       expect(repository.deployedIds, ['s1', 's2']);
-      expect(find.text('1 succeeded · 1 failed'), findsOneWidget);
+      expect(_sheetSummary('1 succeeded · 1 failed'), findsOneWidget);
       expect(find.text('Server One · Redeploy succeeded'), findsOneWidget);
       expect(find.text('Server One · Registry unavailable'), findsOneWidget);
       expect(find.text('Retry failed (1)'), findsOneWidget);
@@ -267,7 +275,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(repository.deployedIds, ['s1', 's2', 's2']);
-      expect(find.text('2 succeeded'), findsOneWidget);
+      expect(_sheetSummary('2 succeeded'), findsOneWidget);
 
       await tester.tap(find.byKey(const ValueKey('bulk_redeploy_done')));
       await tester.pumpAndSettle();
@@ -317,7 +325,7 @@ void main() {
 
       // s2 was skipped because live state was deploying; only s1 was deployed.
       expect(repository.deployedIds, ['s1']);
-      expect(find.text('1 succeeded · 1 skipped'), findsOneWidget);
+      expect(_sheetSummary('1 succeeded · 1 skipped'), findsOneWidget);
       expect(
         find.text('Server One · Skipped · Already deploying'),
         findsOneWidget,
@@ -355,7 +363,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(repository.deployedIds, ['s1', 's2']);
-      expect(find.text('1 succeeded · 1 still running'), findsOneWidget);
+      expect(_sheetSummary('1 succeeded · 1 still running'), findsOneWidget);
       expect(
         find.text('Server One · Deploy started · still running'),
         findsOneWidget,
@@ -364,6 +372,91 @@ void main() {
         find.byKey(const ValueKey('bulk_redeploy_retry_failed')),
         findsNothing,
       );
+    },
+  );
+
+  testWidgets(
+    'progress sheet can be hidden while the redeploy keeps running and '
+    'reopened from the list banner',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(390, 844));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final stacks = [
+        _stack(id: 's1', name: 'Alpha', updateCount: 1),
+        _stack(id: 's2', name: 'Beta', updateCount: 1),
+      ];
+      final gates = {
+        's1': Completer<Either<Failure, UpdateOutcome>>(),
+        's2': Completer<Either<Failure, UpdateOutcome>>(),
+      };
+      final repository = _FakeStackRepository(
+        liveStacks: stacks,
+        onDeploy: (id) => gates[id]!.future,
+      );
+
+      await tester.pumpWidget(buildApp(stacks: stacks, repository: repository));
+      await tester.pumpAndSettle();
+
+      await tester.tap(
+        find.byKey(const ValueKey('stacks_select_all_with_updates')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('stacks_redeploy_selected')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('confirm_bulk_redeploy')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+
+      expect(
+        _sheetSummary('0 of 2 completed · Deploying Alpha…'),
+        findsOneWidget,
+      );
+      expect(repository.deployedIds, ['s1']);
+
+      // Hide the sheet while s1 is still deploying.
+      await tester.tap(find.byKey(const ValueKey('bulk_redeploy_hide')));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+
+      expect(find.byKey(const ValueKey('bulk_redeploy_summary')), findsNothing);
+      final banner = find.byKey(const ValueKey('stacks_bulk_redeploy_banner'));
+      expect(banner, findsOneWidget);
+      expect(
+        find.descendant(of: banner, matching: find.text('Redeploying stacks')),
+        findsOneWidget,
+      );
+
+      // The run continues in the background.
+      gates['s1']!.complete(const Right(UpdateOutcome.completed));
+      await tester.pump();
+      await tester.pump();
+      expect(repository.deployedIds, ['s1', 's2']);
+      gates['s2']!.complete(const Right(UpdateOutcome.completed));
+      await tester.pump();
+      await tester.pump();
+
+      expect(
+        find.descendant(
+          of: banner,
+          matching: find.text('Bulk redeploy complete'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: banner, matching: find.text('2 succeeded')),
+        findsOneWidget,
+      );
+
+      // Tapping the banner reopens the sheet with the results.
+      await tester.tap(banner);
+      await tester.pumpAndSettle();
+      expect(_sheetSummary('2 succeeded'), findsOneWidget);
+
+      // Done clears the finished run and its banner.
+      await tester.tap(find.byKey(const ValueKey('bulk_redeploy_done')));
+      await tester.pumpAndSettle();
+      expect(banner, findsNothing);
     },
   );
 
