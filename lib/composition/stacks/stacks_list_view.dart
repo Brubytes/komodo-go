@@ -16,6 +16,7 @@ import 'package:komodo_go/core/widgets/surfaces/app_card_surface.dart';
 import 'package:komodo_go/features/servers/data/models/server.dart';
 import 'package:komodo_go/features/servers/presentation/providers/servers_provider.dart';
 import 'package:komodo_go/features/stacks/data/models/stack.dart';
+import 'package:komodo_go/features/stacks/presentation/providers/stack_bulk_redeploy_provider.dart';
 import 'package:komodo_go/features/stacks/presentation/providers/stacks_filters_provider.dart';
 import 'package:komodo_go/features/stacks/presentation/providers/stacks_provider.dart';
 import 'package:komodo_go/features/stacks/presentation/widgets/stack_bulk_redeploy_sheet.dart';
@@ -211,12 +212,13 @@ class _StacksListViewState extends ConsumerState<StacksListView> {
     );
     if (!confirmed || !context.mounted) return;
 
-    await showStackBulkRedeploySheet(
+    final started = await startStackBulkRedeploy(
       context,
+      ref,
       stacks: selected,
       serverNames: serverNames,
     );
-    if (mounted) _exitSelectionMode();
+    if (started && mounted) _exitSelectionMode();
   }
 
   @override
@@ -398,17 +400,33 @@ class _StacksListViewState extends ConsumerState<StacksListView> {
           );
         }
 
-        if (updatable.isEmpty) return null;
+        final hasBulkRedeploy = ref.watch(
+          stackBulkRedeployProvider.select((run) => run != null),
+        );
+        final updatesBanner = updatable.isEmpty
+            ? null
+            : _StacksUpdatesBanner(
+                updatableCount: updatable.length,
+                eligibleUpdatableCount: eligibleUpdatable.length,
+                deployingUpdatableCount: deployingUpdatableCount,
+                pendingUpdatesOnly: pendingUpdatesOnly,
+                onToggleUpdatesFilter: (value) =>
+                    ref
+                            .read(stacksPendingUpdateFilterProvider.notifier)
+                            .enabled =
+                        value,
+                onSelectAllWithUpdates: () =>
+                    _selectAllWithUpdates(filteredItems),
+              );
 
-        return _StacksUpdatesBanner(
-          updatableCount: updatable.length,
-          eligibleUpdatableCount: eligibleUpdatable.length,
-          deployingUpdatableCount: deployingUpdatableCount,
-          pendingUpdatesOnly: pendingUpdatesOnly,
-          onToggleUpdatesFilter: (value) =>
-              ref.read(stacksPendingUpdateFilterProvider.notifier).enabled =
-                  value,
-          onSelectAllWithUpdates: () => _selectAllWithUpdates(filteredItems),
+        if (!hasBulkRedeploy) return updatesBanner;
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const StackBulkRedeployBanner(),
+            if (updatesBanner != null) ...[const Gap(10), updatesBanner],
+          ],
         );
       },
       bottomBarBuilder: (context, ref, loadedItems, filteredItems) {
