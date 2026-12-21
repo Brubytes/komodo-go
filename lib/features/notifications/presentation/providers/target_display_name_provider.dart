@@ -8,7 +8,15 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'target_display_name_provider.g.dart';
 
-@riverpod
+/// Display name of an alert/update target, resolved once per target.
+///
+/// Kept alive so list tiles that scroll out and back in get the name in the
+/// same frame. An auto-disposed provider would restart as loading, and a tile
+/// whose height depends on the name would resize above the viewport, which
+/// makes a lazy list correct its scroll offset (visible as flicker while
+/// scrolling up). Entries are tiny and the name cache is unbounded per
+/// connection anyway.
+@Riverpod(keepAlive: true)
 Future<String> targetDisplayName(Ref ref, ResourceTarget target) async {
   final active = ref.watch(activeConnectionProvider);
   final connectionId = active?.connectionId;

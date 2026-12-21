@@ -607,14 +607,17 @@ class AlertTile extends ConsumerWidget {
     final title = alert.payload.displayTitle;
     final primary = alert.payload.primaryName;
     final target = alert.target;
+    // While the name loads, show no extra line rather than the generic type
+    // label ("Server"): the label usually differs from [primary] and would add
+    // a line that disappears once the real name (usually equal to [primary])
+    // arrives, changing the tile height mid-scroll.
     final targetName = target == null
         ? null
-        : ref
-              .watch(targetDisplayNameProvider(target))
-              .maybeWhen(
-                data: (value) => value,
-                orElse: () => target.displayName,
-              );
+        : switch (ref.watch(targetDisplayNameProvider(target))) {
+            AsyncValue(:final value?) => value,
+            AsyncError() => target.displayName,
+            _ => null,
+          };
 
     final severityColor = switch (alert.level) {
       SeverityLevel.critical => scheme.error,
