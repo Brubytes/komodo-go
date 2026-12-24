@@ -2,7 +2,11 @@
 
 What changed in each Komodo Go release, in a few lines. The full notes for each version, as shown in the App Store and on GitHub, are in [`release-notes/`](release-notes/).
 
-## 0.10.0 (Unreleased)
+## 0.10.1 (Unreleased)
+
+Hide the bulk stack redeploy sheet while stacks keep deploying in the background, fix the Alerts list flickering when scrolling up, and update dependencies. [Full notes](release-notes/0.10.1.md)
+
+## 0.10.0 (2026-12-18)
 
 Redeploy multiple stacks and retry just the failures. With Komodo Core 2.4, you can cancel deploys, check container health and set up alerts for unhealthy workloads. Large container lists scroll more smoothly. [Full notes](release-notes/0.10.0.md)
 
