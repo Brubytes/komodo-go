@@ -1,0 +1,3 @@
+• Hide the bulk stack redeploy sheet while stacks keep deploying in the background, with a progress banner above the stacks list.
+• Fixed the Alerts list flickering and jumping when scrolling back up.
+• Updated app dependencies for stability.
