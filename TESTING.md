@@ -17,6 +17,8 @@ This repository uses a layered testing strategy to balance speed, coverage, and 
 
 - Run the full unit + widget suite:
   - `fvm flutter test`
+- Get the same results faster while working (several files share a process; CI runs the plain command):
+  - `./scripts/fast_test.py` (optionally with test files or folders)
 - Run a single test file:
   - `fvm flutter test test/unit/features/servers/data/repositories/server_repository_test.dart`
 
