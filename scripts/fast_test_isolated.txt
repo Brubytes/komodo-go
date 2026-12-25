@@ -1,0 +1,2 @@
+# Test files that fail or stall when they share a process with others (used by scripts/fast_test.py).
+test/unit/core/demo/demo_backend_test.dart
