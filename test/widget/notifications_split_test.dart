@@ -27,7 +27,7 @@ class _Alerts extends Alerts {
       Alert.fromJson({
         'id': 'a2',
         'ts': 1700000100000,
-        'resolved': true,
+        'resolved': false,
         'level': 'Ok',
         'data': {
           'type': 'Custom',

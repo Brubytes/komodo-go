@@ -4,11 +4,11 @@ import 'package:komodo_go/features/notifications/data/models/alert.dart';
 import 'package:komodo_go/features/notifications/data/models/resource_target.dart';
 import 'package:komodo_go/features/notifications/data/models/update_list_item.dart';
 
-/// Filters for the Alerts tab. All alerts are shown by default.
+/// Filters for the Alerts tab. History contains resolved alerts only.
 @immutable
 class AlertFilters {
   const AlertFilters({
-    this.unresolvedOnly = false,
+    this.unresolvedOnly = true,
     this.level,
     this.targetType,
   });
@@ -17,7 +17,7 @@ class AlertFilters {
   final SeverityLevel? level;
   final ResourceTargetType? targetType;
 
-  bool get isDefault => !unresolvedOnly && level == null && targetType == null;
+  bool get isDefault => unresolvedOnly && level == null && targetType == null;
 
   bool get criticalOnly => level == SeverityLevel.critical;
 
@@ -35,25 +35,37 @@ class AlertFilters {
     );
   }
 
-  /// Builds the MongoDB query document for `ListAlerts`, or `null` when
-  /// no filter is active.
-  Map<String, dynamic>? toApiQuery() {
-    if (isDefault) return null;
+  Map<String, dynamic> toApiQuery() {
     return <String, dynamic>{
-      if (unresolvedOnly) 'resolved': false,
+      'resolved': !unresolvedOnly,
       if (level != null) 'level': level!.apiValue,
       if (targetType != null) 'target.type': targetType!.apiType,
     };
   }
 
   List<Alert> apply(List<Alert> alerts) {
-    return alerts
-        .where((alert) => !unresolvedOnly || !alert.resolved)
+    final matching = alerts
+        .where((alert) => alert.resolved != unresolvedOnly)
         .where((alert) => level == null || alert.level == level)
         .where(
           (alert) => targetType == null || alert.target?.type == targetType,
         )
         .toList();
+    if (unresolvedOnly) {
+      int rank(SeverityLevel level) => switch (level) {
+        SeverityLevel.critical => 0,
+        SeverityLevel.warning => 1,
+        SeverityLevel.ok => 2,
+        SeverityLevel.unknown => 3,
+      };
+      matching.sort((a, b) {
+        final severity = rank(a.level).compareTo(rank(b.level));
+        if (severity != 0) return severity;
+        final newest = b.ts.compareTo(a.ts);
+        return newest != 0 ? newest : a.id.compareTo(b.id);
+      });
+    }
+    return matching;
   }
 
   @override

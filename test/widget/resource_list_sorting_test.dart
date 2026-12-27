@@ -57,6 +57,21 @@ Widget _app() => ProviderScope(
 );
 
 void main() {
+  testWidgets('Filters opens quick filters without focusing search', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_app());
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Search'), findsOneWidget);
+    await tester.tap(find.byTooltip('Filters'));
+    await tester.pumpAndSettle();
+    expect(find.text('Problems only'), findsOneWidget);
+    expect(tester.testTextInput.isVisible, isFalse);
+    await tester.tap(find.byTooltip('Hide filters'));
+    await tester.pumpAndSettle();
+    expect(find.text('Problems only'), findsNothing);
+  });
+
   testWidgets('renders problems first by default', (tester) async {
     await tester.pumpWidget(_app());
     await tester.pumpAndSettle();

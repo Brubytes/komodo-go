@@ -124,6 +124,7 @@ enum LogSearchCombinator {
 
 class ServerLogRequest {
   const ServerLogRequest({
+    this.services = const [],
     this.terms = const [],
     this.combinator = LogSearchCombinator.and,
     this.invert = false,
@@ -131,6 +132,7 @@ class ServerLogRequest {
     this.timestamps = true,
   });
 
+  final List<String> services;
   final List<String> terms;
   final LogSearchCombinator combinator;
   final bool invert;

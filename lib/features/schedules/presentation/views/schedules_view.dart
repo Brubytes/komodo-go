@@ -16,7 +16,16 @@ import 'package:komodo_go/core/widgets/segmented/app_segmented_control.dart';
 import 'package:komodo_go/core/widgets/surfaces/app_card_surface.dart';
 import 'package:komodo_go/features/schedules/data/models/schedule.dart';
 import 'package:komodo_go/features/schedules/presentation/providers/schedules_provider.dart';
+import 'package:komodo_go/shared/resources/providers/resource_view_prefs_provider.dart';
 import 'package:material_ui/material_ui.dart';
+
+extension ScheduleListStatus on ScheduleItem {
+  String get statusLabel => hasError
+      ? 'Error'
+      : enabled
+      ? 'Active'
+      : 'Paused';
+}
 
 enum _ScheduleFilter { all, enabled, issues }
 
@@ -32,6 +41,9 @@ class _SchedulesViewState extends ConsumerState<SchedulesView> {
 
   @override
   Widget build(BuildContext context) {
+    final status = ref
+        .watch(resourceStateFilterProvider('schedules'))
+        .firstOrNull;
     final schedulesAsync = ref.watch(schedulesProvider);
 
     return Scaffold(
@@ -53,12 +65,32 @@ class _SchedulesViewState extends ConsumerState<SchedulesView> {
             24 + MediaQuery.paddingOf(context).bottom,
           ),
           children: [
+            if (status != null)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: InputChip(
+                  label: Text(status),
+                  onDeleted: () => ref
+                      .read(resourceStateFilterProvider('schedules').notifier)
+                      .clear(),
+                ),
+              ),
             AsyncContent<List<ScheduleItem>>(
               value: schedulesAsync,
               errorTitle: 'Could not load schedules',
               onRetry: () => ref.invalidate(schedulesProvider),
               skeletonBuilder: (_) => const DetailTabSkeleton(),
-              builder: (context, items) {
+              builder: (context, schedules) {
+                final items = status == null
+                    ? schedules
+                    : schedules
+                          .where(
+                            (s) => s.statusLabel == status,
+                          )
+                          .toList();
+                if (status != null && items.isEmpty) {
+                  return const Text('No matching schedules');
+                }
                 final enabledCount = items.where((s) => s.enabled).length;
                 final errorCount = items.where((s) => s.hasError).length;
                 final filtered = _applyFilter(items);

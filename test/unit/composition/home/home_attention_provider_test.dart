@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:komodo_go/composition/home/home_attention_provider.dart';
 import 'package:komodo_go/features/actions/data/models/action.dart';
+import 'package:komodo_go/features/builds/data/models/build.dart';
 import 'package:komodo_go/features/deployments/data/models/deployment.dart';
 import 'package:komodo_go/features/notifications/data/models/alert.dart';
 import 'package:komodo_go/features/notifications/data/models/update_list_item.dart';
@@ -48,6 +49,32 @@ void main() {
     'success': success,
     'status': status,
     'target': {'type': 'Stack', 'id': targetId},
+  });
+
+  test('failed build and its run appear as one incident', () {
+    final snapshot = buildHomeAttention(
+      now: now,
+      builds: const [
+        BuildListItem(
+          id: 'b',
+          name: 'Image',
+          info: BuildListItemInfo(state: BuildState.failed),
+        ),
+      ],
+      updates: [
+        for (final op in ['RunBuild', 'DeleteBuild'])
+          UpdateListItem.fromJson({
+            'id': op,
+            'operation': op,
+            'start_ts': secs(const Duration(minutes: 5)),
+            'success': false,
+            'status': 'Complete',
+            'target': {'type': 'Build', 'id': 'b'},
+          }),
+      ],
+    );
+    expect(snapshot.total, 2);
+    expect(snapshot.items.last.updateId, 'DeleteBuild');
   });
 
   test('is clear when nothing is unhealthy', () {

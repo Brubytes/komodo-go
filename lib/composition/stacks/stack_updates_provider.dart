@@ -1,4 +1,5 @@
 import 'package:komodo_go/core/error/provider_error.dart';
+import 'package:komodo_go/features/notifications/data/models/resource_target.dart';
 import 'package:komodo_go/features/notifications/data/models/update_list_item.dart';
 import 'package:komodo_go/features/notifications/data/repositories/notifications_repository.dart';
 import 'package:komodo_go/features/notifications/presentation/providers/updates_provider.dart';
@@ -70,9 +71,26 @@ class StackUpdates extends _$StackUpdates {
 
 Map<String, dynamic> _stackUpdatesQuery(String stackId) {
   return <String, dynamic>{
-    'target': <String, dynamic>{
-      'type': 'Stack',
-      'id': stackId,
-    },
+    'target.type': ResourceTargetType.stack.apiType,
+    'target.id': stackId,
   };
+}
+
+/// A queued deploy can coexist with a running one. Prefer the running
+/// execution and leave ambiguous cases to the stack's filtered history.
+String? activeStackDeployId(String stackId, List<UpdateListItem> items) {
+  final deploys = items.where(
+    (item) =>
+        item.target?.type == ResourceTargetType.stack &&
+        item.target?.id == stackId &&
+        (item.operation == 'DeployStack' ||
+            item.operation == 'DeployStackIfChanged'),
+  );
+  for (final status in [UpdateStatus.running, UpdateStatus.queued]) {
+    final matches = deploys.where((item) => item.status == status);
+    if (matches.isEmpty) continue;
+    final id = matches.singleOrNull?.id.trim();
+    return id == null || id.isEmpty ? null : id;
+  }
+  return null;
 }

@@ -16,25 +16,33 @@ import 'package:komodo_go/features/containers/presentation/widgets/container_car
 import 'package:komodo_go/shared/docker/container_health.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Card widget displaying container information.
-///
-/// Header: icon tile, wrapping name and a status pill with the actions menu.
-/// Below: tonal chips (server, image, networks, ports), then either a compact
-/// 2x2 stats grid (running) or the muted exit status line (exited).
-class ContainerCard extends StatelessWidget {
+/// Compact rows disclose secondary facts individually. Detailed cards show them inline.
+class ContainerCard extends StatefulWidget {
   const ContainerCard({
     required this.item,
+    this.detailed = false,
     this.onTap,
     this.onAction,
     super.key,
   });
 
   final ContainerOverviewItem item;
+  final bool detailed;
   final VoidCallback? onTap;
   final void Function(ContainerAction action)? onAction;
 
   @override
+  State<ContainerCard> createState() => _ContainerCardState();
+}
+
+class _ContainerCardState extends State<ContainerCard> {
+  bool _expanded = false;
+
+  @override
   Widget build(BuildContext context) {
+    final detailed = widget.detailed;
+    final item = widget.item;
+    final onTap = widget.onTap;
     final container = item.container;
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
@@ -46,7 +54,7 @@ class ContainerCard extends StatelessWidget {
         : (container.name.trim().isNotEmpty
               ? container.name.trim()
               : 'unknown');
-    final onAction = this.onAction;
+    final onAction = widget.onAction;
     final menu = onAction == null || container.state == ContainerState.removing
         ? const <DetailActionGroup>[]
         : containerMenuGroups(container.state, onAction);
@@ -62,10 +70,16 @@ class ContainerCard extends StatelessWidget {
         : null;
 
     final networks = container.networks;
-    final ports = container.ports.map(formatContainerPort).toSet().toList();
-    final shownPorts = ports.take(3).toList();
-    final extraPorts = ports.length - shownPorts.length;
+    final hasDetails =
+        image.isNotEmpty ||
+        networks.isNotEmpty ||
+        container.ports.isNotEmpty ||
+        (showMetrics &&
+            (stats.netIo.trim().isNotEmpty || stats.blockIo.trim().isNotEmpty));
 
+    final ports = detailed || _expanded
+        ? container.ports.map(formatContainerPort).toSet().toList()
+        : const <String>[];
     final radius = BorderRadius.circular(AppTokens.radiusLg);
 
     return RepaintBoundary(
@@ -95,72 +109,126 @@ class ContainerCard extends StatelessWidget {
                 onTap: onTap,
                 borderRadius: radius,
                 child: Padding(
-                  padding: const EdgeInsets.all(AppSpacing.lg),
+                  padding: detailed
+                      ? const EdgeInsets.all(AppSpacing.lg)
+                      : const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                        crossAxisAlignment: detailed
+                            ? CrossAxisAlignment.start
+                            : CrossAxisAlignment.center,
                         children: [
-                          ContainerIconTile(tone: status.tone),
-                          const Gap(AppSpacing.md),
+                          if (detailed) ...[
+                            ContainerIconTile(tone: status.tone),
+                            const Gap(AppSpacing.md),
+                          ],
                           Expanded(
                             child: Padding(
-                              padding: const EdgeInsets.only(
-                                top: AppSpacing.sm,
+                              padding: EdgeInsets.only(
+                                top: detailed ? AppSpacing.sm : 0,
                               ),
-                              child: Text(
-                                name,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: textTheme.titleMedium?.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    name,
+                                    maxLines: detailed ? 2 : 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: textTheme.titleMedium?.copyWith(
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  if (!detailed)
+                                    Text(
+                                      item.serverName,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: textTheme.bodySmall?.copyWith(
+                                        color: scheme.onSurfaceVariant,
+                                      ),
+                                    ),
+                                ],
                               ),
                             ),
                           ),
-                          const Gap(AppSpacing.md),
+                          Gap(detailed ? AppSpacing.md : 8),
                           ContainerStatusPill(
                             status: status,
                             menu: menu,
                             menuKey: ValueKey('container_card_menu_$keyId'),
                           ),
+                          if (!detailed && hasDetails)
+                            IconButton(
+                              tooltip: _expanded
+                                  ? 'Collapse details'
+                                  : 'Expand details',
+                              onPressed: () =>
+                                  setState(() => _expanded = !_expanded),
+                              icon: Icon(
+                                _expanded
+                                    ? Icons.expand_less
+                                    : Icons.expand_more,
+                              ),
+                            ),
                         ],
                       ),
-                      const Gap(AppSpacing.md),
-                      Wrap(
-                        spacing: AppSpacing.sm,
-                        runSpacing: AppSpacing.sm,
-                        children: [
-                          if (item.serverName.isNotEmpty)
-                            ContainerInfoChip(
-                              icon: AppIcons.server,
-                              label: item.serverName,
-                            ),
-                          if (image.isNotEmpty)
-                            ContainerInfoChip(
-                              icon: AppIcons.package,
-                              label: formatContainerImage(image),
-                              tooltip: image,
-                            ),
-                          if (networks.isNotEmpty)
-                            ContainerInfoChip(
-                              icon: AppIcons.network,
-                              label:
-                                  '${networks.take(2).join(', ')}'
-                                  '${networks.length > 2 ? '…' : ''}',
-                            ),
-                          for (final p in shownPorts)
-                            ContainerInfoChip(label: p),
-                          if (extraPorts > 0)
-                            ContainerInfoChip(label: '+$extraPorts'),
-                        ],
-                      ),
+                      if (detailed ||
+                          (_expanded &&
+                              (image.isNotEmpty ||
+                                  networks.isNotEmpty ||
+                                  ports.isNotEmpty))) ...[
+                        Gap(detailed ? AppSpacing.md : AppSpacing.sm),
+                        Wrap(
+                          spacing: AppSpacing.sm,
+                          runSpacing: AppSpacing.sm,
+                          children: [
+                            if (detailed && item.serverName.isNotEmpty)
+                              ContainerInfoChip(
+                                icon: AppIcons.server,
+                                label: item.serverName,
+                              ),
+                            if (image.isNotEmpty)
+                              ContainerInfoChip(
+                                icon: AppIcons.package,
+                                label: formatContainerImage(image),
+                                tooltip: image,
+                              ),
+                            if (detailed && networks.isNotEmpty)
+                              ContainerInfoChip(
+                                icon: AppIcons.network,
+                                label:
+                                    "${networks.take(2).join(', ')}${networks.length > 2 ? '…' : ''}",
+                                tooltip: networks.join(', '),
+                              )
+                            else
+                              for (final network in networks)
+                                ContainerInfoChip(
+                                  icon: AppIcons.network,
+                                  label: network,
+                                ),
+                            for (final port in detailed ? ports.take(3) : ports)
+                              ContainerInfoChip(label: port),
+                            if (detailed && ports.length > 3)
+                              ContainerInfoChip(
+                                label: '+${ports.length - 3}',
+                                tooltip: ports.skip(3).join(', '),
+                              ),
+                          ],
+                        ),
+                      ],
                       if (showMetrics) ...[
-                        const Gap(AppSpacing.md),
-                        ContainerMetricsGrid(stats: stats),
+                        Gap(detailed ? AppSpacing.md : 6),
+                        ContainerMetricsGrid(
+                          stats: stats,
+                          showIo: detailed || _expanded,
+                        ),
                       ] else if (exitInfo != null && exitInfo.isNotEmpty) ...[
-                        const Gap(AppSpacing.sm),
+                        if (detailed) const Gap(AppSpacing.sm),
                         Text(
                           exitInfo,
                           maxLines: 1,

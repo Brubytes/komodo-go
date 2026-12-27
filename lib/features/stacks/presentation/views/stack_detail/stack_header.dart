@@ -151,6 +151,7 @@ class StackHeader extends StatelessWidget {
     required bool gitOutOfDate,
     required int updates,
   }) {
+    if (state == StackState.deploying) return null;
     if (state == StackState.unhealthy) {
       return DetailAttentionBanner(
         icon: AppIcons.error,

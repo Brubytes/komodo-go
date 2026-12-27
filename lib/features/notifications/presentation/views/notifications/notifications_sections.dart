@@ -15,6 +15,7 @@ import 'package:komodo_go/core/widgets/filters/app_filter_chip.dart';
 import 'package:komodo_go/core/widgets/layout/list_detail_layout.dart';
 import 'package:komodo_go/core/widgets/loading/app_skeleton.dart';
 import 'package:komodo_go/core/widgets/scroll/new_items_hold.dart';
+import 'package:komodo_go/core/widgets/segmented/app_segmented_control.dart';
 import 'package:komodo_go/core/widgets/surfaces/app_card_surface.dart';
 import 'package:komodo_go/features/notifications/data/models/alert.dart';
 import 'package:komodo_go/features/notifications/data/models/resource_target.dart';
@@ -58,23 +59,30 @@ class _AlertsTabState extends ConsumerState<AlertsTab>
         ? unfilteredAsync
         : ref.watch(filteredAlertsProvider(filters));
 
-    final unfilteredItems = unfilteredAsync.value?.items;
+    final scope = filters.copyWith(clearLevel: true);
+    final scopeItems = scope.isDefault
+        ? unfilteredAsync.value?.items
+        : ref.watch(filteredAlertsProvider(scope)).value?.items;
+    int? count(SeverityLevel level) =>
+        scopeItems?.where((a) => a.level == level).length;
     final alertItems = alertsAsync.value?.items;
     // New alerts above the viewport are held back (see NewItemsHold).
     final shownAlerts = alertItems == null
         ? null
         : hold.apply(alertItems, (a) => a.id, scrollPixels);
-    final unresolvedCount = unfilteredItems?.where((a) => !a.resolved).length;
-    final criticalCount = unfilteredItems
-        ?.where((a) => a.level == SeverityLevel.critical)
-        .length;
-    final warningCount = unfilteredItems
-        ?.where((a) => a.level == SeverityLevel.warning)
+    final unresolvedCount = unfilteredAsync.value?.items
+        .where((a) => !a.resolved)
         .length;
 
-    Future<void> refreshActive() => filters.isDefault
-        ? ref.read(alertsProvider.notifier).refresh()
-        : ref.read(filteredAlertsProvider(filters).notifier).refresh();
+    Future<void> refreshActive() async {
+      await Future.wait([
+        ref.read(alertsProvider.notifier).refresh(),
+        if (!scope.isDefault)
+          ref.read(filteredAlertsProvider(scope).notifier).refresh(),
+        if (filters != scope)
+          ref.read(filteredAlertsProvider(filters).notifier).refresh(),
+      ]);
+    }
 
     Future<void> fetchMoreActive() => filters.isDefault
         ? ref.read(alertsProvider.notifier).fetchNextPage()
@@ -86,20 +94,32 @@ class _AlertsTabState extends ConsumerState<AlertsTab>
 
     return Column(
       children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.lg,
+            vertical: AppSpacing.sm,
+          ),
+          child: AppSegmentedControl<bool>(
+            value: filters.unresolvedOnly,
+            segments: [
+              AppSegmentOption(
+                value: true,
+                label: unresolvedCount == null
+                    ? 'Open'
+                    : 'Open ($unresolvedCount)',
+              ),
+              const AppSegmentOption(value: false, label: 'History'),
+            ],
+            onChanged: (open) =>
+                updateFilters(AlertFilters(unresolvedOnly: open)),
+          ),
+        ),
         _FilterBar(
           chips: [
             AppFilterChip(
-              key: const ValueKey('alerts_filter_unresolved'),
-              label: 'Unresolved',
-              count: unresolvedCount,
-              selected: filters.unresolvedOnly,
-              onSelected: (value) =>
-                  updateFilters(filters.copyWith(unresolvedOnly: value)),
-            ),
-            AppFilterChip(
               key: const ValueKey('alerts_filter_critical'),
               label: 'Critical',
-              count: criticalCount,
+              count: count(SeverityLevel.critical),
               selected: filters.level == SeverityLevel.critical,
               onSelected: (value) => updateFilters(
                 value
@@ -110,7 +130,7 @@ class _AlertsTabState extends ConsumerState<AlertsTab>
             AppFilterChip(
               key: const ValueKey('alerts_filter_warning'),
               label: 'Warning',
-              count: warningCount,
+              count: count(SeverityLevel.warning),
               selected: filters.level == SeverityLevel.warning,
               onSelected: (value) => updateFilters(
                 value
@@ -121,6 +141,7 @@ class _AlertsTabState extends ConsumerState<AlertsTab>
             AppFilterChip(
               key: const ValueKey('alerts_filter_ok'),
               label: 'OK',
+              count: count(SeverityLevel.ok),
               selected: filters.level == SeverityLevel.ok,
               onSelected: (value) => updateFilters(
                 value
@@ -164,7 +185,7 @@ class _AlertsTabState extends ConsumerState<AlertsTab>
                           if (state.items.isEmpty && filters.isDefault) {
                             return const NotificationsEmptyState(
                               icon: AppIcons.warning,
-                              title: 'No alerts',
+                              title: 'No open alerts',
                               description: 'You’re all caught up.',
                             );
                           }
@@ -183,6 +204,7 @@ class _AlertsTabState extends ConsumerState<AlertsTab>
                               return false;
                             },
                             child: ListView.separated(
+                              key: ValueKey(filters),
                               physics: const AlwaysScrollableScrollPhysics(),
                               padding: EdgeInsets.fromLTRB(
                                 AppSpacing.lg,
@@ -198,15 +220,22 @@ class _AlertsTabState extends ConsumerState<AlertsTab>
                                   const Gap(AppSpacing.md),
                               itemBuilder: (context, index) {
                                 if (isEmpty && index == 0) {
+                                  final filtered =
+                                      filters.level != null ||
+                                      filters.targetType != null;
                                   return _FilteredEmptyMessage(
-                                    message:
-                                        filters.level != null ||
-                                            filters.targetType != null
+                                    message: filtered
                                         ? 'No matching alerts'
-                                        : 'No unresolved alerts',
-                                    showAllLabel: 'Show all alerts',
-                                    onShowAll: () =>
-                                        updateFilters(const AlertFilters()),
+                                        : 'No resolved alerts',
+                                    showAllLabel: filtered
+                                        ? 'Clear filters'
+                                        : 'Show open alerts',
+                                    onShowAll: () => updateFilters(
+                                      AlertFilters(
+                                        unresolvedOnly:
+                                            !filtered || filters.unresolvedOnly,
+                                      ),
+                                    ),
                                   );
                                 }
                                 final isFooter = isEmpty
@@ -667,6 +696,10 @@ class AlertTile extends ConsumerWidget {
                       ),
                     ],
                     const Gap(AppSpacing.xs),
+                    Text(
+                      alert.resolved ? 'Resolved' : 'Open',
+                      style: Theme.of(context).textTheme.labelMedium,
+                    ),
                     Row(
                       children: [
                         Icon(
@@ -697,16 +730,10 @@ class AlertTile extends ConsumerWidget {
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
-                        if (alert.resolved)
-                          const NotificationsStatusChip(
-                            label: 'RESOLVED',
-                            kind: NotificationsStatusChipKind.neutral,
-                          )
-                        else
-                          NotificationsStatusChip(
-                            label: _labelForSeverity(alert.level),
-                            kind: _chipKindForAlertLevel(alert.level),
-                          ),
+                        NotificationsStatusChip(
+                          label: _labelForSeverity(alert.level),
+                          kind: _chipKindForAlertLevel(alert.level),
+                        ),
                         if (route != null)
                           OpenResourceButton(
                             key: ValueKey('alert_open_resource_${alert.id}'),

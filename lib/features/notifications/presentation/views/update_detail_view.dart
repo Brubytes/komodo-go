@@ -252,7 +252,13 @@ class _UpdateDetailContent extends ConsumerWidget {
           title: 'Execution logs',
           icon: AppIcons.logs,
           child: update.logs.isEmpty
-              ? const Text('No execution logs were recorded.')
+              ? Text(switch (update.status) {
+                  UpdateStatus.queued =>
+                    'Waiting to start. Logs will appear here.',
+                  UpdateStatus.running =>
+                    'Running. Waiting for the first log entry.',
+                  _ => 'No execution logs were recorded.',
+                })
               : Column(
                   children: [
                     for (

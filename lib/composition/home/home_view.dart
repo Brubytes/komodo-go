@@ -18,6 +18,7 @@ import 'package:komodo_go/core/theme/status_colors.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
 import 'package:komodo_go/core/ui/app_motion.dart';
 import 'package:komodo_go/core/widgets/async/refresh_helpers.dart';
+import 'package:komodo_go/core/widgets/connection_scope.dart';
 import 'package:komodo_go/core/widgets/main_app_bar.dart';
 import 'package:komodo_go/core/widgets/surfaces/app_card_surface.dart';
 import 'package:komodo_go/features/actions/data/models/action.dart';
@@ -130,7 +131,30 @@ class _HomeViewState extends ConsumerState<HomeView> {
     }
 
     return Scaffold(
-      appBar: const MainAppBar(title: 'Dashboard', icon: AppIcons.home),
+      appBar: MainAppBar(
+        title: 'Dashboard',
+        icon: AppIcons.home,
+        actions: [
+          if (ConnectionScope.nameOf(context) case final name?)
+            Padding(
+              padding: const EdgeInsets.only(right: 12),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: MediaQuery.sizeOf(context).width * .4,
+                ),
+                child: TextButton.icon(
+                  onPressed: () => context.push(AppRoutes.connections),
+                  icon: const Icon(AppIcons.server, size: 16),
+                  label: Text(
+                    name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
       body: ShellTabScrollToTop(
         branchIndex: 0,
         child: Column(
@@ -193,7 +217,16 @@ class HomeServerOverviewSection extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const HomeSectionHeader(title: 'Server overview'),
+        Row(
+          children: [
+            const Expanded(child: HomeSectionHeader(title: 'Server overview')),
+            if (ref.watch(homeServerOverviewProvider).value case final summary?)
+              Text(
+                '${summary.sampleCount}/${summary.serverCount} reporting',
+                style: Theme.of(context).textTheme.labelMedium,
+              ),
+          ],
+        ),
         const Gap(8),
         HomeAsyncSection<HomeServerOverview?>(
           value: ref.watch(homeServerOverviewProvider),

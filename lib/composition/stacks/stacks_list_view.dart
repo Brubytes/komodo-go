@@ -403,7 +403,10 @@ class _StacksListViewState extends ConsumerState<StacksListView> {
         final hasBulkRedeploy = ref.watch(
           stackBulkRedeployProvider.select((run) => run != null),
         );
-        final updatesBanner = updatable.isEmpty
+        // Keep an active filter accessible even if its last stack just started.
+        final updatesBanner =
+            updatable.isEmpty ||
+                (eligibleUpdatable.isEmpty && !pendingUpdatesOnly)
             ? null
             : _StacksUpdatesBanner(
                 updatableCount: updatable.length,

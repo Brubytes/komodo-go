@@ -332,10 +332,12 @@ class _DeploymentDetailViewState
                 ),
                 DetailTabSpec(
                   id: _tabLogs,
+                  collapseHeaderOnSelect: true,
                   label: 'Logs',
                   icon: AppIcons.logs,
                   body: DetailTabFillBody(
                     child: ServerLogExplorer(
+                      title: '${widget.deploymentName} · Logs',
                       key: ValueKey(
                         'deployment_log_explorer_${widget.deploymentId}',
                       ),
@@ -582,6 +584,7 @@ class _DeploymentDetailViewState
         message:
             'The deploy stops where it is. If the old container was already '
             'removed, "$name" stays down until the next deploy. Continue?',
+        dismissLabel: 'Keep deploying',
         confirmLabel: 'Cancel deploy',
       );
       if (!confirmed || !mounted) return;

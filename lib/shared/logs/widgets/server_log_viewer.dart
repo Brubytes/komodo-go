@@ -17,6 +17,26 @@ import 'package:material_ui/material_ui.dart';
 export 'package:komodo_go/shared/logs/widgets/log_line_row.dart'
     show highlightLogTerms;
 
+/// Shared by the two routes. Keep the actual snapshot while the reader is
+/// scrolled back, since the latest tail may have already rolled past it.
+class LogViewport {
+  double offset = 0;
+  double horizontalOffset = 0;
+  String? text;
+  int version = -1;
+}
+
+// A search temporarily removes the list. Read the current offset whenever
+// it reattaches, including after a new query reset the viewport to zero.
+class _LogScrollController extends ScrollController {
+  _LogScrollController(this._readOffset) : super(keepScrollOffset: false);
+
+  final double Function() _readOffset;
+
+  @override
+  double get initialScrollOffset => _readOffset();
+}
+
 /// Line-by-line log output that opens at the newest line and follows new
 /// output like `tail -f`. Scrolling up pauses the view; a pill then offers
 /// the new lines and jumps back to the bottom.
@@ -28,6 +48,7 @@ class ServerLogViewer extends StatefulWidget {
   const ServerLogViewer({
     required this.controller,
     this.height,
+    this.viewport,
     this.onExpand,
     super.key,
   });
@@ -36,6 +57,7 @@ class ServerLogViewer extends StatefulWidget {
 
   /// Fixed height for inline use; null fills the parent (full-screen).
   final double? height;
+  final LogViewport? viewport;
   final VoidCallback? onExpand;
 
   @override
@@ -47,9 +69,12 @@ class _ServerLogViewerState extends State<ServerLogViewer> {
   static const _followTolerance = 16.0;
 
   // The list is reversed, so offset 0 is the newest line.
-  final _scroll = ScrollController();
-  final _horizontalScroll = ScrollController();
-  final _rawScroll = ScrollController();
+  late final LogViewport _viewport = widget.viewport ?? LogViewport();
+  late final _scroll = _LogScrollController(() => _viewport.offset);
+  late final _horizontalScroll = _LogScrollController(
+    () => _viewport.horizontalOffset,
+  );
+  late final _rawScroll = _LogScrollController(() => _viewport.offset);
 
   String? _shownText;
   int _shownVersion = -1;
@@ -78,7 +103,20 @@ class _ServerLogViewerState extends State<ServerLogViewer> {
     super.initState();
     _controller.addListener(_onControllerChanged);
     _scroll.addListener(_onScroll);
-    _adopt();
+    _rawScroll.addListener(_onScroll);
+    _horizontalScroll.addListener(
+      () => _viewport.horizontalOffset = _horizontalScroll.offset,
+    );
+    _shownRaw = _controller.rawText;
+    if (_controller.logVersion != _viewport.version) {
+      _viewport.offset = 0;
+      _viewport.horizontalOffset = 0;
+      _adopt();
+    } else {
+      _following = _viewport.offset <= _followTolerance;
+      _adopt(_viewport.text);
+      _onControllerChanged();
+    }
   }
 
   @override
@@ -104,20 +142,31 @@ class _ServerLogViewerState extends State<ServerLogViewer> {
     final raw = _controller.rawText;
     if (raw != _shownRaw) {
       _shownRaw = raw;
+      _viewport.offset = 0;
+      _viewport.horizontalOffset = 0;
       // Both views open at the newest line, so start out following again.
       _following = true;
       _atTop = false;
       if (!raw && _pending != null) _adopt();
     }
     final latest = _controller.log?.combined;
-    if (latest == null || latest == _shownText) {
+    final queryChanged = _controller.logVersion != _shownVersion;
+    if (latest == null || (latest == _shownText && !queryChanged)) {
+      _pending = null;
       setState(() {});
       return;
     }
-    final queryChanged = _controller.logVersion != _shownVersion;
     if (queryChanged || (_following && !raw) || _shownText == null) {
       _adopt(latest);
-      if (queryChanged) _jumpToBottom(animate: false);
+      if (queryChanged) {
+        _following = true;
+        _atTop = false;
+        _viewport.offset = 0;
+        _viewport.horizontalOffset = 0;
+        if (_horizontalScroll.hasClients) _horizontalScroll.jumpTo(0);
+        if (_rawScroll.hasClients) _rawScroll.jumpTo(0);
+        _jumpToBottom(animate: false);
+      }
     } else {
       _pending = _countNewLines(_shownText!, latest);
     }
@@ -129,6 +178,8 @@ class _ServerLogViewerState extends State<ServerLogViewer> {
     final text = precomputedText ?? _controller.log?.combined;
     _pending = null;
     _shownVersion = _controller.logVersion;
+    _viewport.version = _shownVersion;
+    _viewport.text = text;
     if (text == _shownText) return;
     _shownText = text;
     _rawContent = null;
@@ -172,7 +223,8 @@ class _ServerLogViewerState extends State<ServerLogViewer> {
   }
 
   void _onScroll() {
-    final position = _scroll.position;
+    final position = _shownRaw ? _rawScroll.position : _scroll.position;
+    _viewport.offset = position.pixels.clamp(0, position.maxScrollExtent);
     final following = position.pixels <= _followTolerance;
     final atTop =
         position.pixels >= position.maxScrollExtent - _followTolerance;
@@ -180,7 +232,7 @@ class _ServerLogViewerState extends State<ServerLogViewer> {
     setState(() {
       _following = following;
       _atTop = atTop;
-      if (following && _pending != null) _adopt();
+      if (following && !_shownRaw && _pending != null) _adopt();
     });
   }
 
@@ -216,6 +268,11 @@ class _ServerLogViewerState extends State<ServerLogViewer> {
   }
 
   static int? _countNewLines(String shown, String latest) {
+    // Repeated messages (especially without timestamps) can also occur
+    // after the old last line. Prefer an exact append when possible.
+    if (latest.startsWith('$shown\n')) {
+      return '\n'.allMatches(latest, shown.length).length;
+    }
     final lastShown = shown.substring(shown.lastIndexOf('\n') + 1);
     final latestLines = latest.split('\n');
     final index = latestLines.lastIndexOf(lastShown);
@@ -234,9 +291,17 @@ class _ServerLogViewerState extends State<ServerLogViewer> {
         child: _buildBody(context),
       ),
     );
+    final waiting = _controller.searchPending || _controller.awaitingResults;
     final footer = _Footer(
-      text: _shownText ?? '',
-      lineCount: _lineCount,
+      status: waiting
+          ? _controller.error == null
+                ? 'Pending'
+                : 'Unavailable'
+          : _controller.isSearching
+          ? 'Filtered'
+          : 'Unfiltered',
+      text: waiting ? '' : _shownText ?? '',
+      lineCount: waiting ? null : _lineCount,
       updatedAt: _controller.updatedAt,
       rawText: _controller.rawText,
       onRawTextChanged: (value) => _controller.setRawText(value: value),
@@ -270,6 +335,19 @@ class _ServerLogViewerState extends State<ServerLogViewer> {
     final scheme = Theme.of(context).colorScheme;
     final error = _controller.error;
 
+    if (_controller.searchPending || _controller.awaitingResults) {
+      return _Message(
+        icon: AppIcons.search,
+        text: _controller.searchPending
+            ? 'Press Search to run this query.'
+            : error != null
+            ? 'Logs unavailable: $error'
+            : _controller.isSearching
+            ? 'Searching…'
+            : 'Loading logs…',
+        color: scheme.onSurfaceVariant,
+      );
+    }
     if (_controller.loading && _shownText == null) {
       // First load only: later polls keep the lines and show the thin bar.
       return const SingleChildScrollView(
@@ -374,33 +452,35 @@ class _ServerLogViewerState extends State<ServerLogViewer> {
                 : const SizedBox.shrink(),
           ),
         ),
-        Positioned(
-          bottom: 12,
-          left: 0,
-          right: 0,
-          child: Center(
-            child: AppSwitcher(
-              animateSize: false,
-              child: !_following
-                  ? _JumpButton(
-                      key: const ValueKey('server_log_jump_latest'),
-                      icon: Icons.arrow_downward,
-                      label: switch (_pending) {
-                        null => 'Latest',
-                        -1 => 'New lines',
-                        1 => '1 new line',
-                        final count => '$count new lines',
-                      },
-                      emphasized: _pending != null,
-                      onPressed: _showLatest,
-                    )
-                  : const SizedBox.shrink(),
-            ),
-          ),
-        ),
+        _jumpToLatestButton(),
       ],
     );
   }
+
+  Widget _jumpToLatestButton() => Positioned(
+    bottom: 12,
+    left: 0,
+    right: 0,
+    child: Center(
+      child: AppSwitcher(
+        animateSize: false,
+        child: !_following || _pending != null
+            ? _JumpButton(
+                key: const ValueKey('server_log_jump_latest'),
+                icon: Icons.arrow_downward,
+                label: switch (_pending) {
+                  null => 'Jump to latest',
+                  -1 => 'Jump to latest · New lines',
+                  1 => 'Jump to latest · 1 new line',
+                  final count => 'Jump to latest · $count new lines',
+                },
+                emphasized: _pending != null,
+                onPressed: _showLatest,
+              )
+            : const SizedBox.shrink(),
+      ),
+    ),
+  );
 
   Widget _buildRawBody(LogRowStyles styles, {required bool wrap}) {
     final text = SelectableText(
@@ -421,6 +501,7 @@ class _ServerLogViewerState extends State<ServerLogViewer> {
             child: wrap
                 ? text
                 : SingleChildScrollView(
+                    controller: _horizontalScroll,
                     scrollDirection: Axis.horizontal,
                     child: text,
                   ),
@@ -433,29 +514,7 @@ class _ServerLogViewerState extends State<ServerLogViewer> {
             top: 0,
             child: LinearProgressIndicator(minHeight: 2),
           ),
-        Positioned(
-          bottom: 12,
-          left: 0,
-          right: 0,
-          child: Center(
-            child: AppSwitcher(
-              animateSize: false,
-              child: _pending != null
-                  ? _JumpButton(
-                      key: const ValueKey('server_log_jump_latest'),
-                      icon: Icons.arrow_downward,
-                      label: switch (_pending) {
-                        -1 => 'New lines',
-                        1 => '1 new line',
-                        final count => '$count new lines',
-                      },
-                      emphasized: true,
-                      onPressed: _showLatest,
-                    )
-                  : const SizedBox.shrink(),
-            ),
-          ),
-        ),
+        _jumpToLatestButton(),
       ],
     );
   }
@@ -520,11 +579,14 @@ class _JumpButton extends StatelessWidget {
             children: [
               Icon(icon, size: 16, color: foreground),
               const Gap(AppSpacing.xs),
-              Text(
-                label,
-                style: Theme.of(
-                  context,
-                ).textTheme.labelMedium?.copyWith(color: foreground),
+              Flexible(
+                child: Text(
+                  label,
+                  textAlign: TextAlign.center,
+                  style: Theme.of(
+                    context,
+                  ).textTheme.labelMedium?.copyWith(color: foreground),
+                ),
               ),
             ],
           ),
@@ -544,8 +606,8 @@ class _Message extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.xl),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(AppSpacing.md),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -567,6 +629,7 @@ class _Footer extends StatelessWidget {
   const _Footer({
     required this.text,
     required this.lineCount,
+    required this.status,
     required this.updatedAt,
     required this.rawText,
     required this.onRawTextChanged,
@@ -574,7 +637,8 @@ class _Footer extends StatelessWidget {
   });
 
   final String text;
-  final int lineCount;
+  final int? lineCount;
+  final String status;
   final DateTime? updatedAt;
   final bool rawText;
   final ValueChanged<bool> onRawTextChanged;
@@ -588,8 +652,8 @@ class _Footer extends StatelessWidget {
     ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant);
     final updatedAt = this.updatedAt;
     final parts = [
-      '$lineCount ${lineCount == 1 ? 'line' : 'lines'}',
-      if (updatedAt != null) 'updated ${_formatTime(updatedAt)}',
+      status,
+      if (lineCount != null) '$lineCount ${lineCount == 1 ? 'line' : 'lines'}',
     ];
 
     return Padding(
@@ -599,8 +663,13 @@ class _Footer extends StatelessWidget {
           const Gap(AppSpacing.xs),
           Expanded(
             child: Text(
-              parts.join(' · '),
+              [
+                parts.join(' · '),
+                if (lineCount != null && updatedAt != null)
+                  'Updated ${_formatTime(updatedAt)}',
+              ].join('\n'),
               style: style,
+              maxLines: 2,
               overflow: TextOverflow.ellipsis,
             ),
           ),

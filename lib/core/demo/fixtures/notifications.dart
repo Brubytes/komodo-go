@@ -103,15 +103,16 @@ final List<Map<String, dynamic>> _alerts = [
     variant: 'DeploymentAutoUpdated',
     data: <String, dynamic>{'name': 'API'},
   ),
-  _alertItem(
-    id: 'alert-3',
-    level: 'Warning',
-    timestamp: DateTime.now().millisecondsSinceEpoch - 1800000,
-    resolved: false,
-    target: _targetVariant('Build', 'build-3'),
-    variant: 'BuildFailed',
-    data: <String, dynamic>{'name': 'Billing Image'},
-  ),
+  if (_latestRun('build-3') case final run when run.success == false)
+    _alertItem(
+      id: 'alert-3',
+      level: 'Warning',
+      timestamp: run.endTs,
+      resolved: false,
+      target: _targetVariant('Build', run.buildId),
+      variant: 'BuildFailed',
+      data: <String, dynamic>{'name': run.name},
+    ),
   _alertItem(
     id: 'alert-4',
     level: 'Ok',
@@ -165,6 +166,7 @@ final List<Map<String, dynamic>> _alerts = [
 ];
 
 final List<Map<String, dynamic>> _updates = [
+  for (final run in _buildRuns) run.toUpdate(),
   _updateItem(
     id: 'update-1',
     operation: 'DeployStack',
@@ -172,22 +174,10 @@ final List<Map<String, dynamic>> _updates = [
     success: true,
     username: 'demo',
     operatorName: 'Demo User',
-    status: 'Success',
+    status: 'Complete',
     version: const <String, dynamic>{'major': 1, 'minor': 2, 'patch': 3},
     otherData: 'stack=Production Stack',
     target: _targetVariant('Stack', 'stack-1'),
-  ),
-  _updateItem(
-    id: 'update-2',
-    operation: 'BuildImage',
-    startTs: DateTime.now().millisecondsSinceEpoch - 3600000,
-    success: true,
-    username: 'demo',
-    operatorName: 'Demo User',
-    status: 'Success',
-    version: const <String, dynamic>{'major': 1, 'minor': 3, 'patch': 0},
-    otherData: 'build=API Image',
-    target: _targetVariant('Build', 'build-1'),
   ),
   _updateItem(
     id: 'update-3',
@@ -196,7 +186,7 @@ final List<Map<String, dynamic>> _updates = [
     success: true,
     username: 'demo',
     operatorName: 'Demo User',
-    status: 'Success',
+    status: 'Complete',
     version: const <String, dynamic>{'major': 1, 'minor': 2, 'patch': 8},
     otherData: 'sync=Edge Config',
     target: _targetVariant('ResourceSync', 'sync-3'),
@@ -208,7 +198,7 @@ final List<Map<String, dynamic>> _updates = [
     success: false,
     username: 'automation',
     operatorName: 'Scheduler',
-    status: 'Running',
+    status: 'InProgress',
     version: const <String, dynamic>{'major': 1, 'minor': 4, 'patch': 1},
     otherData: 'repo=Komodo Web',
     target: _targetVariant('Repo', 'repo-2'),
@@ -232,22 +222,10 @@ final List<Map<String, dynamic>> _updates = [
     success: true,
     username: 'automation',
     operatorName: 'Scheduler',
-    status: 'Success',
+    status: 'Complete',
     version: const <String, dynamic>{'major': 1, 'minor': 4, 'patch': 2},
     otherData: 'deployment=Metrics',
     target: _targetVariant('Deployment', 'deployment-6'),
-  ),
-  _updateItem(
-    id: 'update-7',
-    operation: 'BuildImage',
-    startTs: DateTime.now().millisecondsSinceEpoch - 90000000,
-    success: false,
-    username: 'demo',
-    operatorName: 'Demo User',
-    status: 'Failed',
-    version: const <String, dynamic>{'major': 1, 'minor': 4, 'patch': 2},
-    otherData: 'build=Billing Image',
-    target: _targetVariant('Build', 'build-3'),
   ),
   _updateItem(
     id: 'update-8',
@@ -256,7 +234,7 @@ final List<Map<String, dynamic>> _updates = [
     success: true,
     username: 'demo',
     operatorName: 'Demo User',
-    status: 'Success',
+    status: 'Complete',
     version: const <String, dynamic>{'major': 1, 'minor': 4, 'patch': 2},
     otherData: 'sync=Resource Sync',
     target: _targetVariant('ResourceSync', 'sync-1'),
@@ -268,12 +246,12 @@ final List<Map<String, dynamic>> _updates = [
     success: true,
     username: 'automation',
     operatorName: 'Scheduler',
-    status: 'Success',
+    status: 'Complete',
     version: const <String, dynamic>{'major': 1, 'minor': 4, 'patch': 3},
     otherData: 'repo=Komodo API',
     target: _targetVariant('Repo', 'repo-1'),
   ),
-];
+]..sort((a, b) => (b['start_ts'] as int).compareTo(a['start_ts'] as int));
 
 Map<String, dynamic> _alertItem({
   required String id,
@@ -379,6 +357,13 @@ bool _matchesUpdateQuery(
   Map<String, dynamic> update,
   Map<dynamic, dynamic> query,
 ) {
+  final targetId = query['target.id']?.toString();
+  if (targetId != null && !_targetMatchesId(update['target'], targetId)) {
+    return false;
+  }
+  if (query['operation'] != null && query['operation'] != update['operation']) {
+    return false;
+  }
   final status = query['status']?.toString().toLowerCase();
   if (status != null && update['status']?.toString().toLowerCase() != status) {
     return false;
@@ -421,26 +406,34 @@ bool _targetMatchesId(Object? target, String expectedId) {
   return target['id']?.toString() == expectedId;
 }
 
-/// Detail for `GetUpdate`: the list item plus a short, successful log.
+/// Detail for `GetUpdate` includes the execution log.
 Map<String, dynamic> _updateDetail(String? id) {
   final item = _updates.firstWhere(
     (update) => update['id'] == id,
     orElse: () => _updates.first,
   );
   final start = item['start_ts'] as int;
+  final running =
+      item['status'] == 'InProgress' ||
+      item['status'] == 'Running' ||
+      item['status'] == 'Queued';
+  final success = item['success'] == true;
   return <String, dynamic>{
     ...item,
-    'end_ts': start + 42000,
+    if (!running) 'end_ts': start + _demoRunDurationMs,
     'logs': <Map<String, dynamic>>[
-      <String, dynamic>{
-        'stage': item['operation'],
-        'command': 'komodo run ${item['operation']}',
-        'stdout': 'Started ${item['operation']}\nDone.',
-        'stderr': '',
-        'success': item['success'],
-        'start_ts': start,
-        'end_ts': start + 42000,
-      },
+      if (!running)
+        <String, dynamic>{
+          'stage': item['operation'],
+          'command': 'komodo run ${item['operation']}',
+          'stdout': 'Started ${item['operation']}${success ? "\nDone." : ""}',
+          'stderr': success
+              ? ''
+              : 'Failed to build image: dependency installation failed.',
+          'success': item['success'],
+          'start_ts': start,
+          'end_ts': start + _demoRunDurationMs,
+        },
     ],
   };
 }

@@ -65,7 +65,7 @@ void main() {
 
     await tester.pumpAndSettle();
 
-    expect(find.text('No alerts'), findsOneWidget);
+    expect(find.text('No open alerts'), findsOneWidget);
     expect(find.text('No updates'), findsNothing);
   });
 
@@ -87,7 +87,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('No updates'), findsOneWidget);
-    expect(find.text('No alerts'), findsNothing);
+    expect(find.text('No open alerts'), findsNothing);
   });
 
   testWidgets('stays on Alerts and keeps data when a refresh fails', (
@@ -113,12 +113,12 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('No alerts'), findsOneWidget);
+    expect(find.text('No open alerts'), findsOneWidget);
 
     container.invalidate(alertsProvider);
     await tester.pumpAndSettle();
 
-    expect(find.text('No alerts'), findsOneWidget);
+    expect(find.text('No open alerts'), findsOneWidget);
     expect(find.text('No updates'), findsNothing);
     expect(find.textContaining("Couldn't refresh"), findsOneWidget);
   });

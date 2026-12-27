@@ -1,5 +1,6 @@
 import 'package:gap/gap.dart';
 import 'package:komodo_go/core/theme/app_tokens.dart';
+import 'package:komodo_go/core/widgets/connection_scope.dart';
 import 'package:komodo_go/core/widgets/detail/detail_pills.dart';
 import 'package:komodo_go/core/widgets/layout/list_detail_layout.dart';
 import 'package:material_ui/material_ui.dart';
@@ -192,6 +193,7 @@ class _StatusLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final connection = ConnectionScope.nameOf(context);
     final color = pillToneForeground(
       Theme.of(context).colorScheme,
       status.tone,
@@ -205,7 +207,22 @@ class _StatusLine extends StatelessWidget {
           decoration: BoxDecoration(color: color, shape: BoxShape.circle),
         ),
         const Gap(6),
+        if (connection != null) ...[
+          Flexible(
+            child: Tooltip(
+              message: connection,
+              child: Text(
+                connection,
+                style: style,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ),
+          Text(' · ', style: style),
+        ],
         Flexible(
+          flex: 2,
           child: Text(
             status.label,
             maxLines: 1,

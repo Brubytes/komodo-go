@@ -236,7 +236,7 @@ void main() {
         isFalse,
       );
 
-      await container
+      final attempt = container
           .read(authProvider.notifier)
           .login(
             baseUrl: 'https://komodo.example',
@@ -244,6 +244,10 @@ void main() {
             apiSecret: 'secret',
             name: 'Homelab',
           );
+      // The router would discard setup for a loading state without a value.
+      expect(container.read(authProvider).isLoading, isTrue);
+      expect(container.read(authProvider).hasValue, isTrue);
+      await attempt;
 
       final state = container.read(authProvider).value;
       expect(state?.isAuthenticated, isTrue);

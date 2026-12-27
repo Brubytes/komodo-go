@@ -12,17 +12,23 @@ class ServerLogFullscreenPage extends StatelessWidget {
     required this.controller,
     required this.title,
     this.onAutoRefreshChanged,
+    this.viewport,
+    this.services = const [],
     super.key,
   });
 
   final ServerLogController controller;
   final String title;
+  final LogViewport? viewport;
+  final List<String> services;
   final ValueChanged<bool>? onAutoRefreshChanged;
 
   static Future<void> open(
     BuildContext context, {
     required ServerLogController controller,
     required String title,
+    LogViewport? viewport,
+    List<String> services = const [],
     ValueChanged<bool>? onAutoRefreshChanged,
   }) {
     return Navigator.of(context, rootNavigator: true).push(
@@ -31,6 +37,8 @@ class ServerLogFullscreenPage extends StatelessWidget {
         builder: (_) => ServerLogFullscreenPage(
           controller: controller,
           title: title,
+          services: services,
+          viewport: viewport,
           onAutoRefreshChanged: onAutoRefreshChanged,
         ),
       ),
@@ -66,11 +74,17 @@ class ServerLogFullscreenPage extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               ServerLogToolbar(
+                services: services,
                 controller: controller,
                 onAutoRefreshChanged: onAutoRefreshChanged,
               ),
               const Gap(10),
-              Expanded(child: ServerLogViewer(controller: controller)),
+              Expanded(
+                child: ServerLogViewer(
+                  controller: controller,
+                  viewport: viewport,
+                ),
+              ),
             ],
           ),
         ),

@@ -34,6 +34,8 @@ class AlertsState {
 
 @riverpod
 class Alerts extends _$Alerts {
+  static const _open = AlertFilters();
+
   @override
   Future<AlertsState> build() async {
     final repository = ref.watch(notificationsRepositoryProvider);
@@ -41,9 +43,15 @@ class Alerts extends _$Alerts {
       return const AlertsState(items: <Alert>[], nextPage: null);
     }
 
-    final result = await repository.listAlerts(page: 0);
+    final result = await repository.listAlerts(
+      page: 0,
+      query: _open.toApiQuery(),
+    );
     final page = unwrapOrThrow(result);
-    return AlertsState(items: page.alerts, nextPage: page.nextPage);
+    return AlertsState(
+      items: _open.apply(page.alerts),
+      nextPage: page.nextPage,
+    );
   }
 
   Future<void> refresh() async {
@@ -67,7 +75,10 @@ class Alerts extends _$Alerts {
 
     state = AsyncValue.data(current.copyWith(isLoadingMore: true));
 
-    final result = await repository.listAlerts(page: nextPage);
+    final result = await repository.listAlerts(
+      page: nextPage,
+      query: _open.toApiQuery(),
+    );
     if (!ref.mounted) return;
     state = result.fold(
       (_) {
@@ -76,10 +87,12 @@ class Alerts extends _$Alerts {
       (page) {
         return AsyncValue.data(
           AlertsState(
-            items: appendDedupedById(
-              current.items,
-              page.alerts,
-              (a) => a.id,
+            items: _open.apply(
+              appendDedupedById(
+                current.items,
+                page.alerts,
+                (a) => a.id,
+              ),
             ),
             nextPage: page.nextPage,
           ),
@@ -105,7 +118,10 @@ class FilteredAlerts extends _$FilteredAlerts {
       query: filters.toApiQuery(),
     );
     final page = unwrapOrThrow(result);
-    return AlertsState(items: page.alerts, nextPage: page.nextPage);
+    return AlertsState(
+      items: filters.apply(page.alerts),
+      nextPage: page.nextPage,
+    );
   }
 
   Future<void> refresh() async {
@@ -138,7 +154,9 @@ class FilteredAlerts extends _$FilteredAlerts {
       (_) => AsyncValue.data(current.copyWith(isLoadingMore: false)),
       (page) => AsyncValue.data(
         AlertsState(
-          items: appendDedupedById(current.items, page.alerts, (a) => a.id),
+          items: filters.apply(
+            appendDedupedById(current.items, page.alerts, (a) => a.id),
+          ),
           nextPage: page.nextPage,
         ),
       ),

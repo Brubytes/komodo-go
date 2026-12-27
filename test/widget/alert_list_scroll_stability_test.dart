@@ -14,7 +14,7 @@ import 'package:material_ui/material_ui.dart';
 Alert _alert(int n) => Alert.fromJson({
   'id': 'a$n',
   'ts': 1700000000000 + n,
-  'resolved': true,
+  'resolved': false,
   'level': 'Warning',
   'target': {'type': 'Server', 'id': 'srv-$n'},
   'data': {

@@ -170,6 +170,7 @@ class _NotificationsViewState extends ConsumerState<NotificationsView>
             AppSegment(
               label: 'Updates',
               badgeCount: failedUpdates,
+              badgeSuffix: 'failed',
               badgeTone: PillTone.warning,
             ),
           ],

@@ -44,6 +44,7 @@ class AppSegment {
   const AppSegment({
     required this.label,
     this.badgeCount,
+    this.badgeSuffix,
     this.badgeTone = PillTone.neutral,
     this.icon,
     this.key,
@@ -53,6 +54,7 @@ class AppSegment {
 
   /// Trailing count badge; hidden when null or 0.
   final int? badgeCount;
+  final String? badgeSuffix;
   final PillTone badgeTone;
   final IconData? icon;
 
@@ -71,9 +73,10 @@ class AppSegmentOption<T> {
 
 /// Small stadium count badge shown inside a segment.
 class _SegmentBadge extends StatelessWidget {
-  const _SegmentBadge({required this.count, required this.tone});
+  const _SegmentBadge({required this.count, required this.tone, this.suffix});
 
   final int count;
+  final String? suffix;
   final PillTone tone;
 
   @override
@@ -98,7 +101,7 @@ class _SegmentBadge extends StatelessWidget {
         borderRadius: BorderRadius.circular(99),
       ),
       child: AppAnimatedValue.text(
-        '$count',
+        suffix == null ? '$count' : '$count $suffix',
         style: Theme.of(context).textTheme.labelSmall?.copyWith(
           color: fg,
           fontWeight: FontWeight.w600,
@@ -113,12 +116,14 @@ class _SegmentContent extends StatelessWidget {
     required this.label,
     this.icon,
     this.badgeCount,
+    this.badgeSuffix,
     this.badgeTone = PillTone.neutral,
   });
 
   final String label;
   final IconData? icon;
   final int? badgeCount;
+  final String? badgeSuffix;
   final PillTone badgeTone;
 
   @override
@@ -138,7 +143,11 @@ class _SegmentContent extends StatelessWidget {
         ),
         if (badgeCount != null && badgeCount! > 0) ...[
           const SizedBox(width: 6),
-          _SegmentBadge(count: badgeCount!, tone: badgeTone),
+          _SegmentBadge(
+            count: badgeCount!,
+            tone: badgeTone,
+            suffix: badgeSuffix,
+          ),
         ],
       ],
     );
@@ -198,6 +207,7 @@ class AppSegmentedTabBar extends StatelessWidget
                   label: s.label,
                   icon: s.icon,
                   badgeCount: s.badgeCount,
+                  badgeSuffix: s.badgeSuffix,
                   badgeTone: s.badgeTone,
                 ),
               ),

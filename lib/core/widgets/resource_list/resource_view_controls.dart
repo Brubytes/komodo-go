@@ -87,6 +87,8 @@ class ResourceFilterToggleButton extends StatelessWidget {
     return IconButton(
       tooltip: visible ? 'Hide search' : 'Search',
       icon: Badge(
+        backgroundColor: Theme.of(context).colorScheme.secondaryContainer,
+        textColor: Theme.of(context).colorScheme.onSecondaryContainer,
         isLabelVisible: activeCount > 0 && !visible,
         label: Text('$activeCount'),
         child: Icon(visible ? Icons.close : Icons.search),

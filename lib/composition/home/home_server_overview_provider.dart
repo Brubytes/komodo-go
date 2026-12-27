@@ -15,6 +15,7 @@ typedef HomeServerOverview = ({
   String memSubtitle,
   String diskValue,
   String diskSubtitle,
+  int sampleCount,
   String serverCount,
   String serverSubtitle,
 });
@@ -70,7 +71,9 @@ HomeServerOverview buildHomeServerOverview(
 ) {
   final statsEntries = <HomeServerStatsEntry>[
     for (var i = 0; i < servers.length; i++)
-      if (statsValues[i].value != null)
+      if (servers[i].state == ServerState.ok &&
+          !statsValues[i].hasError &&
+          statsValues[i].value != null)
         HomeServerStatsEntry(
           server: servers[i],
           stats: statsValues[i].value!,
@@ -128,6 +131,7 @@ HomeServerOverview buildHomeServerOverview(
       maxValue: summary.maxDisk,
       serverName: summary.maxDiskServerName,
     ),
+    sampleCount: summary.statsCount,
     serverCount: summary.total.toString(),
     serverSubtitle: serverSubtitleParts.isEmpty
         ? 'No status data'

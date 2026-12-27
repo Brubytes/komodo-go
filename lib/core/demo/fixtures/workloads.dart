@@ -70,6 +70,7 @@ final List<Map<String, dynamic>> _stacks = [
   _stackListItem(
     id: 'stack-demo-ui',
     name: 'Demo Stack',
+    description: 'Editable compose example',
     serverId: 'server-1',
     repo: '',
     branch: '',
@@ -82,6 +83,7 @@ final List<Map<String, dynamic>> _stacks = [
   _stackListItem(
     id: 'stack-1',
     name: 'Production Stack',
+    description: 'Primary deployment stack',
     serverId: 'server-1',
     repo: 'komodo/production-stack',
     branch: 'main',
@@ -91,6 +93,7 @@ final List<Map<String, dynamic>> _stacks = [
   _stackListItem(
     id: 'stack-2',
     name: 'Staging Stack',
+    description: 'Staging environment for release testing',
     serverId: 'server-3',
     repo: 'komodo/staging-stack',
     branch: 'develop',
@@ -99,6 +102,7 @@ final List<Map<String, dynamic>> _stacks = [
   _stackListItem(
     id: 'stack-3',
     name: 'Edge Stack',
+    description: 'Edge services',
     serverId: 'server-2',
     repo: 'komodo/edge-stack',
     branch: 'main',
@@ -107,6 +111,7 @@ final List<Map<String, dynamic>> _stacks = [
   _stackListItem(
     id: 'stack-4',
     name: 'Sandbox Stack',
+    description: 'Sandbox for experiments',
     serverId: 'server-4',
     repo: 'komodo/sandbox-stack',
     branch: 'experiment',
@@ -190,6 +195,7 @@ const Map<String, String> _demoStackServiceImages = {
 Map<String, dynamic> _stackListItem({
   required String id,
   required String name,
+  required String description,
   required String serverId,
   required String repo,
   required String branch,
@@ -203,6 +209,7 @@ Map<String, dynamic> _stackListItem({
   return <String, dynamic>{
     'id': id,
     'name': name,
+    'description': description,
     'template': false,
     'tags': <String>[],
     'info': <String, dynamic>{
@@ -221,7 +228,7 @@ Map<String, dynamic> _stackListItem({
           <String, dynamic>{
             'service': service,
             'image': _demoStackServiceImages[service],
-            'update_available': false,
+            'update_available': service == 'api' && fileContents,
           },
       ],
       'missing_files': <String>[],
@@ -233,13 +240,12 @@ Map<String, dynamic> _stackListItem({
 }
 
 Map<String, dynamic> _stackDetail({required String? id}) {
-  final match = id == null ? null : _stackById(id) ?? _stackByName(id);
-  final stack = match ?? _stacks.first;
+  final stack = _stackFor(id);
   final isUiDefined = stack['info']?['file_contents'] == true;
   return <String, dynamic>{
     'id': stack['id'],
     'name': stack['name'],
-    'description': 'Primary deployment stack',
+    'description': stack['description'],
     'template': false,
     'tags': <String>[],
     'config': <String, dynamic>{
@@ -299,8 +305,15 @@ Map<String, dynamic> _stackDetail({required String? id}) {
   };
 }
 
-List<Map<String, dynamic>> _stackServices() {
-  const updateAvailable = {'api'};
+Map<String, dynamic> _stackFor(String? id) => id == null
+    ? _stacks.first
+    : _stackById(id) ?? _stackByName(id) ?? _stacks.first;
+
+List<Map<String, dynamic>> _stackServices(String? id) {
+  final stack = _stackFor(id);
+  final info = stack['info'] as Map<String, dynamic>;
+  final services = info['services'] as List<Map<String, dynamic>>;
+  final stopped = info['state'] == 'Stopped';
   const uptime = {
     'web': 'Up 3 days',
     'api': 'Up 3 days',
@@ -308,42 +321,35 @@ List<Map<String, dynamic>> _stackServices() {
     'redis': 'Up 12 days',
     'postgres': 'Up 12 days',
   };
-  var index = 0;
   return [
-    for (final service in _demoStackServiceNames)
+    for (final service in services)
       <String, dynamic>{
-        'service': service,
-        'image': _demoStackServiceImages[service],
-        'update_available': updateAvailable.contains(service),
+        ...service,
         'container': <String, dynamic>{
-          'name': 'komodo-$service-1',
-          'state': 'running',
-          'status': uptime[service],
-          'image': _demoStackServiceImages[service],
-          'id': 'container-stack-${index++}',
-          // Komodo 2.4 healthcheck status: web and api define one.
-          'health': service == 'web' || service == 'api' ? 'healthy' : 'none',
+          'name': 'komodo-${service['service']}-1',
+          'state': stopped ? 'exited' : 'running',
+          'status': stopped ? 'Exited (0)' : uptime[service['service']],
+          'image': service['image'],
+          'id': "container-${stack['id']}-${service['service']}",
+          'health':
+              !stopped && const {'web', 'api'}.contains(service['service'])
+              ? 'healthy'
+              : 'none',
         },
       },
   ];
 }
 
-Map<String, dynamic> _stackLog() {
+Map<String, dynamic> _stackLog(
+  Map<String, dynamic> params, {
+  bool search = false,
+}) {
   final now = DateTime.now().toUtc();
   String ts(int secondsAgo) => now
       .subtract(Duration(seconds: secondsAgo))
       .toIso8601String()
       .substring(11, 19);
   final lines = <String>[
-    '[+] Running 8/8',
-    ' ✔ Network komodo_default       Created',
-    ' ✔ Volume "komodo_pg-data"      Created',
-    ' ✔ Volume "komodo_redis-data"   Created',
-    ' ✔ Container komodo-postgres-1  Healthy',
-    ' ✔ Container komodo-redis-1     Healthy',
-    ' ✔ Container komodo-api-1       Started',
-    ' ✔ Container komodo-worker-1    Started',
-    ' ✔ Container komodo-web-1       Started',
     'postgres-1  | LOG:  database system is ready to accept connections',
     'redis-1     | Ready to accept connections tcp',
     'api-1       | ${ts(118)} INFO  Starting komodo-api v1.2.3',
@@ -374,6 +380,7 @@ Map<String, dynamic> _stackLog() {
     'api-1       | ${ts(64)} INFO  GET /healthz 200 1ms',
     'api-1       | ${ts(58)} INFO  GET /v1/alerts?resolved=false 200 9ms',
     'worker-1    | ${ts(52)} INFO  job=PruneImages id=a41b done in 1.3s',
+    'api-1       | ${ts(49)} ERROR GET /v1/updates 503 upstream unavailable',
     'api-1       | ${ts(47)} WARN  slow query (212ms): SELECT * FROM updates',
     'api-1       | ${ts(45)} INFO  GET /v1/updates 200 24ms',
     'web-1       | 172.18.0.1 "GET /notifications HTTP/1.1" 200 3902',
@@ -396,10 +403,41 @@ Map<String, dynamic> _stackLog() {
     'postgres-1  | LOG:  checkpoint complete: wrote 42 buffers (0.3%)',
     'api-1       | ${ts(2)} INFO  GET /v1/updates 200 16ms',
   ];
+  final requested = params['services'] as List<dynamic>? ?? const [];
+  final services = _stackServices(params['stack']?.toString())
+      .map((item) => item['service'] as String)
+      .where((name) => requested.isEmpty || requested.contains(name))
+      .toSet();
+  final terms = (params['terms'] as List<dynamic>? ?? const [])
+      .whereType<String>()
+      .map((term) => term.trim().toLowerCase())
+      .where((term) => term.isNotEmpty)
+      .toList();
+  final timestamp = RegExp(r'(?<=\| )\d{2}:\d{2}:\d{2} ');
+  final filtered = lines
+      .where((line) => services.contains(line.split('-').first))
+      .map(
+        (line) => params['timestamps'] == false
+            ? line.replaceFirst(timestamp, '')
+            : line,
+      )
+      .where((line) {
+        if (!search || terms.isEmpty) return true;
+        final lower = line.toLowerCase();
+        final matches = params['combinator'] == 'Or'
+            ? terms.any(lower.contains)
+            : terms.every(lower.contains);
+        return matches != (params['invert'] == true);
+      })
+      .toList();
+  final tail = params['tail'];
+  final offset = tail is int && tail >= 0
+      ? math.max(0, filtered.length - tail)
+      : 0;
   return <String, dynamic>{
     'stage': 'deploy',
     'command': 'docker compose up -d',
-    'stdout': lines.join('\n'),
+    'stdout': filtered.skip(offset).join('\n'),
     'stderr': '',
     'success': true,
     'start_ts': DateTime.now().millisecondsSinceEpoch - 120000,

@@ -93,7 +93,13 @@ class HomeServerStatTile extends StatelessWidget {
                           ],
                         ),
                         Gap(headerGap),
-                        if (isLoading)
+                        if (server.state != ServerState.ok || stats.hasError)
+                          Text(switch (server.state) {
+                            ServerState.notOk => 'Unreachable',
+                            ServerState.disabled => 'Disabled',
+                            _ => 'Stats unavailable',
+                          }, style: Theme.of(context).textTheme.bodySmall)
+                        else if (isLoading)
                           Row(
                             children: [
                               const AppInlineSkeleton(),

@@ -23,6 +23,7 @@ class ServerLogExplorer extends ConsumerStatefulWidget {
     required this.loader,
     this.title = 'Server logs',
     this.autoRefresh = true,
+    this.services = const [],
     this.onAutoRefreshChanged,
     this.fillHeight = false,
     super.key,
@@ -31,6 +32,7 @@ class ServerLogExplorer extends ConsumerStatefulWidget {
   final ServerLogLoader loader;
   final String title;
   final bool autoRefresh;
+  final List<String> services;
 
   /// Called when the user toggles live refresh, so parents can keep related
   /// polling (e.g. operation logs) in step.
@@ -45,6 +47,8 @@ class ServerLogExplorer extends ConsumerStatefulWidget {
 }
 
 class _ServerLogExplorerState extends ConsumerState<ServerLogExplorer> {
+  final _viewport = LogViewport();
+  bool _fullscreen = false;
   final GlobalKey _toolbarKey = GlobalKey();
   late final _controller = ServerLogController(
     loader: widget.loader,
@@ -83,18 +87,48 @@ class _ServerLogExplorerState extends ConsumerState<ServerLogExplorer> {
     ),
   );
 
+  Widget? _summaryToggle(BuildContext context) {
+    final scaffold = DetailTabScaffold.maybeOf(context);
+    final outer = scaffold?.headerController;
+    if (scaffold == null || outer == null) return null;
+    return ListenableBuilder(
+      listenable: outer,
+      builder: (context, _) {
+        final collapsed =
+            outer.hasClients &&
+            outer.position.hasContentDimensions &&
+            outer.position.extentAfter < 1;
+        return TextButton.icon(
+          onPressed: collapsed
+              ? scaffold.expandHeader
+              : scaffold.collapseHeader,
+          icon: Icon(
+            collapsed ? Icons.expand_more : Icons.expand_less,
+            size: 18,
+          ),
+          label: const Text('Summary'),
+        );
+      },
+    );
+  }
+
   Future<void> _expand() async {
+    FocusScope.of(context).unfocus();
     final review = ref.read(appReviewServiceProvider);
     final token = review.acquireSuppression();
+    setState(() => _fullscreen = true);
     try {
       await ServerLogFullscreenPage.open(
         context,
         controller: _controller,
         title: widget.title,
+        services: widget.services,
+        viewport: _viewport,
         onAutoRefreshChanged: widget.onAutoRefreshChanged,
       );
     } finally {
       review.releaseSuppression(token);
+      if (mounted) setState(() => _fullscreen = false);
     }
   }
 
@@ -114,6 +148,8 @@ class _ServerLogExplorerState extends ConsumerState<ServerLogExplorer> {
               // Stable key: the toolbar moves between layouts below, and the
               // search field must keep focus while the keyboard animates.
               key: _toolbarKey,
+              services: widget.services,
+              summaryToggle: _summaryToggle(context),
               controller: _controller,
               onAutoRefreshChanged: widget.onAutoRefreshChanged,
               onSearchFocused: () =>
@@ -122,7 +158,7 @@ class _ServerLogExplorerState extends ConsumerState<ServerLogExplorer> {
             );
             // Guard against tight transient heights (e.g. while the keyboard
             // rises and an enclosing detail header is still collapsing).
-            if (constraints.maxHeight < 96) {
+            if (constraints.maxHeight < 120) {
               return SingleChildScrollView(
                 physics: const ClampingScrollPhysics(),
                 child: toolbar,
@@ -134,10 +170,13 @@ class _ServerLogExplorerState extends ConsumerState<ServerLogExplorer> {
                 toolbar,
                 const Gap(AppSpacing.sm),
                 Expanded(
-                  child: ServerLogViewer(
-                    controller: _controller,
-                    onExpand: _expand,
-                  ),
+                  child: _fullscreen
+                      ? const SizedBox.shrink()
+                      : ServerLogViewer(
+                          viewport: _viewport,
+                          controller: _controller,
+                          onExpand: _expand,
+                        ),
                 ),
               ],
             );
@@ -168,19 +207,19 @@ class _ServerLogExplorerState extends ConsumerState<ServerLogExplorer> {
             children: [
               ServerLogToolbar(
                 controller: _controller,
+                services: widget.services,
                 onAutoRefreshChanged: widget.onAutoRefreshChanged,
               ),
               const Gap(10),
-              ServerLogViewer(
-                controller: _controller,
-                height: logHeight,
-                onExpand: () => ServerLogFullscreenPage.open(
-                  context,
+              if (_fullscreen)
+                SizedBox(height: logHeight + 52)
+              else
+                ServerLogViewer(
                   controller: _controller,
-                  title: widget.title,
-                  onAutoRefreshChanged: widget.onAutoRefreshChanged,
+                  viewport: _viewport,
+                  height: logHeight,
+                  onExpand: _expand,
                 ),
-              ),
             ],
           ),
         );
