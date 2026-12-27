@@ -49,10 +49,11 @@ Object _handleRead(String type, Map<String, dynamic> params) {
     case 'GetStack':
       return _stackDetail(id: params['stack']?.toString());
     case 'ListStackServices':
-      return _stackServices();
+      return _stackServices(params['stack']?.toString());
     case 'GetStackLog':
+      return _stackLog(params);
     case 'SearchStackLog':
-      return _stackLog();
+      return _stackLog(params, search: true);
     case 'GetDeploymentLog':
     case 'SearchDeploymentLog':
       return _containerLog();
@@ -67,20 +68,12 @@ Object _handleRead(String type, Map<String, dynamic> params) {
     case 'GetBuild':
       return _buildDetail(id: params['build']?.toString());
     case 'ListBuildVersions':
-      final now = DateTime.now().millisecondsSinceEpoch;
-      return <Map<String, dynamic>>[
-        <String, dynamic>{
-          'version': <String, dynamic>{'major': 1, 'minor': 2, 'patch': 3},
-          'ts': now - 7200000,
-        },
-        <String, dynamic>{
-          'version': <String, dynamic>{'major': 1, 'minor': 2, 'patch': 2},
-          'ts': now - 86400000,
-        },
-        <String, dynamic>{
-          'version': <String, dynamic>{'major': 1, 'minor': 1, 'patch': 0},
-          'ts': now - 259200000,
-        },
+      final build = params['build']?.toString();
+      return [
+        for (final run in _buildRuns)
+          if (run.success == true &&
+              (run.buildId == build || run.name == build))
+            <String, dynamic>{'version': run.version, 'ts': run.endTs},
       ];
     case 'GetBuildMonthlyStats':
       final baseTs = DateTime.now().millisecondsSinceEpoch;

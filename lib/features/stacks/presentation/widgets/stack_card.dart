@@ -58,7 +58,7 @@ class StackCard extends StatelessWidget {
         if (stack.template) const TextPill(label: 'Template'),
         ...resourceTagPills(displayTags),
       ],
-      menuBuilder: onAction == null
+      menuBuilder: onAction == null || stack.info.state == StackState.deploying
           ? null
           : () => stackMenuGroups(stack.info.state, onAction),
       onTap: onTap,
@@ -103,13 +103,13 @@ List<DetailActionGroup> stackMenuGroups(
   StackState state,
   void Function(StackAction action) onAction,
 ) {
+  if (state == StackState.deploying) return const [];
+
   VoidCallback call(StackAction a) =>
       () => onAction(a);
 
   final transient =
-      state == StackState.deploying ||
-      state == StackState.restarting ||
-      state == StackState.removing;
+      state == StackState.restarting || state == StackState.removing;
   final running = state == StackState.running;
   final unhealthy = state == StackState.unhealthy;
   final paused = state == StackState.paused;

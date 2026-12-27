@@ -34,7 +34,7 @@ class ApiKeyHint extends StatelessWidget {
           ),
           Text('2. Generate an API key and secret.', style: style),
           Text(
-            '3. Paste them below. You can paste "key:secret" into the key '
+            '3. Paste them into the form. You can paste "key:secret" into the key '
             'field to fill both.',
             style: style,
           ),

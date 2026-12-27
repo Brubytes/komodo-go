@@ -1,10 +1,12 @@
 import 'package:flutter_test/flutter_test.dart' hide Tags;
+import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:komodo_go/composition/stacks/stack_detail_view.dart';
 import 'package:komodo_go/composition/stacks/stack_updates_provider.dart';
 import 'package:komodo_go/composition/stacks/stacks_list_view.dart';
 import 'package:komodo_go/core/data/models/core_info.dart';
 import 'package:komodo_go/core/providers/core_info_provider.dart';
+import 'package:komodo_go/core/router/app_router.dart';
 import 'package:komodo_go/core/router/shell_state_provider.dart';
 import 'package:komodo_go/core/syntax_highlight/app_syntax_highlight.dart';
 import 'package:komodo_go/features/notifications/data/models/update_list_item.dart';
@@ -139,6 +141,78 @@ void main() {
     expect(find.byKey(const ValueKey('stack_card_s1')), findsOneWidget);
     expect(find.text('Stack One'), findsOneWidget);
   });
+
+  testWidgets(
+    'deploying stack opens its active update without launch prompts',
+    (tester) async {
+      final router = GoRouter(
+        routes: [
+          GoRoute(
+            path: '/',
+            builder: (_, _) =>
+                const StackDetailView(stackId: 's1', stackName: 'Staging'),
+          ),
+          GoRoute(
+            path: '${AppRoutes.updateDetails}/:id',
+            builder: (_, state) =>
+                Text('Progress ${state.pathParameters['id']}'),
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            stacksProvider.overrideWith(
+              () => _TestStacks([
+                const StackListItem(
+                  id: 's1',
+                  name: 'Staging',
+                  info: StackListItemInfo(
+                    state: StackState.deploying,
+                    projectMissing: true,
+                  ),
+                ),
+              ]),
+            ),
+            stackDetailProvider('s1').overrideWith(
+              () => _TestStackDetail(
+                const KomodoStack(
+                  id: 's1',
+                  name: 'Staging',
+                  config: StackConfig(),
+                  info: StackInfo(),
+                ),
+              ),
+            ),
+            stackServicesProvider('s1').overrideWith(_TestStackServices.new),
+            stackUpdatesProvider('s1').overrideWith(
+              () => _TestStackUpdates(
+                UpdatesState(
+                  items: [
+                    UpdateListItem.fromJson({
+                      'id': 'deploy',
+                      'status': 'InProgress',
+                      'operation': 'DeployStack',
+                      'target': {'Stack': 's1'},
+                    }),
+                  ],
+                  nextPage: null,
+                ),
+              ),
+            ),
+          ],
+          child: MaterialApp.router(routerConfig: router),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Deploy'), findsNothing);
+      expect(find.text('Redeploy'), findsNothing);
+      await tester.tap(find.text('View progress'));
+      await tester.pumpAndSettle();
+      expect(find.text('Progress deploy'), findsOneWidget);
+    },
+  );
 
   testWidgets('Stack detail view shows config section', (tester) async {
     final stack = KomodoStack.fromJson(<String, dynamic>{

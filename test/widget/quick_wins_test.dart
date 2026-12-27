@@ -10,6 +10,7 @@ import 'package:komodo_go/core/api/komodo_api_capabilities.dart';
 import 'package:komodo_go/core/platform/app_version.dart';
 import 'package:komodo_go/core/providers/dio_provider.dart';
 import 'package:komodo_go/core/syntax_highlight/app_syntax_highlight.dart';
+import 'package:komodo_go/core/widgets/filters/app_filter_chip.dart';
 import 'package:komodo_go/features/actions/data/models/action.dart';
 import 'package:komodo_go/features/actions/data/repositories/action_repository.dart';
 import 'package:komodo_go/features/actions/presentation/providers/actions_provider.dart';
@@ -528,6 +529,91 @@ void main() {
     );
 
     testWidgets(
+      'Open and History scope severity counts and preserve resource actions',
+      (tester) async {
+        final repo = _MockNotificationsRepository();
+        final alerts = [
+          for (final id in ['one', 'two', 'past'])
+            Alert.fromJson({
+              'id': id,
+              'level': id == 'past' ? 'Critical' : 'Warning',
+              'resolved': id == 'past',
+              'target': {'type': 'Server', 'id': 'server'},
+              'data': {
+                'type': 'ServerUnreachable',
+                'data': {'name': id},
+              },
+            }),
+        ];
+        when(() => repo.listAlerts(page: 0, query: any(named: 'query')))
+            .thenAnswer((invocation) async {
+              final query =
+                  invocation.namedArguments[#query] as Map<String, dynamic>;
+              return Right(
+                AlertsPage(
+                  alerts: alerts
+                      .where((alert) => alert.resolved == query['resolved'])
+                      .toList(),
+                  nextPage: null,
+                ),
+              );
+            });
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              notificationsRepositoryProvider.overrideWithValue(repo),
+              updatesProvider.overrideWith(
+                () => _StubUpdates(
+                  UpdatesState(
+                    items: [
+                      UpdateListItem.fromJson({
+                        'id': 'failed',
+                        'status': 'Failed',
+                      }),
+                    ],
+                    nextPage: null,
+                  ),
+                ),
+              ),
+            ],
+            child: const MaterialApp(home: NotificationsView()),
+          ),
+        );
+        await tester.pumpAndSettle();
+        Finder chip(String name) => find.byKey(ValueKey('alerts_filter_$name'));
+        int? count(String name) =>
+            tester.widget<AppFilterChip>(chip(name)).count;
+        expect(find.text('Open (2)'), findsOneWidget);
+        expect(find.text('1 failed'), findsOneWidget);
+        expect(count('critical'), 0);
+        expect(count('warning'), 2);
+        expect(find.text('WARNING'), findsNWidgets(2));
+        expect(find.text('Resolved'), findsNothing);
+        await tester.tap(find.text('History'));
+        await tester.pumpAndSettle();
+        expect(count('critical'), 1);
+        expect(count('warning'), 0);
+        await tester.tap(chip('critical'));
+        await tester.pumpAndSettle();
+        expect(find.text('CRITICAL'), findsOneWidget);
+        expect(find.text('Resolved'), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('alert_open_resource_past')),
+          findsOneWidget,
+        );
+        verify(
+          () => repo.listAlerts(
+            page: 0,
+            query: <String, dynamic>{'resolved': true, 'level': 'CRITICAL'},
+          ),
+        ).called(1);
+        await tester.tap(find.text('Open (2)'));
+        await tester.pumpAndSettle();
+        expect(find.text('WARNING'), findsNWidgets(2));
+      },
+    );
+
+    testWidgets(
       'NotificationsView supports SendAlert sheet and server-side filters',
       (tester) async {
         final repo = _MockNotificationsRepository();
@@ -553,11 +639,6 @@ void main() {
           ProviderScope(
             overrides: [
               notificationsRepositoryProvider.overrideWithValue(repo),
-              alertsProvider.overrideWith(
-                () => _StubAlerts(
-                  const AlertsState(items: <Alert>[], nextPage: null),
-                ),
-              ),
               updatesProvider.overrideWith(
                 () => _StubUpdates(
                   const UpdatesState(items: <UpdateListItem>[], nextPage: null),
@@ -569,11 +650,6 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // Tapping Unresolved triggers server-side ListAlerts with resolved:false.
-        await tester.tap(
-          find.byKey(const ValueKey('alerts_filter_unresolved')),
-        );
-        await tester.pumpAndSettle();
         verify(
           () => repo.listAlerts(
             page: 0,

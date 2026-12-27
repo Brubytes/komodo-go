@@ -24,8 +24,8 @@ Future<void> ensureOnLoginAddForm(PatrolIntegrationTester $) async {
 
   // If login add-form isn't visible, open it.
   if (!$(find.byKey(const Key('login_serverUrl'))).exists) {
-    if ($(find.text('Add connection')).exists) {
-      await $(find.text('Add connection')).tap();
+    if ($(find.byKey(const Key('login_connect'))).exists) {
+      await $(find.byKey(const Key('login_connect'))).scrollTo().tap();
       await $.pumpAndSettle();
     }
   }

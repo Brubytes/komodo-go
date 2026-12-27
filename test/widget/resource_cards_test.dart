@@ -255,11 +255,15 @@ void main() {
       );
 
       expect(find.text('Server One'), findsOneWidget);
-      expect(find.text('nginx:latest'), findsOneWidget);
+      expect(find.text('nginx:latest'), findsNothing);
+      expect(find.text('↓ 1kB  ↑ 2kB'), findsNothing);
       expect(find.text('CPU'), findsOneWidget);
       expect(find.text('1.5%'), findsOneWidget);
       expect(find.text('MEM'), findsOneWidget);
       expect(find.textContaining('10MiB/1GiB'), findsOneWidget);
+      await tester.tap(find.byTooltip('Expand details'));
+      await tester.pumpAndSettle();
+      expect(find.text('nginx:latest'), findsOneWidget);
       expect(find.text('↓ 1kB  ↑ 2kB'), findsOneWidget);
       expect(find.byType(ContainerMetricsGrid), findsOneWidget);
     });
@@ -367,9 +371,12 @@ void main() {
         ),
       );
       expect(tester.takeException(), isNull);
-      expect(find.text('+1'), findsOneWidget);
+      expect(find.text('18765→8765'), findsNothing);
+      await tester.tap(find.byTooltip('Expand details'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
       expect(find.text('18765→8765'), findsOneWidget);
-      expect(find.text('2222→22'), findsNothing);
+      expect(find.text('2222→22'), findsOneWidget);
     });
   });
 }

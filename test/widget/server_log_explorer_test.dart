@@ -1,7 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:komodo_go/core/widgets/detail/detail_widgets.dart';
 import 'package:komodo_go/shared/logs/server_log.dart';
 import 'package:komodo_go/shared/logs/server_log_controller.dart';
 import 'package:komodo_go/shared/logs/server_log_explorer.dart';
+import 'package:komodo_go/shared/logs/widgets/log_line_row.dart';
 import 'package:komodo_go/shared/logs/widgets/server_log_viewer.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -12,20 +17,22 @@ void main() {
   Future<List<ServerLogRequest>> pumpExplorer(WidgetTester tester) async {
     final requests = <ServerLogRequest>[];
     await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: SingleChildScrollView(
-            child: ServerLogExplorer(
-              autoRefresh: false,
-              loader: (request) async {
-                requests.add(request);
-                return ServerLogSnapshot(
-                  stdout: request.isSearch
-                      ? 'an error line\nanother error'
-                      : 'recent line',
-                  success: true,
-                );
-              },
+      ProviderScope(
+        child: MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: ServerLogExplorer(
+                autoRefresh: false,
+                loader: (request) async {
+                  requests.add(request);
+                  return ServerLogSnapshot(
+                    stdout: request.isSearch
+                        ? 'an error line\nanother error'
+                        : 'recent line',
+                    success: true,
+                  );
+                },
+              ),
             ),
           ),
         ),
@@ -48,6 +55,53 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('server_log_filters')));
     await tester.pumpAndSettle();
   }
+
+  testWidgets(
+    'separates drafts, in-flight searches, zero matches and the plain stream',
+    (tester) async {
+      final results = Completer<ServerLogSnapshot>();
+      final requests = <ServerLogRequest>[];
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp(
+            home: Scaffold(
+              body: ServerLogExplorer(
+                fillHeight: true,
+                loader: (request) async {
+                  requests.add(request);
+                  if (request.isSearch) return results.future;
+                  return const ServerLogSnapshot(stdout: 'recent output');
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Unfiltered'), findsOneWidget);
+      await tester.enterText(
+        find.byKey(const ValueKey('server_log_search')),
+        'absent',
+      );
+      await tester.pump(const Duration(seconds: 6));
+      expect(requests, hasLength(1));
+      expect(find.text('Press Search to run this query.'), findsOneWidget);
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pump();
+      expect(find.text('Searching…'), findsOneWidget);
+      expect(find.text('No matching log lines.'), findsNothing);
+      results.complete(const ServerLogSnapshot());
+      await tester.pumpAndSettle();
+      expect(find.text('No matching log lines.'), findsOneWidget);
+      await tester.tap(find.byTooltip('Clear search'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Unfiltered'), findsOneWidget);
+      expect(
+        find.textContaining('recent output', findRichText: true),
+        findsOneWidget,
+      );
+    },
+  );
 
   testWidgets('searches on submit and highlights matches', (tester) async {
     final requests = await pumpExplorer(tester);
@@ -161,6 +215,116 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets(
+    'logs open compact and preserve service, query and held tail across routes',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(402, 874));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final requests = <ServerLogRequest>[];
+      final lines = [for (var i = 0; i < 80; i++) 'event $i'];
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp(
+            home: Scaffold(
+              appBar: AppBar(title: const Text('Staging Stack')),
+              body: SafeArea(
+                minimum: const EdgeInsets.only(top: 58, bottom: 34),
+                child: DetailTabScaffold(
+                  headerSlivers: const [
+                    SliverToBoxAdapter(
+                      child: SizedBox(
+                        height: 310,
+                        child: Text('Stack summary'),
+                      ),
+                    ),
+                  ],
+                  tabs: [
+                    const DetailTabSpec(
+                      id: 'services',
+                      label: 'Services',
+                      body: SizedBox(),
+                    ),
+                    DetailTabSpec(
+                      id: 'logs',
+                      label: 'Logs',
+                      collapseHeaderOnSelect: true,
+                      body: DetailTabFillBody(
+                        child: ServerLogExplorer(
+                          fillHeight: true,
+                          title: 'Staging Stack · Logs',
+                          services: const ['api', 'worker'],
+                          loader: (request) async {
+                            requests.add(request);
+                            return ServerLogSnapshot(stdout: lines.join('\n'));
+                          },
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Logs'));
+      await tester.pumpAndSettle();
+      final list = find.byKey(const ValueKey('server_log_lines'));
+      final bounds = tester.getRect(list);
+      final rows = find.byType(LogLineRow);
+      final visible = [
+        for (var i = 0; i < rows.evaluate().length; i++)
+          tester.getRect(rows.at(i)),
+      ].where((row) => row.top >= bounds.top && row.bottom <= bounds.bottom);
+      expect(visible.length, greaterThanOrEqualTo(10));
+      expect(find.text('Stack summary').hitTestable(), findsNothing);
+      expect(find.text('Live'), findsOneWidget);
+      await tester.tap(find.text('Summary'));
+      await tester.pumpAndSettle();
+      expect(find.text('Stack summary').hitTestable(), findsOneWidget);
+      await tester.tap(find.text('Summary'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Live'));
+      await tester.pumpAndSettle();
+      expect(find.text('Paused'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('server_log_service')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('worker').last);
+      await tester.pumpAndSettle();
+      expect(requests.last.services, ['worker']);
+      expect(requests.last.isSearch, isFalse);
+      await search(tester, 'event');
+      expect(requests.last.services, ['worker']);
+      expect(requests.last.terms, ['event']);
+      double offset() => tester.widget<ListView>(list).controller!.offset;
+      await tester.drag(list, const Offset(0, 250));
+      await tester.pumpAndSettle();
+      final before = offset();
+      expect(before, greaterThan(0));
+      lines.add('event 80');
+      await tester.tap(find.byTooltip('Refresh logs'));
+      await tester.pumpAndSettle();
+      expect(offset(), before);
+      await tester.tap(find.text('Full screen'));
+      await tester.pumpAndSettle();
+      expect(find.text('Staging Stack · Logs'), findsOneWidget);
+      expect(find.text('worker'), findsOneWidget);
+      expect(find.text('event'), findsOneWidget);
+      expect(find.text('Jump to latest · 1 new line'), findsOneWidget);
+      expect(offset(), before);
+      await tester.drag(list, const Offset(0, 180));
+      await tester.pumpAndSettle();
+      final after = offset();
+      expect(after, greaterThan(before));
+      await tester.tap(find.byTooltip('Close'));
+      await tester.pumpAndSettle();
+      expect(offset(), after);
+      await tester.tap(find.text('Jump to latest · 1 new line'));
+      await tester.pumpAndSettle();
+      expect(offset(), 0);
+    },
+  );
+
   group('scrolling', () {
     late List<String> lines;
     late ServerLogController controller;
@@ -212,7 +376,7 @@ void main() {
         const Offset(0, 300),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Latest'), findsOneWidget);
+      expect(find.text('Jump to latest'), findsOneWidget);
       expect(find.text('Top'), findsOneWidget);
 
       lines
@@ -220,15 +384,30 @@ void main() {
         ..add('2026-10-10T09:42:01Z line 81');
       await controller.load();
       await tester.pumpAndSettle();
-      expect(find.text('2 new lines'), findsOneWidget);
+      expect(find.text('Jump to latest · 2 new lines'), findsOneWidget);
 
-      await tester.tap(find.text('2 new lines'));
+      await tester.tap(find.text('Jump to latest · 2 new lines'));
       await tester.pumpAndSettle();
       expect(find.textContaining('line 81', findRichText: true), findsOne);
       expect(
         find.byKey(const ValueKey('server_log_jump_latest')),
         findsNothing,
       );
+    });
+
+    testWidgets('counts repeated lines while reading older entries', (
+      tester,
+    ) async {
+      await pumpViewer(tester);
+      await tester.drag(
+        find.byKey(const ValueKey('server_log_lines')),
+        const Offset(0, 250),
+      );
+      await tester.pumpAndSettle();
+      lines.add(lines.last);
+      await controller.load();
+      await tester.pumpAndSettle();
+      expect(find.text('Jump to latest · 1 new line'), findsOneWidget);
     });
 
     testWidgets('raw text shows one selectable block and holds new output', (
@@ -255,7 +434,7 @@ void main() {
             .data,
         isNot(contains('line 80')),
       );
-      await tester.tap(find.text('1 new line'));
+      await tester.tap(find.text('Jump to latest · 1 new line'));
       await tester.pumpAndSettle();
       expect(
         tester

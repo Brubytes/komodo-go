@@ -71,6 +71,7 @@ class _StackDetailViewState extends PollingRouteAwareState<StackDetailView>
 
   String _activeTabId = _tabServices;
   var _autoRefreshLogs = true;
+  var _openingProgress = false;
   var _saveInFlight = false;
   var _configDirty = false;
   var _infoDirty = false;
@@ -263,6 +264,10 @@ class _StackDetailViewState extends PollingRouteAwareState<StackDetailView>
                                 const Gap(AppSpacing.md),
                                 StackActionBar(
                                   state: listItem?.info.state,
+                                  busy: _openingProgress,
+                                  onViewProgress: _openingProgress
+                                      ? null
+                                      : _viewProgress,
                                   canCancelDeploy: ref
                                       .watch(komodoApiCapabilitiesProvider)
                                       .isAtLeastV24,
@@ -343,12 +348,16 @@ class _StackDetailViewState extends PollingRouteAwareState<StackDetailView>
                                         service.container?.name.trim() ?? '';
                                     return StackServiceCard(
                                       service: service,
-                                      onAction: (action) => unawaited(
-                                        _handleServiceAction(
-                                          service.service,
-                                          action,
-                                        ),
-                                      ),
+                                      onAction:
+                                          listItem?.info.state ==
+                                              StackState.deploying
+                                          ? null
+                                          : (action) => unawaited(
+                                              _handleServiceAction(
+                                                service.service,
+                                                action,
+                                              ),
+                                            ),
                                       onOpenContainer:
                                           serverId.isNotEmpty &&
                                               containerName.isNotEmpty
@@ -449,10 +458,17 @@ class _StackDetailViewState extends PollingRouteAwareState<StackDetailView>
                 ),
                 DetailTabSpec(
                   id: _tabLogs,
+                  collapseHeaderOnSelect: true,
                   label: 'Logs',
                   icon: AppIcons.logs,
                   body: DetailTabFillBody(
                     child: ServerLogExplorer(
+                      title: '${widget.stackName} · Logs',
+                      services: [
+                        for (final service
+                            in services ?? const <StackService>[])
+                          if (service.service.isNotEmpty) service.service,
+                      ],
                       key: ValueKey('stack_log_explorer_${widget.stackId}'),
                       fillHeight: true,
                       autoRefresh: logsPolling,
@@ -465,6 +481,7 @@ class _StackDetailViewState extends PollingRouteAwareState<StackDetailView>
                         }
                         final result = request.isSearch
                             ? await repository.searchServerLog(
+                                services: request.services,
                                 stackIdOrName: widget.stackId,
                                 terms: request.terms,
                                 combinator: request.combinator,
@@ -472,6 +489,7 @@ class _StackDetailViewState extends PollingRouteAwareState<StackDetailView>
                                 timestamps: request.timestamps,
                               )
                             : await repository.loadServerLog(
+                                services: request.services,
                                 stackIdOrName: widget.stackId,
                                 tail: request.tail,
                                 timestamps: request.timestamps,
@@ -578,6 +596,32 @@ class _StackDetailViewState extends PollingRouteAwareState<StackDetailView>
     return [for (final tag in tags) tagNameById[tag] ?? tag];
   }
 
+  Future<void> _viewProgress() async {
+    final stackId = widget.stackId;
+    if (_openingProgress) return;
+    setState(() => _openingProgress = true);
+    // Keep the auto-disposed lookup alive even before Updates is mounted.
+    final provider = stackUpdatesProvider(stackId);
+    ref.invalidate(provider);
+    final subscription = ref.listenManual(provider.future, (_, _) {});
+    String? id;
+    try {
+      final history = await subscription.read();
+      id = activeStackDeployId(stackId, history.items);
+    } on Exception {
+      // The Updates tab renders the load error and offers a retry.
+    } finally {
+      subscription.close();
+      if (mounted) setState(() => _openingProgress = false);
+    }
+    if (!mounted) return;
+    if (id == null) {
+      _tabsKey.currentState?.selectTab(_tabUpdates, collapseHeader: true);
+      return;
+    }
+    await context.push('${AppRoutes.updateDetails}/${Uri.encodeComponent(id)}');
+  }
+
   Future<void> _handleAction(StackAction action) async {
     final stackId = widget.stackId;
     final name = widget.stackName;
@@ -640,6 +684,7 @@ class _StackDetailViewState extends PollingRouteAwareState<StackDetailView>
             'The deploy stops where it is: services it already replaced run '
             'the new version, others keep their old containers or stay '
             'down. Continue?',
+        dismissLabel: 'Keep deploying',
         confirmLabel: 'Cancel deploy',
       );
       if (!confirmed || !mounted) return;

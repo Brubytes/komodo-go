@@ -54,6 +54,8 @@ class _ResourceListViewState<T> extends ConsumerState<ResourceListView<T>>
   ProviderSubscription<String>? _searchQuerySubscription;
   bool _isSearchVisible = false;
   bool _areFiltersExpanded = false;
+  // ExpansionTile reads initiallyExpanded only when mounted.
+  int _filterPanelGeneration = 0;
 
   /// One intro policy: only the first few cards animate on the first list
   /// frame; later arrivals just fade (never on rebuilds/polls/scrolling).
@@ -281,22 +283,52 @@ class _ResourceListViewState<T> extends ConsumerState<ResourceListView<T>>
     }
 
     final panelCollapsed = !_isSearchVisible || !_areFiltersExpanded;
-    final filterToggleButton = ResourceFilterToggleButton(
-      visible: _isSearchVisible,
-      activeCount: activeFilterCount,
-      onPressed: () {
-        setState(() => _isSearchVisible = !_isSearchVisible);
-        if (_isSearchVisible) {
-          if (_scrollController.hasClients && _scrollController.offset > 0) {
-            unawaited(AppMotion.animateOrJump(_scrollController, 0, context));
-          }
-          Future<void>.delayed(const Duration(milliseconds: 50), () {
-            if (context.mounted) _searchFocusNode.requestFocus();
-          });
-        } else {
-          FocusManager.instance.primaryFocus?.unfocus();
-        }
-      },
+    final filterToggleButton = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        ResourceFilterToggleButton(
+          visible: _isSearchVisible,
+          activeCount: activeFilterCount,
+          onPressed: () {
+            setState(() {
+              _isSearchVisible = !_isSearchVisible;
+              _areFiltersExpanded = false;
+            });
+            if (_isSearchVisible) {
+              if (_scrollController.hasClients &&
+                  _scrollController.offset > 0) {
+                unawaited(
+                  AppMotion.animateOrJump(_scrollController, 0, context),
+                );
+              }
+              Future<void>.delayed(const Duration(milliseconds: 50), () {
+                if (context.mounted &&
+                    _isSearchVisible &&
+                    !_areFiltersExpanded) {
+                  _searchFocusNode.requestFocus();
+                }
+              });
+            } else {
+              FocusManager.instance.primaryFocus?.unfocus();
+            }
+          },
+        ),
+        IconButton(
+          tooltip: panelCollapsed ? 'Filters' : 'Hide filters',
+          icon: const Icon(Icons.tune_outlined),
+          onPressed: () {
+            _searchFocusNode.unfocus();
+            setState(() {
+              _isSearchVisible = panelCollapsed;
+              _areFiltersExpanded = panelCollapsed;
+              _filterPanelGeneration++;
+            });
+            if (panelCollapsed && _scrollController.hasClients) {
+              unawaited(AppMotion.animateOrJump(_scrollController, 0, context));
+            }
+          },
+        ),
+      ],
     );
     final customAppBar = config.appBarBuilder?.call(
       context,
@@ -407,6 +439,7 @@ class _ResourceListViewState<T> extends ConsumerState<ResourceListView<T>>
                                       ),
                                       const Gap(10),
                                       ResourceFilterDisclosure(
+                                        key: ValueKey(_filterPanelGeneration),
                                         expanded: _areFiltersExpanded,
                                         activeFilterCount: activeFilterCount,
                                         onExpansionChanged: (value) {

@@ -210,10 +210,12 @@ class _ContainerDetailViewState
         tabs: [
           DetailTabSpec(
             id: _tabLogs,
+            collapseHeaderOnSelect: true,
             label: 'Logs',
             icon: AppIcons.logs,
             body: DetailTabFillBody(
               child: ServerLogExplorer(
+                title: '${item?.container.name ?? container} · Logs',
                 key: ValueKey('container_log_explorer_$container'),
                 fillHeight: true,
                 autoRefresh: logsPolling,

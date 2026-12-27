@@ -303,6 +303,10 @@ HomeAttentionSnapshot buildHomeAttention({
 
   final cutoff = now.subtract(homeAttentionUpdateWindow);
   final latestSuccess = _latestSuccessByTarget(updates);
+  final failedBuilds = {
+    for (final build in builds)
+      if (!build.template && build.info.state == BuildState.failed) build.id,
+  };
   for (final update in updates) {
     if (update.status != UpdateStatus.failed) continue;
     final ts = update.timestamp;
@@ -310,6 +314,13 @@ HomeAttentionSnapshot buildHomeAttention({
     if (dismissedUpdateIds.contains(update.id)) continue;
     final target = update.target;
     if (target != null) {
+      // The failed build opens its own execution history. Keep unrelated
+      // operations on the same target visible as separate incidents.
+      if (target.type == ResourceTargetType.build &&
+          update.operation == 'RunBuild' &&
+          failedBuilds.contains(target.id)) {
+        continue;
+      }
       final successTs =
           latestSuccess[(update.operation, target.type, target.id)];
       if (successTs != null && successTs.isAfter(ts)) continue;

@@ -47,6 +47,7 @@ class BuildDetailView extends ConsumerStatefulWidget {
 
 class _BuildDetailViewState extends ConsumerState<BuildDetailView>
     with DetailDirtySnackBarMixin<BuildDetailView> {
+  final _tabsKey = GlobalKey<DetailTabScaffoldState>();
   final _configEditorKey = GlobalKey<BuildConfigEditorContentState>();
   var _configSaveInFlight = false;
   var _dirty = false;
@@ -71,6 +72,7 @@ class _BuildDetailViewState extends ConsumerState<BuildDetailView>
       await refreshProviders(ref, [
         buildDetailProvider(widget.buildId).future,
         buildsProvider.future,
+        buildUpdatesProvider(widget.buildId).future,
       ]);
     } finally {
       if (mounted) setState(() => _pulling = false);
@@ -128,6 +130,21 @@ class _BuildDetailViewState extends ConsumerState<BuildDetailView>
       }
     }
     final isBuilding = listItem?.info.state == BuildState.building;
+    final failed = listItem?.info.state == BuildState.failed;
+    // Dashboard navigation has a warm list. A direct link may load it later.
+    if (list == null) {
+      ref.listen(buildsProvider, (_, next) {
+        if (!_dirty &&
+            next.value?.any(
+                  (item) =>
+                      item.id == buildId &&
+                      item.info.state == BuildState.failed,
+                ) ==
+                true) {
+          _tabsKey.currentState?.selectTab('logs', animate: false);
+        }
+      });
+    }
 
     return UnsavedChangesGuard(
       dirty: _dirty,
@@ -144,6 +161,8 @@ class _BuildDetailViewState extends ConsumerState<BuildDetailView>
         body: Stack(
           children: [
             DetailTabScaffold(
+              key: _tabsKey,
+              initialTabId: failed ? 'logs' : 'config',
               onRefresh: _pullAll,
               headerSlivers: [
                 SliverToBoxAdapter(
@@ -212,7 +231,7 @@ class _BuildDetailViewState extends ConsumerState<BuildDetailView>
                                   onPressed: () => _confirmAndCancel(buildId),
                                 )
                               : DetailActionButton(
-                                  label: 'Run build',
+                                  label: failed ? 'Run again' : 'Run build',
                                   icon: AppIcons.play,
                                   onPressed: () =>
                                       _handleAction(buildId, BuildAction.run),
@@ -326,7 +345,10 @@ class _BuildDetailViewState extends ConsumerState<BuildDetailView>
                         return Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            BuildExecutionLogsSection(buildId: build.id),
+                            BuildExecutionLogsSection(
+                              buildId: build.id,
+                              failed: failed,
+                            ),
                             const Gap(AppSpacing.md),
                             BuildLogsContent(
                               buildResource: build,
@@ -400,7 +422,9 @@ class _BuildDetailViewState extends ConsumerState<BuildDetailView>
     if (!mounted) return;
 
     if (success) {
-      ref.invalidate(buildDetailProvider(buildId));
+      ref
+        ..invalidate(buildDetailProvider(buildId))
+        ..invalidate(buildUpdatesProvider(buildId));
     }
 
     if (!mounted) return;

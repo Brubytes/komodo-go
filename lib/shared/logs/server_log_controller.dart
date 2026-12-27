@@ -51,6 +51,8 @@ class ServerLogController extends ChangeNotifier {
   var _loading = false;
   var _disposed = false;
   var _query = '';
+  var _submittedQuery = '';
+  String? _service;
   int _tail = defaultTail;
   var _timestamps = true;
   var _invert = false;
@@ -65,6 +67,9 @@ class ServerLogController extends ChangeNotifier {
   Object? get error => _error;
   DateTime? get updatedAt => _updatedAt;
   bool get loading => _loading;
+  String? get service => _service;
+  bool get searchPending => _query != _submittedQuery && isSearching;
+  bool get awaitingResults => _queryVersion != _logVersion;
   String get query => _query;
   int get tail => _tail;
   bool get timestamps => _timestamps;
@@ -100,6 +105,7 @@ class ServerLogController extends ChangeNotifier {
   ].where((changed) => changed).length;
 
   ServerLogRequest get request => ServerLogRequest(
+    services: [?_service],
     terms: terms,
     combinator: _combinator,
     invert: _invert,
@@ -116,6 +122,10 @@ class ServerLogController extends ChangeNotifier {
 
   Future<void> load() async {
     if (_disposed) return;
+    if (_query != _submittedQuery) {
+      _submittedQuery = _query;
+      _queryVersion++;
+    }
     final request = this.request;
     final version = _queryVersion;
     _loading = true;
@@ -146,14 +156,15 @@ class ServerLogController extends ChangeNotifier {
     if (value == _query) return;
     final wasSearching = isSearching;
     _query = value;
-    if (wasSearching && !isSearching) _queryVersion++;
-    notifyListeners();
     // Clearing the field returns to the plain tail immediately.
-    if (wasSearching && !isSearching) unawaited(load());
+    if (wasSearching && !isSearching) {
+      unawaited(load());
+    } else {
+      notifyListeners();
+    }
   }
 
   void submitSearch() {
-    _queryVersion++;
     unawaited(load());
   }
 
@@ -161,6 +172,12 @@ class ServerLogController extends ChangeNotifier {
     _query = '';
     _invert = false;
     _combinator = LogSearchCombinator.and;
+    unawaited(load());
+  }
+
+  void selectService(String? value) {
+    if (_service == value) return;
+    _service = value;
     _queryVersion++;
     unawaited(load());
   }
@@ -241,7 +258,7 @@ class ServerLogController extends ChangeNotifier {
   /// or the connection says to hold off.
   @visibleForTesting
   void pollTick() {
-    if (_loading || _disposed || !isAppActive()) return;
+    if (_loading || _disposed || searchPending || !isAppActive()) return;
     if (!_pollGate.shouldRun(networkStatus?.call() ?? NetworkStatus.online)) {
       return;
     }

@@ -68,6 +68,12 @@ class ServerHeader extends StatelessWidget {
     final stats = this.stats;
 
     final state = (listServer ?? server)?.state;
+    final ts = stats?.refreshTs ?? 0;
+    final sample = ts > 0 && ts <= 8640000000000000
+        ? DateTime.fromMillisecondsSinceEpoch(
+            ts < 100000000000 ? ts * 1000 : ts,
+          )
+        : null;
     final cores = systemInformation?.coreCount;
     final load = stats?.loadAverage?.one;
 
@@ -95,6 +101,13 @@ class ServerHeader extends StatelessWidget {
             value: address!,
             fullValue: address,
           ),
+        DetailFact(
+          icon: AppIcons.clock,
+          label: 'Last sample',
+          value: sample == null
+              ? (stats == null ? 'Unavailable' : 'Time unknown')
+              : '${MaterialLocalizations.of(context).formatShortDate(sample)} · ${TimeOfDay.fromDateTime(sample).format(context)}',
+        ),
         if (cores != null)
           DetailFact(
             icon: AppIcons.cpu,

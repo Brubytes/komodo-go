@@ -79,12 +79,10 @@ class BuildHeader extends StatelessWidget {
 
     DetailAttentionBanner? banner;
     if (state == BuildState.failed) {
-      banner = DetailAttentionBanner(
+      banner = const DetailAttentionBanner(
         icon: AppIcons.error,
         tone: PillTone.alert,
         message: 'Last build failed',
-        actionLabel: onRunBuild == null ? null : 'Build',
-        onAction: onRunBuild,
       );
     } else if (outOfDate && state != BuildState.building) {
       banner = DetailAttentionBanner(

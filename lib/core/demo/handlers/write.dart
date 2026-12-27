@@ -21,14 +21,14 @@ Object _handleWrite(String type, Map<String, dynamic> params) {
     case 'CheckStackForUpdate':
       return <String, dynamic>{
         'stack': params['stack'],
-        'services': _stackServices(),
+        'services': _stackServices(params['stack']?.toString()),
       };
     case 'BatchCheckStackForUpdate':
       return [
         for (final stack in _stacks)
           <String, dynamic>{
             'stack': stack['id'],
-            'services': stack['info']?['services'] ?? _stackServices(),
+            'services': stack['info']?['services'] ?? <Object>[],
           },
       ];
     case 'CreateNetwork':

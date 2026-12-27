@@ -42,30 +42,110 @@ final List<Map<String, dynamic>> _repos = [
   ),
 ];
 
+class _DemoBuildRun {
+  _DemoBuildRun(
+    this.id,
+    this.buildId,
+    this.name,
+    this.patch,
+    Duration ago, {
+    this.success = true,
+  }) : endTs = DateTime.now().subtract(ago).millisecondsSinceEpoch;
+
+  final String id;
+  final String buildId;
+  final String name;
+  final int patch;
+  final bool? success;
+  final int endTs;
+
+  Map<String, dynamic> get version => {'major': 1, 'minor': 2, 'patch': patch};
+
+  Map<String, dynamic> toUpdate() => _updateItem(
+    id: id,
+    operation: 'RunBuild',
+    startTs: success == null ? endTs : endTs - _demoRunDurationMs,
+    success: success == true,
+    username: 'demo',
+    operatorName: 'Demo User',
+    status: success == null ? 'InProgress' : 'Complete',
+    version: version,
+    otherData: 'build=$name',
+    target: _targetVariant('Build', buildId),
+  );
+}
+
+const _demoRunDurationMs = 42000;
+
+// Newest first for each build. Only successful runs publish a version.
+final _buildRuns = [
+  _DemoBuildRun(
+    'update-10',
+    'build-2',
+    'Web Image',
+    4,
+    const Duration(minutes: 1),
+    success: null,
+  ),
+  _DemoBuildRun(
+    'update-7',
+    'build-3',
+    'Billing Image',
+    4,
+    const Duration(minutes: 30),
+    success: false,
+  ),
+  _DemoBuildRun(
+    'update-2',
+    'build-1',
+    'API Image',
+    3,
+    const Duration(hours: 1),
+  ),
+  _DemoBuildRun(
+    'update-11',
+    'build-2',
+    'Web Image',
+    3,
+    const Duration(hours: 2),
+  ),
+  _DemoBuildRun(
+    'update-12',
+    'build-3',
+    'Billing Image',
+    3,
+    const Duration(days: 1),
+  ),
+  _DemoBuildRun(
+    'update-13',
+    'build-1',
+    'API Image',
+    2,
+    const Duration(days: 1),
+  ),
+];
+
+_DemoBuildRun _latestRun(String buildId) =>
+    _buildRuns.firstWhere((run) => run.buildId == buildId);
+
 final List<Map<String, dynamic>> _builds = [
   _buildListItem(
     id: 'build-1',
-    name: 'API Image',
     builderId: 'builder-1',
     repo: 'komodo/api',
     branch: 'main',
-    state: 'Ok',
   ),
   _buildListItem(
     id: 'build-2',
-    name: 'Web Image',
     builderId: 'builder-1',
     repo: 'komodo/web',
     branch: 'main',
-    state: 'Building',
   ),
   _buildListItem(
     id: 'build-3',
-    name: 'Billing Image',
     builderId: 'builder-1',
     repo: 'komodo/billing',
     branch: 'release',
-    state: 'Failed',
   ),
 ];
 
@@ -213,21 +293,27 @@ Map<String, dynamic> _repoDetail({required String? id}) {
 
 Map<String, dynamic> _buildListItem({
   required String id,
-  required String name,
   required String builderId,
   required String repo,
   required String branch,
-  required String state,
 }) {
+  final run = _latestRun(id);
+  final completed = _buildRuns.firstWhere(
+    (item) => item.buildId == id && item.success != null,
+  );
   return <String, dynamic>{
     'id': id,
-    'name': name,
+    'name': run.name,
     'template': false,
     'tags': <String>[],
     'info': <String, dynamic>{
-      'state': state,
-      'last_built_at': DateTime.now().millisecondsSinceEpoch - 7200000,
-      'version': <String, dynamic>{'major': 1, 'minor': 2, 'patch': 3},
+      'state': switch (run.success) {
+        true => 'Ok',
+        false => 'Failed',
+        null => 'Building',
+      },
+      'last_built_at': completed.endTs,
+      'version': run.version,
       'builder_id': builderId,
       'linked_repo': repo,
       'repo': repo,
@@ -251,10 +337,10 @@ Map<String, dynamic> _buildDetail({required String? id}) {
     'tags': <String>[],
     'config': <String, dynamic>{
       'builder_id': build['info']?['builder_id'] ?? 'builder-1',
-      'version': <String, dynamic>{'major': 1, 'minor': 2, 'patch': 3},
+      'version': build['info']['version'],
       'auto_increment_version': false,
-      'image_name': 'komodo/api',
-      'image_tag': '1.2.3',
+      'image_name': build['info']['repo'],
+      'image_tag': "1.2.${build['info']['version']['patch']}",
       'git_provider': 'github.com',
       'git_https': true,
       'git_account': 'komodo-bot',
@@ -287,7 +373,7 @@ Map<String, dynamic> _buildDetail({required String? id}) {
       'labels': 'org.opencontainers.image.source=https://github.com/komodo/api',
     },
     'info': <String, dynamic>{
-      'last_built_at': DateTime.now().millisecondsSinceEpoch - 7200000,
+      'last_built_at': build['info']['last_built_at'],
       'built_hash': 'abc123',
       'built_message': 'Demo build',
       'built_contents': 'FROM node:22-alpine\nWORKDIR /app\nCOPY . .\nRUN npm ci\nCMD ["node", "dist/server.js"]',

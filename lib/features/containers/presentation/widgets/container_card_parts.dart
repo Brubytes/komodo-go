@@ -216,7 +216,13 @@ class ContainerIconTile extends StatelessWidget {
 
 /// Compact 2x2 grid: CPU / Memory meters and Net / Block I/O values.
 class ContainerMetricsGrid extends StatelessWidget {
-  const ContainerMetricsGrid({required this.stats, super.key});
+  const ContainerMetricsGrid({
+    required this.stats,
+    required this.showIo,
+    super.key,
+  });
+
+  final bool showIo;
 
   final ContainerStats stats;
 
@@ -224,6 +230,7 @@ class ContainerMetricsGrid extends StatelessWidget {
   static bool hasData(ContainerStats s) =>
       s.cpuPercentValue != null ||
       s.memPercentValue != null ||
+      s.memUsage.trim().isNotEmpty ||
       s.netIo.trim().isNotEmpty ||
       s.blockIo.trim().isNotEmpty;
 
@@ -259,29 +266,33 @@ class ContainerMetricsGrid extends StatelessWidget {
             ),
           ],
         ),
-        const Gap(AppSpacing.sm),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: _IoStat(
-                icon: AppIcons.network,
-                first: '↓',
-                second: '↑',
-                raw: stats.netIo,
+        if (showIo &&
+            (stats.netIo.trim().isNotEmpty ||
+                stats.blockIo.trim().isNotEmpty)) ...[
+          const Gap(AppSpacing.sm),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: _IoStat(
+                  icon: AppIcons.network,
+                  first: '↓',
+                  second: '↑',
+                  raw: stats.netIo,
+                ),
               ),
-            ),
-            const Gap(AppSpacing.lg),
-            Expanded(
-              child: _IoStat(
-                icon: AppIcons.logs,
-                first: 'R',
-                second: 'W',
-                raw: stats.blockIo,
+              const Gap(AppSpacing.lg),
+              Expanded(
+                child: _IoStat(
+                  icon: AppIcons.logs,
+                  first: 'R',
+                  second: 'W',
+                  raw: stats.blockIo,
+                ),
               ),
-            ),
-          ],
-        ),
+            ],
+          ),
+        ],
       ],
     );
   }

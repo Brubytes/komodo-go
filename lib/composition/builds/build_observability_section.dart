@@ -10,6 +10,8 @@ import 'package:komodo_go/core/widgets/detail/detail_widgets.dart';
 import 'package:komodo_go/core/widgets/empty_state_view.dart';
 import 'package:komodo_go/features/builds/data/models/build.dart';
 import 'package:komodo_go/features/builds/presentation/providers/builds_provider.dart';
+import 'package:komodo_go/features/notifications/data/models/resource_target.dart';
+import 'package:komodo_go/features/notifications/data/models/update_detail.dart';
 import 'package:komodo_go/features/notifications/data/models/update_list_item.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -128,19 +130,50 @@ class BuildObservabilityCard extends ConsumerWidget {
 /// Recent build execution updates (`ListUpdates` / `GetUpdate`) with inline
 /// stage log output for the latest run.
 class BuildExecutionLogsSection extends ConsumerWidget {
-  const BuildExecutionLogsSection({required this.buildId, super.key});
+  const BuildExecutionLogsSection({
+    required this.buildId,
+    this.failed = false,
+    super.key,
+  });
+
+  final bool failed;
 
   final String buildId;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final updatesAsync = ref.watch(buildUpdatesProvider(buildId));
-    final updates = updatesAsync.value ?? const <UpdateListItem>[];
-    final latestRun = updates.isNotEmpty ? updates.first : null;
-    final latestDetailAsync = latestRun == null
+    final updates = [
+      for (final item in updatesAsync.value ?? const <UpdateListItem>[])
+        if (item.target?.type == ResourceTargetType.build &&
+            item.target?.id == buildId &&
+            item.operation == 'RunBuild' &&
+            item.id.trim().isNotEmpty)
+          item,
+    ]..sort((a, b) => b.timestamp.compareTo(a.timestamp));
+    final latestRun = updates.firstOrNull;
+    // Never present an older failure as the current one when state and
+    // history disagree, or timestamps cannot distinguish the runs.
+    final identified =
+        latestRun != null &&
+        (!failed ||
+            (latestRun.status == UpdateStatus.failed &&
+                (updates.length == 1 ||
+                    (updates.last.startTs > 0 &&
+                        latestRun.timestamp != updates[1].timestamp))));
+    final latestDetailAsync = !identified
         ? null
         : ref.watch(buildUpdateDetailProvider(latestRun.id));
-    final latestDetail = latestDetailAsync?.value;
+    final detail = latestDetailAsync?.value;
+    final latestDetail =
+        detail != null &&
+            detail.id == latestRun?.id &&
+            detail.target?.type == ResourceTargetType.build &&
+            detail.target?.id == buildId &&
+            detail.operation == latestRun?.operation &&
+            (!failed || detail.status == UpdateStatus.failed)
+        ? detail
+        : null;
 
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
@@ -157,13 +190,34 @@ class BuildExecutionLogsSection extends ConsumerWidget {
               padding: EdgeInsets.symmetric(vertical: 12),
               child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
             )
+          else if (updatesAsync.hasError)
+            TextButton(
+              onPressed: () => ref.invalidate(buildUpdatesProvider(buildId)),
+              child: const Text('Could not load build history. Retry'),
+            )
           else if (updates.isEmpty)
-            const EmptyStateView.inline(
+            EmptyStateView.inline(
               icon: AppIcons.logs,
               title: 'No build runs recorded yet',
-              message: 'Run this build to inspect execution logs here.',
+              message: failed
+                  ? 'No execution was found for this failure.'
+                  : 'Run this build to inspect execution logs here.',
             )
           else ...[
+            if (latestDetailAsync?.isLoading ?? false)
+              const LinearProgressIndicator()
+            else if (latestDetailAsync?.hasError ?? false)
+              TextButton(
+                onPressed: () =>
+                    ref.invalidate(buildUpdateDetailProvider(latestRun!.id)),
+                child: const Text('Could not load execution logs. Retry'),
+              )
+            else if (failed && latestDetail == null)
+              const Text(
+                'Could not identify the failed run. Select a run below.',
+              )
+            else if (failed && latestDetail != null)
+              _FailureSummary(detail: latestDetail),
             for (var i = 0; i < updates.take(5).length; i++) ...[
               if (i > 0) const Divider(height: 1),
               _BuildUpdateRow(update: updates[i]),
@@ -221,6 +275,61 @@ class BuildExecutionLogsSection extends ConsumerWidget {
           ],
         ],
       ),
+    );
+  }
+}
+
+class _FailureSummary extends StatelessWidget {
+  const _FailureSummary({required this.detail});
+
+  final UpdateDetail detail;
+
+  @override
+  Widget build(BuildContext context) {
+    final failures = detail.logs.reversed.where((log) => !log.success);
+    final step = failures.isEmpty
+        ? null
+        : failures.firstWhere(
+            (log) =>
+                log.stderr.trim().isNotEmpty || log.stdout.trim().isNotEmpty,
+            orElse: () => failures.first,
+          );
+    final stage = step?.stage.trim() ?? '';
+    final output = step == null
+        ? ''
+        : step.stderr.trim().isEmpty
+        ? step.stdout
+        : step.stderr;
+    final lines = output
+        .split(RegExp(r'[\r\n]+'))
+        .map((line) => line.trim())
+        .where((line) => line.isNotEmpty);
+    final errorPattern = RegExp(
+      'error|failed|fatal|denied|not found',
+      caseSensitive: false,
+    );
+    final error =
+        lines.where(errorPattern.hasMatch).lastOrNull ?? lines.lastOrNull;
+    final duration = detail.duration;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          [
+            if (stage.isEmpty) 'Build failed' else 'Failed at $stage',
+            if (duration != null &&
+                detail.startTs > 0 &&
+                detail.endTs! >= detail.startTs)
+              if (duration.inMinutes > 0)
+                '${duration.inMinutes}m ${duration.inSeconds.remainder(60)}s'
+              else
+                '${duration.inSeconds}s',
+          ].join(' · '),
+          style: Theme.of(context).textTheme.titleSmall,
+        ),
+        const Gap(4),
+        SelectableText(error ?? 'No error output recorded.'),
+      ],
     );
   }
 }

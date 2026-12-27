@@ -92,7 +92,7 @@ void main() {
 
     expect(find.byTooltip('Search'), findsOneWidget);
     expect(find.byTooltip('More actions'), findsOneWidget);
-    expect(find.byTooltip('Filters'), findsNothing);
+    expect(find.byTooltip('Filters'), findsOneWidget);
     expect(find.byTooltip('Create Deployment'), findsNothing);
 
     await tester.tap(find.byTooltip('Search'));

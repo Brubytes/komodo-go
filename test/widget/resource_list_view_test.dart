@@ -102,7 +102,7 @@ void main() {
       find.byKey(const ValueKey('resource_filter_disclosure')),
       findsOneWidget,
     );
-    expect(find.byTooltip('Filters'), findsNothing);
+    expect(find.byTooltip('Filters'), findsOneWidget);
     expect(find.byTooltip('More actions'), findsOneWidget);
 
     await tester.tap(

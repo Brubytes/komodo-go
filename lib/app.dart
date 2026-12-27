@@ -1,9 +1,12 @@
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:komodo_go/core/demo/demo_config.dart';
 import 'package:komodo_go/core/platform/vertical_bar_info.dart';
+import 'package:komodo_go/core/providers/dio_provider.dart';
 import 'package:komodo_go/core/providers/theme_provider.dart';
 import 'package:komodo_go/core/router/app_router.dart';
 import 'package:komodo_go/core/theme/app_theme.dart';
 import 'package:komodo_go/core/ui/app_motion.dart';
+import 'package:komodo_go/core/widgets/connection_scope.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 
@@ -16,34 +19,42 @@ class KomodoApp extends ConsumerWidget {
     final router = ref.watch(appRouterProvider);
     final themeMode = ref.watch(themeModeProvider);
 
-    return MaterialApp.router(
-      title: 'Komodo',
-      theme: AppTheme.lightTheme,
-      darkTheme: AppTheme.darkTheme,
-      themeMode: themeMode,
-      routerConfig: router,
-      debugShowCheckedModeBanner: false,
-      builder: (context, child) => SkeletonizerConfig(
-        data: _skeletonConfig(context),
-        // Respect horizontal system insets once for the whole app (e.g. the
-        // 84pt status/camera strip on the foldable iPhone's inner display).
-        child: VerticalBarHost(
-          child: Builder(
-            builder: (context) {
-              // On the side where the system reserves a vertical bar strip
-              // the shell owns the inset (it puts the navigation there).
-              final strip = verticalBarSides(context);
-              return ColoredBox(
-                color: Theme.of(context).colorScheme.surface,
-                child: SafeArea(
-                  top: false,
-                  bottom: false,
-                  left: !strip.left,
-                  right: !strip.right,
-                  child: child ?? const SizedBox.shrink(),
-                ),
-              );
-            },
+    return ConnectionScope(
+      name: ref.watch(
+        activeConnectionProvider.select(
+          (value) =>
+              value?.connectionId == demoConnectionId ? 'Demo' : value?.name,
+        ),
+      ),
+      child: MaterialApp.router(
+        title: 'Komodo',
+        theme: AppTheme.lightTheme,
+        darkTheme: AppTheme.darkTheme,
+        themeMode: themeMode,
+        routerConfig: router,
+        debugShowCheckedModeBanner: false,
+        builder: (context, child) => SkeletonizerConfig(
+          data: _skeletonConfig(context),
+          // Respect horizontal system insets once for the whole app (e.g. the
+          // 84pt status/camera strip on the foldable iPhone's inner display).
+          child: VerticalBarHost(
+            child: Builder(
+              builder: (context) {
+                // On the side where the system reserves a vertical bar strip
+                // the shell owns the inset (it puts the navigation there).
+                final strip = verticalBarSides(context);
+                return ColoredBox(
+                  color: Theme.of(context).colorScheme.surface,
+                  child: SafeArea(
+                    top: false,
+                    bottom: false,
+                    left: !strip.left,
+                    right: !strip.right,
+                    child: child ?? const SizedBox.shrink(),
+                  ),
+                );
+              },
+            ),
           ),
         ),
       ),

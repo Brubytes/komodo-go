@@ -12,6 +12,7 @@ import 'package:komodo_go/core/widgets/main_app_bar.dart';
 import 'package:komodo_go/core/widgets/surfaces/app_card_surface.dart';
 import 'package:komodo_go/features/swarms/data/models/swarm.dart';
 import 'package:komodo_go/features/swarms/presentation/providers/swarms_provider.dart';
+import 'package:komodo_go/shared/resources/providers/resource_view_prefs_provider.dart';
 import 'package:material_ui/material_ui.dart';
 
 class SwarmsListView extends ConsumerWidget {
@@ -21,6 +22,7 @@ class SwarmsListView extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final status = ref.watch(resourceStateFilterProvider('swarms')).firstOrNull;
     final swarmsAsync = ref.watch(swarmsProvider);
 
     return Scaffold(
@@ -42,12 +44,30 @@ class SwarmsListView extends ConsumerWidget {
             24 + MediaQuery.paddingOf(context).bottom,
           ),
           children: [
+            if (status != null)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: InputChip(
+                  label: Text(status),
+                  onDeleted: () => ref
+                      .read(resourceStateFilterProvider('swarms').notifier)
+                      .clear(),
+                ),
+              ),
             AsyncContent<List<SwarmListItem>>(
               value: swarmsAsync,
               errorTitle: 'Could not load swarms',
               onRetry: () => ref.invalidate(swarmsProvider),
               skeletonBuilder: (_) => const DetailTabSkeleton(),
-              builder: (context, swarms) {
+              builder: (context, items) {
+                final swarms = status == null
+                    ? items
+                    : items.where(
+                        (s) => !s.template && s.state.label == status,
+                      );
+                if (status != null && swarms.isEmpty) {
+                  return const Text('No matching swarms');
+                }
                 if (swarms.isEmpty) {
                   final scheme = Theme.of(context).colorScheme;
                   return AppCardSurface(

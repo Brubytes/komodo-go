@@ -15,6 +15,8 @@ class ServerLogToolbar extends StatefulWidget {
     this.onAutoRefreshChanged,
     this.onSearchFocused,
     this.trailing = const [],
+    this.services = const [],
+    this.summaryToggle,
     super.key,
   });
 
@@ -27,6 +29,8 @@ class ServerLogToolbar extends StatefulWidget {
 
   /// Extra buttons appended after the live toggle (e.g. refresh).
   final List<Widget> trailing;
+  final List<String> services;
+  final Widget? summaryToggle;
 
   @override
   State<ServerLogToolbar> createState() => _ServerLogToolbarState();
@@ -124,6 +128,42 @@ class _ServerLogToolbarState extends State<ServerLogToolbar> {
                   _controller.setWrapLines(value: !_controller.wrapLines),
                 ),
               ),
+              ...widget.trailing,
+            ],
+          ),
+          Row(
+            children: [
+              Expanded(
+                child: widget.services.isEmpty && _controller.service == null
+                    ? const SizedBox.shrink()
+                    : DropdownButtonHideUnderline(
+                        child: DropdownButton<String>(
+                          key: const ValueKey('server_log_service'),
+                          isExpanded: true,
+                          isDense: true,
+                          value: _controller.service ?? '',
+                          style: Theme.of(context).textTheme.labelLarge,
+                          items: [
+                            for (final name in {
+                              '',
+                              ...widget.services,
+                              ?_controller.service,
+                            })
+                              DropdownMenuItem(
+                                value: name,
+                                child: Text(
+                                  name.isEmpty ? 'All services' : name,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                          ],
+                          onChanged: (value) => _controller.selectService(
+                            value == '' ? null : value,
+                          ),
+                        ),
+                      ),
+              ),
+              ?widget.summaryToggle,
               _LiveToggle(
                 enabled: _controller.autoRefresh,
                 onPressed: () {
@@ -132,7 +172,6 @@ class _ServerLogToolbarState extends State<ServerLogToolbar> {
                   widget.onAutoRefreshChanged?.call(next);
                 },
               ),
-              ...widget.trailing,
             ],
           ),
           _ActiveFilterChips(controller: _controller),
@@ -232,7 +271,19 @@ class _LiveToggle extends StatelessWidget {
         backgroundColor: enabled ? scheme.secondaryContainer : null,
         foregroundColor: enabled ? scheme.onSecondaryContainer : null,
       ),
-      icon: enabled ? const _LiveDot() : const Icon(AppIcons.pause, size: 18),
+      icon: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (enabled)
+            const _LiveDot()
+          else
+            const Icon(AppIcons.pause, size: 18),
+          Text(
+            enabled ? 'Live' : 'Paused',
+            style: Theme.of(context).textTheme.labelMedium,
+          ),
+        ],
+      ),
     );
   }
 }

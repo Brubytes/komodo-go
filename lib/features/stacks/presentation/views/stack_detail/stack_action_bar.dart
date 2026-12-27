@@ -16,6 +16,7 @@ class StackActionBar extends StatelessWidget {
     required this.needsDeploy,
     required this.onAction,
     this.manageGroup,
+    this.onViewProgress,
     this.busy = false,
     this.canCancelDeploy = false,
     super.key,
@@ -24,6 +25,7 @@ class StackActionBar extends StatelessWidget {
   /// Whether Core supports canceling a deploy (Komodo 2.4+). The Cancel
   /// button only shows while a deploy is in progress.
   final bool canCancelDeploy;
+  final VoidCallback? onViewProgress;
 
   final StackState? state;
 
@@ -38,6 +40,25 @@ class StackActionBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final state = this.state ?? StackState.unknown;
+    if (state == StackState.deploying) {
+      return DetailActionBar(
+        padding: const EdgeInsets.only(bottom: AppSpacing.md),
+        primary: DetailActionButton(
+          label: 'View progress',
+          icon: AppIcons.history,
+          loading: busy,
+          onPressed: onViewProgress,
+        ),
+        secondary: canCancelDeploy
+            ? DetailActionButton(
+                label: 'Cancel deploy',
+                icon: AppIcons.canceled,
+                onPressed: () => onAction(StackAction.cancelDeploy),
+              )
+            : null,
+        moreGroups: [?manageGroup],
+      );
+    }
     final running =
         state.isRunning ||
         state == StackState.unhealthy ||
@@ -95,13 +116,6 @@ class StackActionBar extends StatelessWidget {
     return DetailActionBar(
       padding: const EdgeInsets.only(bottom: AppSpacing.md),
       primary: primary,
-      secondary: canCancelDeploy && state == StackState.deploying
-          ? DetailActionButton(
-              label: 'Cancel deploy',
-              icon: AppIcons.canceled,
-              onPressed: call(StackAction.cancelDeploy),
-            )
-          : null,
       moreGroups: [
         ...resourceMenuGroups(
           lifecycle: lifecycle,

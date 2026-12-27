@@ -13,6 +13,7 @@ class DetailTabSpec {
     required this.body,
     this.icon,
     this.keepAlive = true,
+    this.collapseHeaderOnSelect = false,
   });
 
   /// Stable identifier (e.g. `'logs'`) used to jump to the tab.
@@ -23,6 +24,9 @@ class DetailTabSpec {
 
   /// Keep the tab body mounted while another tab is selected.
   final bool keepAlive;
+
+  /// Give a dedicated reader the available height when its tab opens.
+  final bool collapseHeaderOnSelect;
 }
 
 /// Pinned tab bar header used inside a `NestedScrollView`.
@@ -108,6 +112,7 @@ class DetailTabScaffoldState extends State<DetailTabScaffold>
   final _nestedScrollKey = GlobalKey<NestedScrollViewState>();
   late TabController _controller;
   bool _reduced = false;
+  late String _selectedTabId;
 
   /// Id of the currently selected tab.
   String get currentTabId => widget.tabs[_controller.index].id;
@@ -122,6 +127,7 @@ class DetailTabScaffoldState extends State<DetailTabScaffold>
   void initState() {
     super.initState();
     _controller = _createController(_indexOf(widget.initialTabId));
+    _selectedTabId = currentTabId;
   }
 
   TabController _createController(int index) {
@@ -149,7 +155,23 @@ class DetailTabScaffoldState extends State<DetailTabScaffold>
 
   void _handleChange() {
     if (_controller.indexIsChanging) return;
+    if (_selectedTabId != currentTabId) {
+      _selectedTabId = currentTabId;
+      if (widget.tabs[_controller.index].collapseHeaderOnSelect) {
+        collapseHeader();
+      }
+    }
     widget.onTabChanged?.call(currentTabId);
+  }
+
+  ScrollController? get headerController =>
+      _nestedScrollKey.currentState?.outerController;
+
+  /// Exposes the summary again from a fill-height tab with its own scrolling.
+  void expandHeader() {
+    final outer = _nestedScrollKey.currentState?.outerController;
+    if (outer == null || !outer.hasClients) return;
+    unawaited(AppMotion.animateOrJump(outer, 0, context));
   }
 
   /// Scrolls the header slivers away so the tab body gets the full height.
@@ -198,6 +220,7 @@ class DetailTabScaffoldState extends State<DetailTabScaffold>
         ..removeListener(_handleChange)
         ..dispose();
       _controller = _createController(_indexOf(keepId));
+      _selectedTabId = currentTabId;
     }
   }
 

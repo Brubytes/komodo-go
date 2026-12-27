@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:komodo_go/core/api/custom_header.dart';
+import 'package:komodo_go/core/async/async_value_x.dart';
 import 'package:komodo_go/core/error/failures.dart';
 import 'package:komodo_go/core/providers/connections_provider.dart';
 import 'package:komodo_go/core/providers/dio_provider.dart';
@@ -96,6 +97,18 @@ class Auth extends _$Auth {
     );
   }
 
+  void _beginConnectionAttempt() {
+    // Keep login mounted through retries. A loading state without a value
+    // redirects to splash, which is still appropriate for Settings switches.
+    const loading = AsyncValue<AuthState>.loading();
+    state = state.value?.isAuthenticated == true
+        ? loading
+        : asyncWithPrevious(
+            loading,
+            const AsyncValue.data(AuthState.unauthenticated()),
+          );
+  }
+
   /// Attempts to log in with the provided credentials.
   Future<void> login({
     required String baseUrl,
@@ -107,7 +120,7 @@ class Auth extends _$Auth {
     String? proxyAuthPassword,
     List<CustomHeader> customHeaders = const <CustomHeader>[],
   }) async {
-    state = const AsyncValue.loading();
+    _beginConnectionAttempt();
 
     final repository = ref.read(authRepositoryProvider);
 
@@ -155,7 +168,7 @@ class Auth extends _$Auth {
   }
 
   Future<void> selectConnection(String connectionId) async {
-    state = const AsyncValue.loading();
+    _beginConnectionAttempt();
     final connections = ref.read(connectionsProvider).value?.connections;
     final connectionName = connections
         ?.where((connection) => connection.id == connectionId)

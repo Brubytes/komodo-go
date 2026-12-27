@@ -41,6 +41,15 @@ void main() {
     expect(overview.cpuSubtitle, 'Loading stats');
   });
 
+  test('unreachable servers cannot dilute averages with cached zeros', () {
+    final overview = buildHomeServerOverview(
+      [online, down],
+      const [AsyncData(SystemStats(cpuPercent: 46)), AsyncData(SystemStats())],
+    );
+    expect(overview.sampleCount, 1);
+    expect(overview.cpuValue, '46%');
+  });
+
   test('equal overviews compare equal so sections skip rebuilds', () {
     final a = buildHomeServerOverview([online], const [AsyncData(null)]);
     final b = buildHomeServerOverview([online], const [AsyncData(null)]);

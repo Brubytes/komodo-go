@@ -44,6 +44,7 @@ import 'package:komodo_go/features/auth/presentation/views/login_view.dart';
 import 'package:komodo_go/features/builds/presentation/views/builds_list_view.dart';
 import 'package:komodo_go/features/containers/presentation/views/container_detail_view.dart';
 import 'package:komodo_go/features/notifications/presentation/providers/alerts_provider.dart';
+import 'package:komodo_go/features/notifications/presentation/providers/notification_filters_provider.dart';
 import 'package:komodo_go/features/notifications/presentation/providers/notifications_tab_provider.dart';
 import 'package:komodo_go/features/notifications/presentation/views/alert_detail_view.dart';
 import 'package:komodo_go/features/notifications/presentation/views/notifications_view.dart';
@@ -902,8 +903,17 @@ class _MainShellState extends ConsumerState<MainShell> {
   void _onItemTapped(int index) {
     final wasActive = index == _shell.currentIndex;
     final router = GoRouter.of(context);
+    final openBadge =
+        index == 3 &&
+        !wasActive &&
+        (ref.read(alertsProvider).value?.items.any((a) => !a.resolved) ??
+            false);
+    if (openBadge) {
+      ref.invalidate(alertFiltersProvider);
+      ref.read(notificationsTabIndexProvider.notifier).index = 0;
+    }
     final locationBefore = router.routeInformationProvider.value.uri.path;
-    _shell.goBranch(index, initialLocation: wasActive);
+    _shell.goBranch(index, initialLocation: wasActive || openBadge);
     ref.read(mainShellIndexProvider.notifier).index = index;
     if (wasActive) {
       WidgetsBinding.instance.addPostFrameCallback((_) {

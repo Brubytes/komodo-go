@@ -6,15 +6,44 @@ import 'package:komodo_go/features/notifications/presentation/providers/notifica
 
 void main() {
   group('AlertFilters', () {
-    test('default filters produce null API query', () {
+    test('default shows open alerts and history selects resolved alerts', () {
       const filters = AlertFilters();
       expect(filters.isDefault, isTrue);
-      expect(filters.toApiQuery(), isNull);
+      expect(filters.toApiQuery(), {'resolved': false});
+      expect(filters.copyWith(unresolvedOnly: false).toApiQuery(), {
+        'resolved': true,
+      });
+    });
+
+    test('open alerts sort by severity then newest first', () {
+      Alert alert(String id, int ts, String level, {bool resolved = false}) =>
+          Alert.fromJson({
+            'id': id,
+            'ts': ts,
+            'level': level,
+            'resolved': resolved,
+          });
+      final items = [
+        alert('older', 1, 'Warning'),
+        alert('resolved', 5, 'Critical', resolved: true),
+        alert('newer', 4, 'Warning'),
+        alert('urgent', 2, 'Critical'),
+        alert('ok', 3, 'Ok'),
+      ];
+      expect(const AlertFilters().apply(items).map((a) => a.id), [
+        'urgent',
+        'newer',
+        'older',
+        'ok',
+      ]);
+      expect(
+        const AlertFilters(unresolvedOnly: false).apply(items).single.id,
+        'resolved',
+      );
     });
 
     test('builds Mongo query for unresolved, severity, and target type', () {
       const filters = AlertFilters(
-        unresolvedOnly: true,
         level: SeverityLevel.critical,
         targetType: ResourceTargetType.server,
       );
@@ -28,11 +57,9 @@ void main() {
 
     test('supports value equality for Riverpod family keys', () {
       const a = AlertFilters(
-        unresolvedOnly: true,
         level: SeverityLevel.warning,
       );
       const b = AlertFilters(
-        unresolvedOnly: true,
         level: SeverityLevel.warning,
       );
       const c = AlertFilters(level: SeverityLevel.ok);

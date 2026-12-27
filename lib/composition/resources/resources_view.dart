@@ -5,16 +5,21 @@ import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:komodo_go/core/async/async_value_x.dart';
 import 'package:komodo_go/core/router/app_router.dart';
+import 'package:komodo_go/core/router/resource_routes.dart';
 import 'package:komodo_go/core/router/shell_state_provider.dart';
 import 'package:komodo_go/core/theme/app_tokens.dart';
+import 'package:komodo_go/core/theme/status_colors.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
 import 'package:komodo_go/core/ui/app_motion.dart';
 import 'package:komodo_go/core/widgets/async/refresh_helpers.dart';
 import 'package:komodo_go/core/widgets/loading/app_skeleton.dart';
 import 'package:komodo_go/core/widgets/main_app_bar.dart';
+import 'package:komodo_go/core/widgets/resource_list/resource_view_controls.dart';
 import 'package:komodo_go/core/widgets/surfaces/app_card_surface.dart';
 import 'package:komodo_go/features/actions/data/models/action.dart';
 import 'package:komodo_go/features/actions/presentation/providers/actions_provider.dart';
+import 'package:komodo_go/features/builders/data/models/builder_list_item.dart';
+import 'package:komodo_go/features/builders/presentation/providers/builders_provider.dart';
 import 'package:komodo_go/features/builds/data/models/build.dart';
 import 'package:komodo_go/features/builds/presentation/providers/builds_provider.dart';
 import 'package:komodo_go/features/deployments/data/models/deployment.dart';
@@ -25,6 +30,7 @@ import 'package:komodo_go/features/repos/data/models/repo.dart';
 import 'package:komodo_go/features/repos/presentation/providers/repos_provider.dart';
 import 'package:komodo_go/features/schedules/data/models/schedule.dart';
 import 'package:komodo_go/features/schedules/presentation/providers/schedules_provider.dart';
+import 'package:komodo_go/features/schedules/presentation/views/schedules_view.dart';
 import 'package:komodo_go/features/servers/data/models/server.dart';
 import 'package:komodo_go/features/servers/presentation/providers/servers_provider.dart';
 import 'package:komodo_go/features/stacks/data/models/stack.dart';
@@ -33,7 +39,9 @@ import 'package:komodo_go/features/swarms/data/models/swarm.dart';
 import 'package:komodo_go/features/swarms/presentation/providers/swarms_provider.dart';
 import 'package:komodo_go/features/syncs/data/models/sync.dart';
 import 'package:komodo_go/features/syncs/presentation/providers/syncs_provider.dart';
+import 'package:komodo_go/shared/resources/providers/resource_view_prefs_provider.dart';
 import 'package:komodo_go/shared/resources/providers/resources_target_provider.dart';
+import 'package:komodo_go/shared/resources/resource_sorting.dart';
 import 'package:material_ui/material_ui.dart';
 
 class ResourcesView extends ConsumerStatefulWidget {
@@ -44,6 +52,36 @@ class ResourcesView extends ConsumerStatefulWidget {
 }
 
 class _ResourcesViewState extends ConsumerState<ResourcesView> {
+  final _search = TextEditingController();
+  String _query = '';
+  bool _searchVisible = false;
+
+  void _toggleSearch() {
+    setState(() {
+      _searchVisible = !_searchVisible;
+      if (!_searchVisible) {
+        _search.clear();
+        _query = '';
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  void _openList(ResourceType type, [String? state]) {
+    clearResourceViewFilters(ref, type.name);
+    if (state != null) {
+      ref.read(resourceStateFilterProvider(type.name).notifier).selected = {
+        state,
+      };
+    }
+    unawaited(context.push(_routeFor(type)));
+  }
+
   // Tile intro plays once per screen lifetime.
   late final _intro = AppListIntro();
 
@@ -52,7 +90,7 @@ class _ResourcesViewState extends ConsumerState<ResourcesView> {
     ref.listen<ResourceType?>(resourcesTargetProvider, (previous, next) {
       if (next == null) return;
       ref.read(resourcesTargetProvider.notifier).clear();
-      unawaited(context.push(_routeFor(next)));
+      _openList(next);
     });
 
     final serversAsync = ref.watch(serversProvider);
@@ -66,138 +104,215 @@ class _ResourcesViewState extends ConsumerState<ResourcesView> {
     final actionsAsync = ref.watch(actionsProvider);
     final schedulesAsync = ref.watch(schedulesProvider);
 
-    _ResourceTile<T> tile<T>({
-      required String keyName,
-      required String title,
-      required IconData icon,
-      required Color color,
-      required AsyncValue<List<T>> async,
-      required bool Function(T item) isFailing,
-      required ResourceType type,
-      String failingLabel = 'failing',
-    }) {
-      return _ResourceTile<T>(
-        key: ValueKey('resources_stat_$keyName'),
-        title: title,
-        icon: icon,
-        color: color,
-        asyncValue: async,
-        isFailing: isFailing,
-        failingLabel: failingLabel,
-        onTap: () => context.push(_routeFor(type)),
-      );
+    Widget tile<T>(
+      ResourceType type,
+      AsyncValue<List<T>> items,
+      String? Function(T) statusOf,
+    ) => _ResourceTile<T>(
+      key: ValueKey('resources_stat_${type.name}'),
+      type: type,
+      icon: type.icon,
+      color: type.color,
+      asyncValue: items,
+      statusOf: statusOf,
+      onTap: () => _openList(type),
+      onStatus: (state) => _openList(type, state),
+    );
+
+    // Like Ops pulse, count live resources only. Keep the exact list labels
+    // so transitional states can be opened individually.
+    final runTiles = [
+      tile(
+        ResourceType.servers,
+        serversAsync,
+        (s) => s.template ? null : resourceStateLabel(s.state),
+      ),
+      tile(
+        ResourceType.stacks,
+        stacksAsync,
+        (s) => s.template ? null : resourceStateLabel(s.info.state),
+      ),
+      tile(
+        ResourceType.deployments,
+        deploymentsAsync,
+        (d) => d.template
+            ? null
+            : resourceStateLabel(d.info?.state ?? DeploymentState.unknown),
+      ),
+      tile(
+        ResourceType.swarms,
+        swarmsAsync,
+        (s) => s.template ? null : s.state.label,
+      ),
+    ];
+    final buildTiles = [
+      tile(
+        ResourceType.builds,
+        buildsAsync,
+        (b) => b.template ? null : resourceStateLabel(b.info.state),
+      ),
+      tile(
+        ResourceType.repos,
+        reposAsync,
+        (r) => r.template ? null : resourceStateLabel(r.info.state),
+      ),
+      tile(
+        ResourceType.syncs,
+        syncsAsync,
+        (s) => s.template ? null : resourceStateLabel(s.info.state),
+      ),
+      tile(
+        ResourceType.procedures,
+        proceduresAsync,
+        (p) => p.template ? null : resourceStateLabel(p.info.state),
+      ),
+      tile(
+        ResourceType.actions,
+        actionsAsync,
+        (a) => a.template ? null : resourceStateLabel(a.info.state),
+      ),
+      tile(
+        ResourceType.schedules,
+        schedulesAsync,
+        (s) => s.statusLabel,
+      ),
+    ];
+
+    final matches =
+        <({ResourceType type, String name, String parent, String route})>[];
+    if (_query.isNotEmpty) {
+      final servers = {
+        for (final s in serversAsync.value ?? const <Server>[]) s.id: s.name,
+      };
+      final swarms = {
+        for (final s in swarmsAsync.value ?? const <SwarmListItem>[])
+          s.id: s.name,
+      };
+      final builders = {
+        for (final b
+            in ref.watch(buildersProvider).value ?? const <BuilderListItem>[])
+          b.id: b.name,
+      };
+      String host(
+        String serverId,
+        String serverName,
+        String swarmId,
+        String swarmName,
+      ) {
+        if (swarmId.isNotEmpty || swarmName.isNotEmpty) {
+          return swarms[swarmId] ?? (swarmName.isEmpty ? swarmId : swarmName);
+        }
+        return servers[serverId] ??
+            (serverName.isEmpty ? serverId : serverName);
+      }
+
+      void add(
+        ResourceType type,
+        String id,
+        String name, [
+        String parent = '',
+        ResourceType? target,
+      ]) {
+        if (!name.toLowerCase().contains(_query) &&
+            !parent.toLowerCase().contains(_query)) {
+          return;
+        }
+        matches.add((
+          type: type,
+          name: name,
+          parent: parent.isEmpty ? 'Komodo Core' : parent,
+          route: id.isEmpty
+              ? _routeFor(type)
+              : resourceDetailRoute(_routeFor(target ?? type), id, name: name),
+        ));
+      }
+
+      for (final s in servers.entries) {
+        add(ResourceType.servers, s.key, s.value);
+      }
+      for (final s in stacksAsync.value ?? const <StackListItem>[]) {
+        final i = s.info;
+        add(
+          ResourceType.stacks,
+          s.id,
+          s.name,
+          host(i.serverId, i.serverName, i.swarmId, i.swarmName),
+        );
+      }
+      for (final d in deploymentsAsync.value ?? const <Deployment>[]) {
+        final i = d.info;
+        add(
+          ResourceType.deployments,
+          d.id,
+          d.name,
+          i == null
+              ? ''
+              : host(i.serverId, i.serverName, i.swarmId, i.swarmName),
+        );
+      }
+      for (final s in swarmsAsync.value ?? const <SwarmListItem>[]) {
+        add(
+          ResourceType.swarms,
+          s.id,
+          s.name,
+          s.serverIds.map((id) => servers[id] ?? id).join(', '),
+        );
+      }
+      for (final b in buildsAsync.value ?? const <BuildListItem>[]) {
+        add(
+          ResourceType.builds,
+          b.id,
+          b.name,
+          builders[b.info.builderId] ?? b.info.builderId,
+        );
+      }
+      for (final r in reposAsync.value ?? const <RepoListItem>[]) {
+        add(
+          ResourceType.repos,
+          r.id,
+          r.name,
+          servers[r.info.serverId] ??
+              builders[r.info.builderId] ??
+              r.info.serverId,
+        );
+      }
+      for (final s in syncsAsync.value ?? const <ResourceSyncListItem>[]) {
+        add(ResourceType.syncs, s.id, s.name);
+      }
+      for (final p in proceduresAsync.value ?? const <ProcedureListItem>[]) {
+        add(ResourceType.procedures, p.id, p.name);
+      }
+      for (final a in actionsAsync.value ?? const <ActionListItem>[]) {
+        add(ResourceType.actions, a.id, a.name);
+      }
+      for (final s in schedulesAsync.value ?? const <ScheduleItem>[]) {
+        final target = switch (s.targetType) {
+          ScheduleTargetType.procedure => ResourceType.procedures,
+          ScheduleTargetType.action => ResourceType.actions,
+          ScheduleTargetType.unknown => null,
+        };
+        add(
+          ResourceType.schedules,
+          target == null ? '' : s.targetId,
+          s.name,
+          s.targetType.label,
+          target,
+        );
+      }
     }
 
-    final runTiles = <Widget>[
-      tile<Server>(
-        keyName: 'servers',
-        title: 'Servers',
-        icon: AppIcons.server,
-        color: AppTokens.resourceServers,
-        async: serversAsync,
-        isFailing: (s) => s.state == ServerState.notOk,
-        failingLabel: 'unreachable',
-        type: ResourceType.servers,
-      ),
-      tile<StackListItem>(
-        keyName: 'stacks',
-        title: 'Stacks',
-        icon: AppIcons.stacks,
-        color: AppTokens.resourceStacks,
-        async: stacksAsync,
-        isFailing: (s) =>
-            s.info.state == StackState.unhealthy ||
-            s.info.state == StackState.dead,
-        failingLabel: 'unhealthy',
-        type: ResourceType.stacks,
-      ),
-      tile<Deployment>(
-        keyName: 'deployments',
-        title: 'Deployments',
-        icon: AppIcons.deployments,
-        color: AppTokens.resourceDeployments,
-        async: deploymentsAsync,
-        isFailing: (d) => d.info?.state == DeploymentState.dead,
-        failingLabel: 'unhealthy',
-        type: ResourceType.deployments,
-      ),
-      tile<SwarmListItem>(
-        keyName: 'swarms',
-        title: 'Swarms',
-        icon: AppIcons.swarms,
-        color: AppTokens.resourceSwarms,
-        async: swarmsAsync,
-        isFailing: (s) =>
-            s.state == SwarmState.unhealthy || s.state == SwarmState.down,
-        failingLabel: 'unhealthy',
-        type: ResourceType.swarms,
-      ),
-    ];
-    final buildTiles = <Widget>[
-      tile<BuildListItem>(
-        keyName: 'builds',
-        title: 'Builds',
-        icon: AppIcons.builds,
-        color: AppTokens.resourceBuilds,
-        async: buildsAsync,
-        isFailing: (b) => b.info.state == BuildState.failed,
-        failingLabel: 'failed',
-        type: ResourceType.builds,
-      ),
-      tile<RepoListItem>(
-        keyName: 'repos',
-        title: 'Repos',
-        icon: AppIcons.repos,
-        color: AppTokens.resourceRepos,
-        async: reposAsync,
-        isFailing: (r) => r.info.state == RepoState.failed,
-        failingLabel: 'failed',
-        type: ResourceType.repos,
-      ),
-      tile<ResourceSyncListItem>(
-        keyName: 'syncs',
-        title: 'Syncs',
-        icon: AppIcons.syncs,
-        color: AppTokens.resourceSyncs,
-        async: syncsAsync,
-        isFailing: (s) => s.info.state == ResourceSyncState.failed,
-        failingLabel: 'failed',
-        type: ResourceType.syncs,
-      ),
-      tile<ProcedureListItem>(
-        keyName: 'procedures',
-        title: 'Procedures',
-        icon: AppIcons.procedures,
-        color: AppTokens.resourceProcedures,
-        async: proceduresAsync,
-        isFailing: (p) => p.info.state == ProcedureState.failed,
-        failingLabel: 'failed',
-        type: ResourceType.procedures,
-      ),
-      tile<ActionListItem>(
-        keyName: 'actions',
-        title: 'Actions',
-        icon: AppIcons.actions,
-        color: AppTokens.resourceActions,
-        async: actionsAsync,
-        isFailing: (a) => a.info.state == ActionState.failed,
-        failingLabel: 'failed',
-        type: ResourceType.actions,
-      ),
-      tile<ScheduleItem>(
-        keyName: 'schedules',
-        title: 'Schedules',
-        icon: AppIcons.clock,
-        color: AppTokens.resourceSchedules,
-        async: schedulesAsync,
-        isFailing: (s) => s.hasError,
-        failingLabel: 'error',
-        type: ResourceType.schedules,
-      ),
-    ];
-
     return Scaffold(
-      appBar: const MainAppBar(title: 'Resources', icon: AppIcons.resources),
+      appBar: MainAppBar(
+        title: 'Resources',
+        icon: AppIcons.resources,
+        actions: [
+          IconButton(
+            tooltip: _searchVisible ? 'Close search' : 'Search resources',
+            icon: Icon(_searchVisible ? Icons.close : Icons.search),
+            onPressed: _toggleSearch,
+          ),
+        ],
+      ),
       body: ShellTabScrollToTop(
         branchIndex: 1,
         child: LayoutBuilder(
@@ -206,16 +321,7 @@ class _ResourcesViewState extends ConsumerState<ResourcesView> {
             // navigation rail or inside a split pane.
             final width = constraints.maxWidth;
             final isTablet = width >= 700;
-            final quickStatsColumns = switch (width) {
-              >= 1000 => 4,
-              >= 520 => 3,
-              _ => 2,
-            };
-            final quickStatsAspectRatio = switch (width) {
-              >= 700 => 1.2,
-              >= 520 => 1.55,
-              _ => 1.35,
-            };
+            final scaler = MediaQuery.textScalerOf(context);
             final gridSpacing = isTablet ? 12.0 : 8.0;
             final bottomInset = MediaQuery.paddingOf(context).bottom;
             final listPadding = isTablet
@@ -223,102 +329,152 @@ class _ResourcesViewState extends ConsumerState<ResourcesView> {
                 : EdgeInsets.fromLTRB(12, 12, 12, 20 + bottomInset);
             final maxGridWidth = width >= 1200 ? 1180.0 : double.infinity;
 
-            var animIndex = 0;
-            // Rows of [quickStatsColumns] tiles; a short last row stretches its tiles
-            // to the full width so odd counts leave no empty slot.
-            Widget grid(List<Widget> tiles) => LayoutBuilder(
-              builder: (context, constraints) {
-                final tileWidth =
-                    (constraints.maxWidth -
-                        gridSpacing * (quickStatsColumns - 1)) /
-                    quickStatsColumns;
-                // Phones keep the ratio; wide tiles get a modest fixed minimum so
-                // they stay dense instead of stretching with the column width.
-                final tileHeight = isTablet
-                    ? 132.0
-                    : tileWidth / quickStatsAspectRatio;
-                final children = [
-                  for (final t in tiles)
-                    _intro.wrap(animIndex++, t, id: t.key ?? animIndex),
-                ];
-                return Column(
-                  children: [
-                    for (
-                      var i = 0;
-                      i < children.length;
-                      i += quickStatsColumns
-                    ) ...[
-                      if (i > 0) SizedBox(height: gridSpacing),
-                      // The height is only a minimum: a row grows to its
-                      // tallest tile so in-between widths and large text never
-                      // overflow.
-                      IntrinsicHeight(
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            for (
-                              var j = i;
-                              j < i + quickStatsColumns && j < children.length;
-                              j++
-                            ) ...[
-                              if (j > i) SizedBox(width: gridSpacing),
-                              Expanded(
-                                child: ConstrainedBox(
-                                  constraints: BoxConstraints(
-                                    minHeight: tileHeight,
-                                  ),
-                                  child: children[j],
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
+            // Reserve room for the longest heading and a two-digit total.
+            final minTileWidth =
+                24 +
+                TextPainter.computeWidth(
+                  text: TextSpan(
+                    text: ResourceType.deployments.label,
+                    style: _titleStyle(context),
+                    children: [
+                      TextSpan(text: '88', style: _totalStyle(context)),
                     ],
-                  ],
+                  ),
+                  textDirection: Directionality.of(context),
+                  textScaler: scaler,
                 );
-              },
-            );
+            final available =
+                width.clamp(0.0, maxGridWidth) - listPadding.horizontal;
+            final quickStatsColumns =
+                ((available + gridSpacing) / (minTileWidth + gridSpacing))
+                    .floor()
+                    .clamp(1, width >= 1000 ? 4 : 3);
+
+            // One heading and three status rows, scaled together for accessibility.
+            final tileHeight =
+                48 + scaler.scale(22) * 1.25 + scaler.scale(13) * 4.65;
+            var animIndex = 0;
+            List<Widget> rows(List<Widget> tiles) => [
+              for (var i = 0; i < tiles.length; i += quickStatsColumns) ...[
+                if (i > 0) Gap(gridSpacing),
+                SizedBox(
+                  height: tileHeight,
+                  child: Row(
+                    spacing: gridSpacing,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (final tile in tiles.skip(i).take(quickStatsColumns))
+                        Expanded(
+                          child: _intro.wrap(animIndex++, tile, id: tile.key),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ];
 
             final content = Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const _SectionHeader(title: 'Run'),
-                grid(runTiles),
+                ...rows(runTiles),
                 const Gap(20),
                 const _SectionHeader(title: 'Build & Automate'),
-                grid(buildTiles),
+                ...rows(buildTiles),
               ],
             );
 
-            return RefreshIndicator(
-              onRefresh: () => refreshProviders(ref, [
-                serversProvider.future,
-                swarmsProvider.future,
-                deploymentsProvider.future,
-                stacksProvider.future,
-                reposProvider.future,
-                syncsProvider.future,
-                buildsProvider.future,
-                proceduresProvider.future,
-                actionsProvider.future,
-                schedulesProvider.future,
-              ]),
-              child: ListView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                padding: listPadding,
-                children: [
-                  if (maxGridWidth.isFinite)
-                    Center(
-                      child: ConstrainedBox(
-                        constraints: BoxConstraints(maxWidth: maxGridWidth),
-                        child: content,
+            return Column(
+              children: [
+                if (_searchVisible)
+                  ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: maxGridWidth),
+                    child: Padding(
+                      padding: EdgeInsets.fromLTRB(
+                        listPadding.left,
+                        12,
+                        listPadding.right,
+                        0,
                       ),
-                    )
-                  else
-                    content,
-                ],
-              ),
+                      child: TextField(
+                        key: const ValueKey('resources_search'),
+                        controller: _search,
+                        autofocus: true,
+                        onChanged: (value) =>
+                            setState(() => _query = value.trim().toLowerCase()),
+                        decoration: InputDecoration(
+                          hintText: 'Search resources or servers',
+                          prefixIcon: const Icon(Icons.search),
+                          suffixIcon: _search.text.isEmpty
+                              ? null
+                              : IconButton(
+                                  tooltip: 'Clear search',
+                                  icon: const Icon(Icons.close),
+                                  onPressed: () {
+                                    _search.clear();
+                                    setState(() => _query = '');
+                                  },
+                                ),
+                        ),
+                      ),
+                    ),
+                  ),
+                Expanded(
+                  child: RefreshIndicator(
+                    onRefresh: () => refreshProviders(ref, [
+                      serversProvider.future,
+                      swarmsProvider.future,
+                      deploymentsProvider.future,
+                      stacksProvider.future,
+                      reposProvider.future,
+                      syncsProvider.future,
+                      buildsProvider.future,
+                      proceduresProvider.future,
+                      actionsProvider.future,
+                      schedulesProvider.future,
+                    ]),
+                    child: ListView.builder(
+                      keyboardDismissBehavior:
+                          ScrollViewKeyboardDismissBehavior.onDrag,
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: listPadding,
+                      key: ValueKey(_query.isEmpty),
+                      itemCount: _query.isEmpty || matches.isEmpty
+                          ? 1
+                          : matches.length,
+                      itemBuilder: (context, index) {
+                        final Widget child;
+                        if (_query.isEmpty) {
+                          child = content;
+                        } else if (matches.isEmpty) {
+                          child = const Center(
+                            child: Text('No matching resources'),
+                          );
+                        } else {
+                          final result = matches[index];
+                          final label = result.type.singular;
+                          child = ListTile(
+                            leading: Icon(
+                              result.type.icon,
+                              color: result.type.color,
+                            ),
+                            title: Text(result.name),
+                            subtitle: Text('$label · ${result.parent}'),
+                            trailing: const Icon(AppIcons.chevron),
+                            onTap: () => context.push(result.route),
+                          );
+                        }
+                        return Center(
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(maxWidth: maxGridWidth),
+                            child: child,
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ),
+              ],
             );
           },
         ),
@@ -348,32 +504,231 @@ class _SectionHeader extends StatelessWidget {
   }
 }
 
-/// Resource tile: count, title and a "N failing" / "All healthy" subtitle.
+extension on ResourceType {
+  String get singular => switch (this) {
+    ResourceType.servers => 'Server',
+    ResourceType.swarms => 'Swarm',
+    ResourceType.stacks => 'Stack',
+    ResourceType.deployments => 'Deployment',
+    ResourceType.repos => 'Repo',
+    ResourceType.builds => 'Build',
+    ResourceType.procedures => 'Procedure',
+    ResourceType.actions => 'Action',
+    ResourceType.syncs => 'Sync',
+    ResourceType.schedules => 'Schedule',
+  };
+}
+
+/// The tile opens the collection, each status opens its own subset.
+TextStyle _titleStyle(BuildContext context) =>
+    Theme.of(context).textTheme.titleMedium!.copyWith(
+      fontSize: 17,
+      fontWeight: FontWeight.w700,
+      letterSpacing: -0.3,
+    );
+
+TextStyle _totalStyle(BuildContext context) =>
+    Theme.of(context).textTheme.titleLarge!.copyWith(
+      fontSize: 19,
+      fontWeight: FontWeight.w800,
+      letterSpacing: -0.5,
+    );
+
 class _ResourceTile<T> extends StatelessWidget {
   const _ResourceTile({
-    required this.title,
+    required this.type,
     required this.icon,
     required this.color,
     required this.asyncValue,
-    required this.isFailing,
-    required this.failingLabel,
+    required this.statusOf,
+    required this.onStatus,
     required this.onTap,
     super.key,
   });
 
-  final String title;
+  final ResourceType type;
   final IconData icon;
   final Color color;
   final AsyncValue<List<T>> asyncValue;
-  final bool Function(T item) isFailing;
-  final String failingLabel;
+  final String? Function(T item) statusOf;
+  final ValueChanged<String> onStatus;
   final VoidCallback onTap;
+
+  // Keep the most actionable state visible even when the API returns
+  // healthy resources first.
+  int _priority(String state) => switch (state) {
+    'Not ok' || 'Dead' || 'Unhealthy' || 'Failed' || 'Error' || 'Down' => 0,
+    'Deploying' || 'Building' || 'Restarting' || 'Pending' => 1,
+    'Running' || 'Ok' || 'Healthy' => 3,
+    _ => 2,
+  };
+
+  String _label(String state) => switch ((type, state)) {
+    (ResourceType.servers, 'Ok') => 'Online',
+    (ResourceType.servers, 'Not ok') => 'Unreachable',
+    (_, 'Ok') => 'OK',
+    _ => state,
+  };
+
+  Color _tone(ColorScheme scheme, String state) => switch (_priority(state)) {
+    0 => scheme.error,
+    1 => scheme.statusWarning,
+    3 => scheme.statusSuccess,
+    _ => scheme.outline,
+  };
+
+  Widget _heading(BuildContext context, int total) {
+    final label = total == 1 ? type.singular : type.label;
+    final style = _titleStyle(context);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // Give the full name priority over the decorative icon.
+        final titleWidth = TextPainter.computeWidth(
+          text: TextSpan(text: label, style: style),
+          textDirection: Directionality.of(context),
+          textScaler: MediaQuery.textScalerOf(context),
+        );
+        return Row(
+          children: [
+            if (titleWidth + 25 <= constraints.maxWidth) ...[
+              Icon(icon, color: color, size: 19),
+              const Gap(6),
+            ],
+            Expanded(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: style,
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _breakdown(BuildContext context, Map<String, int> counts) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final states = counts.keys.toList()
+      ..sort((a, b) {
+        final order = _priority(a).compareTo(_priority(b));
+        return order == 0 ? a.compareTo(b) : order;
+      });
+    if (states.isEmpty) {
+      return Align(
+        alignment: Alignment.centerLeft,
+        child: Text(
+          'None yet',
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: scheme.onSurfaceVariant,
+          ),
+        ),
+      );
+    }
+
+    Widget line(String state) => Row(
+      children: [
+        Icon(Icons.circle, size: 7, color: _tone(scheme, state)),
+        const Gap(7),
+        Expanded(
+          child: Text(
+            _label(state),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              fontSize: 13,
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+        ),
+        const Gap(4),
+        Text(
+          '${counts[state]}',
+          style: theme.textTheme.labelLarge?.copyWith(
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ],
+    );
+
+    return Column(
+      children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(3),
+          child: SizedBox(
+            height: 4,
+            child: Row(
+              children: [
+                for (final state in states)
+                  Expanded(
+                    flex: counts[state]!,
+                    child: ColoredBox(
+                      color: _tone(scheme, state),
+                      child: const SizedBox.expand(),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        const Gap(5),
+        for (final state in states.take(states.length > 3 ? 2 : 3))
+          Expanded(
+            child: Semantics(
+              onLongPressHint: 'Filter by ${_label(state)}',
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onLongPress: () => onStatus(state),
+                child: line(state),
+              ),
+            ),
+          ),
+        if (states.length > 3)
+          Expanded(
+            child: PopupMenuButton<String>(
+              tooltip: 'All ${type.label.toLowerCase()} statuses',
+              onSelected: onStatus,
+              itemBuilder: (_) => [
+                for (final state in states)
+                  PopupMenuItem(
+                    value: state,
+                    child: Text('${counts[state]} ${_label(state)}'),
+                  ),
+              ],
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '+${states.length - 2} more',
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: scheme.primary,
+                      ),
+                    ),
+                  ),
+                  Icon(Icons.expand_more, size: 16, color: scheme.primary),
+                ],
+              ),
+            ),
+          )
+        else if (states.length < 3)
+          Spacer(flex: 3 - states.length),
+      ],
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
     final radius = BorderRadius.circular(AppTokens.radiusLg);
+    final counts = <String, int>{};
+    var total = 0;
+    for (final item in asyncValue.value ?? <T>[]) {
+      final state = statusOf(item);
+      if (state == null) continue;
+      counts[state] = (counts[state] ?? 0) + 1;
+      total++;
+    }
 
     return AppPressable(
       child: AppCardSurface(
@@ -386,93 +741,28 @@ class _ResourceTile<T> extends StatelessWidget {
             onTap: onTap,
             borderRadius: radius,
             child: Padding(
-              padding: const EdgeInsets.all(14),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Row(
                     children: [
-                      Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: color.withValues(alpha: 0.1),
-                          borderRadius: BorderRadius.circular(10),
+                      Expanded(child: _heading(context, total)),
+                      const Gap(4),
+                      if (asyncValue.hasValue)
+                        AppAnimatedValue.text(
+                          total.toString(),
+                          style: _totalStyle(context),
                         ),
-                        child: Icon(icon, color: color, size: 22),
-                      ),
-                      const Spacer(),
-                      Icon(
-                        AppIcons.chevron,
-                        size: 20,
-                        color: scheme.onSurfaceVariant.withValues(alpha: 0.55),
-                      ),
                     ],
                   ),
-                  asyncValue.whenStale(
-                    data: (items) {
-                      final failing = items.where(isFailing).length;
-                      final String subtitle;
-                      if (failing > 0) {
-                        subtitle = '$failing $failingLabel';
-                      } else if (items.isEmpty) {
-                        subtitle = 'None yet';
-                      } else {
-                        subtitle = 'All healthy';
-                      }
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.end,
-                            children: [
-                              AppAnimatedValue.text(
-                                items.length.toString(),
-                                style: textTheme.headlineMedium?.copyWith(
-                                  fontWeight: FontWeight.w900,
-                                  letterSpacing: -0.5,
-                                ),
-                              ),
-                              const Gap(8),
-                              Expanded(
-                                child: Padding(
-                                  padding: const EdgeInsets.only(bottom: 3),
-                                  child: Text(
-                                    title,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: textTheme.titleMedium?.copyWith(
-                                      fontWeight: FontWeight.w700,
-                                      color: scheme.onSurfaceVariant,
-                                      letterSpacing: -0.1,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const Gap(2),
-                          Text(
-                            subtitle,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: textTheme.labelLarge?.copyWith(
-                              color: failing > 0
-                                  ? scheme.error
-                                  : scheme.onSurfaceVariant,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ],
-                      );
-                    },
-                    loading: () => const SizedBox(
-                      height: 48,
-                      child: Center(child: AppInlineSkeleton(size: 20)),
-                    ),
-                    error: (_, _) => const SizedBox(
-                      height: 48,
-                      child: Center(child: Icon(AppIcons.formError)),
+                  const Gap(7),
+                  Expanded(
+                    child: asyncValue.whenStale(
+                      data: (_) => _breakdown(context, counts),
+                      loading: () =>
+                          const Center(child: AppInlineSkeleton(size: 20)),
+                      error: (_, _) =>
+                          const Center(child: Icon(AppIcons.formError)),
                     ),
                   ),
                 ],

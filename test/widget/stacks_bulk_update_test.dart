@@ -130,6 +130,22 @@ void main() {
     );
   }
 
+  testWidgets('defers image prompts and menu while the only update deploys', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      buildApp(
+        stacks: [
+          _stack(id: 's1', name: 'Staging', state: 'deploying', updateCount: 1),
+        ],
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('stack_card_s1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('stack_card_menu_s1')), findsNothing);
+    expect(find.byKey(const ValueKey('stacks_updates_banner')), findsNothing);
+  });
+
   testWidgets('hides updates banner when no stacks have available updates', (
     tester,
   ) async {

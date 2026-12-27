@@ -231,7 +231,9 @@ class _ServerDetailViewState extends PollingRouteAwareState<ServerDetailView>
     );
 
     final server = serverAsync.value;
-    final stats = statsAsync.value;
+    final state = (listServer ?? server)?.state;
+    final offline = state == ServerState.notOk || state == ServerState.disabled;
+    final stats = offline || statsAsync.hasError ? null : statsAsync.value;
     if (stats != null) {
       _recordSample(stats);
     }
@@ -288,24 +290,39 @@ class _ServerDetailViewState extends PollingRouteAwareState<ServerDetailView>
                       listServer: listServer,
                       stats: stats,
                       systemInformation: systemInformation,
-                      ingressBytesPerSecond: _ingressBytesPerSecond,
-                      egressBytesPerSecond: _egressBytesPerSecond,
+                      ingressBytesPerSecond: stats == null
+                          ? null
+                          : _ingressBytesPerSecond,
+                      egressBytesPerSecond: stats == null
+                          ? null
+                          : _egressBytesPerSecond,
                     ),
                     const Gap(AppSpacing.md),
                     DetailActionBar(
                       primary: DetailActionButton(
                         label: 'Refresh',
                         icon: AppIcons.refresh,
-                        onPressed: () => unawaited(_refreshAll()),
-                      ),
-                      secondary: DetailActionButton(
-                        label: 'Prune…',
-                        icon: AppIcons.maintenance,
-                        loading: actionBusy,
-                        onPressed: actionBusy
+                        loading: _pulling,
+                        onPressed: _pulling
                             ? null
-                            : () => unawaited(_openPruneSheet()),
+                            : () => unawaited(_refreshAll()),
                       ),
+                      secondary: offline
+                          ? DetailActionButton(
+                              label: 'Connection',
+                              icon: AppIcons.info,
+                              onPressed: () => unawaited(
+                                _showConnection(server ?? listServer),
+                              ),
+                            )
+                          : DetailActionButton(
+                              label: 'Prune…',
+                              icon: AppIcons.maintenance,
+                              loading: actionBusy,
+                              onPressed: actionBusy
+                                  ? null
+                                  : () => unawaited(_openPruneSheet()),
+                            ),
                       moreGroups: [
                         DetailActionGroup(
                           label: 'Containers',
@@ -367,6 +384,13 @@ class _ServerDetailViewState extends PollingRouteAwareState<ServerDetailView>
                         DetailActionGroup(
                           label: 'Docker',
                           items: [
+                            if (offline)
+                              DetailActionItem(
+                                label: 'Prune…',
+                                icon: AppIcons.maintenance,
+                                enabled: !actionBusy,
+                                onSelected: () => unawaited(_openPruneSheet()),
+                              ),
                             DetailActionItem(
                               label: 'Create network',
                               icon: AppIcons.add,
@@ -528,10 +552,32 @@ class _ServerDetailViewState extends PollingRouteAwareState<ServerDetailView>
     );
   }
 
+  Future<void> _showConnection(Server? server) => showDialog<void>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: Text(widget.serverName),
+      scrollable: true,
+      content: Text(
+        [
+          if (server != null && server.address.isNotEmpty) server.address,
+          'Check that the server is enabled, Periphery is running, and Core can reach this address. Review the address in Config, then refresh.',
+        ].join('\n\n'),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Close'),
+        ),
+      ],
+    ),
+  );
+
   Future<void> _refreshAll() async {
+    if (_pulling) return;
     setState(() => _pulling = true);
     try {
       await refreshProviders(ref, [
+        serversProvider.future,
         serverDetailProvider(widget.serverId).future,
         serverSystemInformationProvider(widget.serverId).future,
         serverStatsProvider(widget.serverId).future,
@@ -541,6 +587,24 @@ class _ServerDetailViewState extends PollingRouteAwareState<ServerDetailView>
         serverVolumesProvider(widget.serverId).future,
         serverNetworksProvider(widget.serverId).future,
       ]);
+      if (!mounted) return;
+      final servers = ref.read(serversProvider);
+      final current = servers.value
+          ?.where((s) => s.id == widget.serverId)
+          .firstOrNull;
+      final sample = ref.read(serverStatsProvider(widget.serverId));
+      final result = switch (servers.hasError ? null : current?.state) {
+        ServerState.notOk => 'Server still unreachable',
+        ServerState.disabled => 'Server disabled',
+        ServerState.ok when !sample.hasError && sample.value != null =>
+          'Server online',
+        ServerState.ok => 'Server online · stats unavailable',
+        _ => 'Could not verify server status',
+      };
+      AppSnackBar.show(
+        context,
+        '$result · Checked at ${TimeOfDay.now().format(context)}',
+      );
     } finally {
       if (mounted) setState(() => _pulling = false);
     }
