@@ -21,7 +21,7 @@ The dashboard names the connection and counts reporting servers. The server page
 
 ## Resource status and drilldown · Local Core
 
-Tapping “1 stopped” opened the stack list with the Stopped filter applied. Search and filters now have separate controls.
+The local instance had one stopped stack. The demo below shows how taps and long presses behave with multiple stacks. Search and filters now have separate controls.
 
 <img src="mobile-ux/resources.webp" width="46%" alt="resources"> <img src="mobile-ux/stopped.webp" width="46%" alt="stopped">
 
@@ -93,8 +93,12 @@ Verified both layouts against the local Core inventory and the running demo cont
 
 <img src="mobile-ux/compact.webp" width="46%" alt="Compact container rows"> <img src="mobile-ux/detailed.webp" width="46%" alt="Detailed container cards">
 
-## Resources after TestFlight build 17 · Demo
+## Resources after TestFlight build 18 · Demo
 
-The [Resources grid in light mode](mobile-ux/resources-light.webp) and dark mode uses equal-height cards. Each heading pairs the resource name with its total. The bar shows the distribution across states. Up to three status rows are visible. For four or more states, the first two remain visible and a menu gives access to every state. Tapping Stopped opened the [filtered stack list](mobile-ux/resources-status.webp). The search icon opens and focuses the field even when scrolled down. Closing search clears the query and restores the grid. Verified in dark mode on iPhone 17 and with widget tests at eight widths and two text scales.
+The equal-height cards use bold 17 pt titles. The grid adapts to text size and gives the title priority over the icon. Up to three status rows are visible. For four or more states, the first two remain visible and a menu gives access to every state.
 
-<img src="mobile-ux/resources-grid.webp" width="46%" alt="Equal-height resource cards with search closed"> <img src="mobile-ux/resources-search.webp" width="46%" alt="Search results for edge">
+<img src="mobile-ux/resources-light.webp" width="46%" alt="Resources in light mode"> <img src="mobile-ux/resources-grid.webp" width="46%" alt="Resources in dark mode">
+
+Tapping Stopped opened all five stacks. Long-pressing the same row opened only the stopped stack. The toolbar [search](mobile-ux/resources-search.webp) opens and focuses the field even when scrolled down. Closing search clears the query and restores the grid.
+
+<img src="mobile-ux/resources-all.webp" width="46%" alt="All stacks after a tap"> <img src="mobile-ux/resources-status.webp" width="46%" alt="Stopped stack after a long press">

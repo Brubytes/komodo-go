@@ -321,11 +321,7 @@ class _ResourcesViewState extends ConsumerState<ResourcesView> {
             // navigation rail or inside a split pane.
             final width = constraints.maxWidth;
             final isTablet = width >= 700;
-            final quickStatsColumns = switch (width) {
-              >= 1000 => 4,
-              >= 520 => 3,
-              _ => 2,
-            };
+            final scaler = MediaQuery.textScalerOf(context);
             final gridSpacing = isTablet ? 12.0 : 8.0;
             final bottomInset = MediaQuery.paddingOf(context).bottom;
             final listPadding = isTablet
@@ -333,8 +329,28 @@ class _ResourcesViewState extends ConsumerState<ResourcesView> {
                 : EdgeInsets.fromLTRB(12, 12, 12, 20 + bottomInset);
             final maxGridWidth = width >= 1200 ? 1180.0 : double.infinity;
 
+            // Reserve room for the longest heading and a two-digit total.
+            final minTileWidth =
+                24 +
+                TextPainter.computeWidth(
+                  text: TextSpan(
+                    text: ResourceType.deployments.label,
+                    style: _titleStyle(context),
+                    children: [
+                      TextSpan(text: '88', style: _totalStyle(context)),
+                    ],
+                  ),
+                  textDirection: Directionality.of(context),
+                  textScaler: scaler,
+                );
+            final available =
+                width.clamp(0.0, maxGridWidth) - listPadding.horizontal;
+            final quickStatsColumns =
+                ((available + gridSpacing) / (minTileWidth + gridSpacing))
+                    .floor()
+                    .clamp(1, width >= 1000 ? 4 : 3);
+
             // One heading and three status rows, scaled together for accessibility.
-            final scaler = MediaQuery.textScalerOf(context);
             final tileHeight =
                 48 + scaler.scale(22) * 1.25 + scaler.scale(13) * 4.65;
             var animIndex = 0;
@@ -504,6 +520,20 @@ extension on ResourceType {
 }
 
 /// The tile opens the collection, each status opens its own subset.
+TextStyle _titleStyle(BuildContext context) =>
+    Theme.of(context).textTheme.titleMedium!.copyWith(
+      fontSize: 17,
+      fontWeight: FontWeight.w700,
+      letterSpacing: -0.3,
+    );
+
+TextStyle _totalStyle(BuildContext context) =>
+    Theme.of(context).textTheme.titleLarge!.copyWith(
+      fontSize: 19,
+      fontWeight: FontWeight.w800,
+      letterSpacing: -0.5,
+    );
+
 class _ResourceTile<T> extends StatelessWidget {
   const _ResourceTile({
     required this.type,
@@ -546,6 +576,37 @@ class _ResourceTile<T> extends StatelessWidget {
     3 => scheme.statusSuccess,
     _ => scheme.outline,
   };
+
+  Widget _heading(BuildContext context, int total) {
+    final label = total == 1 ? type.singular : type.label;
+    final style = _titleStyle(context);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // Give the full name priority over the decorative icon.
+        final titleWidth = TextPainter.computeWidth(
+          text: TextSpan(text: label, style: style),
+          textDirection: Directionality.of(context),
+          textScaler: MediaQuery.textScalerOf(context),
+        );
+        return Row(
+          children: [
+            if (titleWidth + 25 <= constraints.maxWidth) ...[
+              Icon(icon, color: color, size: 19),
+              const Gap(6),
+            ],
+            Expanded(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: style,
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
 
   Widget _breakdown(BuildContext context, Map<String, int> counts) {
     final theme = Theme.of(context);
@@ -615,9 +676,13 @@ class _ResourceTile<T> extends StatelessWidget {
         const Gap(5),
         for (final state in states.take(states.length > 3 ? 2 : 3))
           Expanded(
-            child: InkWell(
-              onTap: () => onStatus(state),
-              child: line(state),
+            child: Semantics(
+              onLongPressHint: 'Filter by ${_label(state)}',
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onLongPress: () => onStatus(state),
+                child: line(state),
+              ),
             ),
           ),
         if (states.length > 3)
@@ -655,7 +720,6 @@ class _ResourceTile<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
     final radius = BorderRadius.circular(AppTokens.radiusLg);
     final counts = <String, int>{};
     var total = 0;
@@ -677,32 +741,17 @@ class _ResourceTile<T> extends StatelessWidget {
             onTap: onTap,
             borderRadius: radius,
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
               child: Column(
                 children: [
                   Row(
                     children: [
-                      Icon(icon, color: color, size: 19),
-                      const Gap(6),
-                      Expanded(
-                        child: Text(
-                          total == 1 ? type.singular : type.label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: -0.2,
-                          ),
-                        ),
-                      ),
+                      Expanded(child: _heading(context, total)),
                       const Gap(4),
                       if (asyncValue.hasValue)
                         AppAnimatedValue.text(
                           total.toString(),
-                          style: textTheme.titleLarge?.copyWith(
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: -0.5,
-                          ),
+                          style: _totalStyle(context),
                         ),
                     ],
                   ),

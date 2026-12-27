@@ -1,3 +1,4 @@
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -70,7 +71,7 @@ void main() {
   setUpAll(() => SharedPreferences.setMockInitialValues(<String, Object>{}));
 
   testWidgets(
-    'status opens only matching stacks, tile resets, search matches parents',
+    'long press filters, tapping a status resets, search matches parents',
     (tester) async {
       tester.view
         ..devicePixelRatio = 1
@@ -107,13 +108,13 @@ void main() {
       expect(find.text('Running'), findsOneWidget);
       expect(find.text('Deploying'), findsOneWidget);
       expect(find.text('Stopped'), findsOneWidget);
-      await tester.tap(find.text('Stopped'));
+      await tester.longPress(find.text('Stopped'));
       await tester.pumpAndSettle();
       expect(find.text('Database'), findsOneWidget);
       expect(find.text('Frontend'), findsNothing);
       router.pop();
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Stacks'));
+      await tester.tap(find.text('Stopped'));
       await tester.pumpAndSettle();
       expect(find.text('Frontend'), findsOneWidget);
       expect(find.text('Database'), findsOneWidget);
@@ -240,6 +241,15 @@ void main() {
             tester.getSize(find.byKey(ValueKey('resources_stat_$type'))).height,
         };
         expect(heights, hasLength(1));
+        final title = find.text('Deployments');
+        expect(
+          tester.widget<Text>(title).style!.fontSize,
+          greaterThanOrEqualTo(17),
+        );
+        expect(
+          tester.renderObject<RenderParagraph>(title).didExceedMaxLines,
+          isFalse,
+        );
         if (scale == 1) expect(heights.single, lessThanOrEqualTo(140));
         expect(find.text('Deploying'), findsOneWidget);
 
