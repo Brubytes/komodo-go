@@ -54,6 +54,17 @@ class ResourcesView extends ConsumerStatefulWidget {
 class _ResourcesViewState extends ConsumerState<ResourcesView> {
   final _search = TextEditingController();
   String _query = '';
+  bool _searchVisible = false;
+
+  void _toggleSearch() {
+    setState(() {
+      _searchVisible = !_searchVisible;
+      if (!_searchVisible) {
+        _search.clear();
+        _query = '';
+      }
+    });
+  }
 
   @override
   void dispose() {
@@ -291,7 +302,17 @@ class _ResourcesViewState extends ConsumerState<ResourcesView> {
     }
 
     return Scaffold(
-      appBar: const MainAppBar(title: 'Resources', icon: AppIcons.resources),
+      appBar: MainAppBar(
+        title: 'Resources',
+        icon: AppIcons.resources,
+        actions: [
+          IconButton(
+            tooltip: _searchVisible ? 'Close search' : 'Search resources',
+            icon: Icon(_searchVisible ? Icons.close : Icons.search),
+            onPressed: _toggleSearch,
+          ),
+        ],
+      ),
       body: ShellTabScrollToTop(
         branchIndex: 1,
         child: LayoutBuilder(
@@ -305,11 +326,6 @@ class _ResourcesViewState extends ConsumerState<ResourcesView> {
               >= 520 => 3,
               _ => 2,
             };
-            final quickStatsAspectRatio = switch (width) {
-              >= 700 => 1.2,
-              >= 520 => 1.55,
-              _ => 1.35,
-            };
             final gridSpacing = isTablet ? 12.0 : 8.0;
             final bottomInset = MediaQuery.paddingOf(context).bottom;
             final listPadding = isTablet
@@ -317,103 +333,57 @@ class _ResourcesViewState extends ConsumerState<ResourcesView> {
                 : EdgeInsets.fromLTRB(12, 12, 12, 20 + bottomInset);
             final maxGridWidth = width >= 1200 ? 1180.0 : double.infinity;
 
+            // One heading and three status rows, scaled together for accessibility.
+            final scaler = MediaQuery.textScalerOf(context);
+            final tileHeight =
+                48 + scaler.scale(22) * 1.25 + scaler.scale(13) * 4.65;
             var animIndex = 0;
-            // Rows of [quickStatsColumns] tiles; a short last row stretches its tiles
-            // to the full width so odd counts leave no empty slot.
-            Widget grid(List<Widget> tiles) => LayoutBuilder(
-              builder: (context, constraints) {
-                final tileWidth =
-                    (constraints.maxWidth -
-                        gridSpacing * (quickStatsColumns - 1)) /
-                    quickStatsColumns;
-                // Phones keep the ratio; wide tiles get a modest fixed minimum so
-                // they stay dense instead of stretching with the column width.
-                final tileHeight = isTablet
-                    ? 132.0
-                    : tileWidth / quickStatsAspectRatio;
-                final children = [
-                  for (final t in tiles)
-                    _intro.wrap(animIndex++, t, id: t.key ?? animIndex),
-                ];
-                return Column(
-                  children: [
-                    for (
-                      var i = 0;
-                      i < children.length;
-                      i += quickStatsColumns
-                    ) ...[
-                      if (i > 0) SizedBox(height: gridSpacing),
-                      // The height is only a minimum: a row grows to its
-                      // tallest tile so in-between widths and large text never
-                      // overflow.
-                      IntrinsicHeight(
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            for (
-                              var j = i;
-                              j < i + quickStatsColumns && j < children.length;
-                              j++
-                            ) ...[
-                              if (j > i) SizedBox(width: gridSpacing),
-                              Expanded(
-                                child: ConstrainedBox(
-                                  constraints: BoxConstraints(
-                                    minHeight: tileHeight,
-                                  ),
-                                  child: children[j],
-                                ),
-                              ),
-                            ],
-                          ],
+            List<Widget> rows(List<Widget> tiles) => [
+              for (var i = 0; i < tiles.length; i += quickStatsColumns) ...[
+                if (i > 0) Gap(gridSpacing),
+                SizedBox(
+                  height: tileHeight,
+                  child: Row(
+                    spacing: gridSpacing,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (final tile in tiles.skip(i).take(quickStatsColumns))
+                        Expanded(
+                          child: _intro.wrap(animIndex++, tile, id: tile.key),
                         ),
-                      ),
                     ],
-                  ],
-                );
-              },
-            );
+                  ),
+                ),
+              ],
+            ];
 
             final content = Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const _SectionHeader(title: 'Run'),
-                grid(runTiles),
+                ...rows(runTiles),
                 const Gap(20),
                 const _SectionHeader(title: 'Build & Automate'),
-                grid(buildTiles),
+                ...rows(buildTiles),
               ],
             );
 
-            return RefreshIndicator(
-              onRefresh: () => refreshProviders(ref, [
-                serversProvider.future,
-                swarmsProvider.future,
-                deploymentsProvider.future,
-                stacksProvider.future,
-                reposProvider.future,
-                syncsProvider.future,
-                buildsProvider.future,
-                proceduresProvider.future,
-                actionsProvider.future,
-                schedulesProvider.future,
-              ]),
-              child: ListView.builder(
-                keyboardDismissBehavior:
-                    ScrollViewKeyboardDismissBehavior.onDrag,
-                physics: const AlwaysScrollableScrollPhysics(),
-                padding: listPadding,
-                itemCount: _query.isEmpty || matches.isEmpty
-                    ? 2
-                    : matches.length + 1,
-                itemBuilder: (context, index) {
-                  final Widget child;
-                  if (index == 0) {
-                    child = Padding(
-                      padding: const EdgeInsets.only(bottom: 16),
+            return Column(
+              children: [
+                if (_searchVisible)
+                  ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: maxGridWidth),
+                    child: Padding(
+                      padding: EdgeInsets.fromLTRB(
+                        listPadding.left,
+                        12,
+                        listPadding.right,
+                        0,
+                      ),
                       child: TextField(
                         key: const ValueKey('resources_search'),
                         controller: _search,
+                        autofocus: true,
                         onChanged: (value) =>
                             setState(() => _query = value.trim().toLowerCase()),
                         decoration: InputDecoration(
@@ -431,30 +401,64 @@ class _ResourcesViewState extends ConsumerState<ResourcesView> {
                                 ),
                         ),
                       ),
-                    );
-                  } else if (_query.isEmpty) {
-                    child = content;
-                  } else if (matches.isEmpty) {
-                    child = const Center(child: Text('No matching resources'));
-                  } else {
-                    final result = matches[index - 1];
-                    final label = result.type.singular;
-                    child = ListTile(
-                      leading: Icon(result.type.icon, color: result.type.color),
-                      title: Text(result.name),
-                      subtitle: Text('$label · ${result.parent}'),
-                      trailing: const Icon(AppIcons.chevron),
-                      onTap: () => context.push(result.route),
-                    );
-                  }
-                  return Center(
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(maxWidth: maxGridWidth),
-                      child: child,
                     ),
-                  );
-                },
-              ),
+                  ),
+                Expanded(
+                  child: RefreshIndicator(
+                    onRefresh: () => refreshProviders(ref, [
+                      serversProvider.future,
+                      swarmsProvider.future,
+                      deploymentsProvider.future,
+                      stacksProvider.future,
+                      reposProvider.future,
+                      syncsProvider.future,
+                      buildsProvider.future,
+                      proceduresProvider.future,
+                      actionsProvider.future,
+                      schedulesProvider.future,
+                    ]),
+                    child: ListView.builder(
+                      keyboardDismissBehavior:
+                          ScrollViewKeyboardDismissBehavior.onDrag,
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: listPadding,
+                      key: ValueKey(_query.isEmpty),
+                      itemCount: _query.isEmpty || matches.isEmpty
+                          ? 1
+                          : matches.length,
+                      itemBuilder: (context, index) {
+                        final Widget child;
+                        if (_query.isEmpty) {
+                          child = content;
+                        } else if (matches.isEmpty) {
+                          child = const Center(
+                            child: Text('No matching resources'),
+                          );
+                        } else {
+                          final result = matches[index];
+                          final label = result.type.singular;
+                          child = ListTile(
+                            leading: Icon(
+                              result.type.icon,
+                              color: result.type.color,
+                            ),
+                            title: Text(result.name),
+                            subtitle: Text('$label · ${result.parent}'),
+                            trailing: const Icon(AppIcons.chevron),
+                            onTap: () => context.push(result.route),
+                          );
+                        }
+                        return Center(
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(maxWidth: maxGridWidth),
+                            child: child,
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ),
+              ],
             );
           },
         ),
@@ -520,55 +524,147 @@ class _ResourceTile<T> extends StatelessWidget {
   final ValueChanged<String> onStatus;
   final VoidCallback onTap;
 
-  Widget _statusChip(
-    ColorScheme scheme,
-    TextTheme textTheme,
-    String state,
-    int count,
-  ) {
-    final (background, foreground) = switch (state) {
-      'Not ok' ||
-      'Dead' ||
-      'Unhealthy' ||
-      'Failed' ||
-      'Error' ||
-      'Down' => (scheme.errorContainer, scheme.onErrorContainer),
-      'Running' ||
-      'Ok' ||
-      'Healthy' => (scheme.statusSuccessContainer, scheme.statusSuccess),
-      'Deploying' ||
-      'Building' ||
-      'Restarting' ||
-      'Pending' => (scheme.statusWarningContainer, scheme.statusWarning),
-      _ => (scheme.surfaceContainerHighest, scheme.onSurfaceVariant),
-    };
-    final label = switch ((type, state)) {
-      (ResourceType.servers, 'Ok') => 'online',
-      (ResourceType.servers, 'Not ok') => 'unreachable',
-      (_, 'Ok') => 'OK',
-      _ => state.toLowerCase(),
-    };
-    return ActionChip(
-      backgroundColor: background,
-      visualDensity: VisualDensity.compact,
-      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-      labelPadding: const EdgeInsets.symmetric(horizontal: 3),
-      label: Text(
-        '$count $label',
-        style: textTheme.labelMedium?.copyWith(
-          color: foreground,
-          fontWeight: FontWeight.w600,
+  // Keep the most actionable state visible even when the API returns
+  // healthy resources first.
+  int _priority(String state) => switch (state) {
+    'Not ok' || 'Dead' || 'Unhealthy' || 'Failed' || 'Error' || 'Down' => 0,
+    'Deploying' || 'Building' || 'Restarting' || 'Pending' => 1,
+    'Running' || 'Ok' || 'Healthy' => 3,
+    _ => 2,
+  };
+
+  String _label(String state) => switch ((type, state)) {
+    (ResourceType.servers, 'Ok') => 'Online',
+    (ResourceType.servers, 'Not ok') => 'Unreachable',
+    (_, 'Ok') => 'OK',
+    _ => state,
+  };
+
+  Color _tone(ColorScheme scheme, String state) => switch (_priority(state)) {
+    0 => scheme.error,
+    1 => scheme.statusWarning,
+    3 => scheme.statusSuccess,
+    _ => scheme.outline,
+  };
+
+  Widget _breakdown(BuildContext context, Map<String, int> counts) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final states = counts.keys.toList()
+      ..sort((a, b) {
+        final order = _priority(a).compareTo(_priority(b));
+        return order == 0 ? a.compareTo(b) : order;
+      });
+    if (states.isEmpty) {
+      return Align(
+        alignment: Alignment.centerLeft,
+        child: Text(
+          'None yet',
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: scheme.onSurfaceVariant,
+          ),
         ),
-      ),
-      onPressed: () => onStatus(state),
+      );
+    }
+
+    Widget line(String state) => Row(
+      children: [
+        Icon(Icons.circle, size: 7, color: _tone(scheme, state)),
+        const Gap(7),
+        Expanded(
+          child: Text(
+            _label(state),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              fontSize: 13,
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+        ),
+        const Gap(4),
+        Text(
+          '${counts[state]}',
+          style: theme.textTheme.labelLarge?.copyWith(
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ],
+    );
+
+    return Column(
+      children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(3),
+          child: SizedBox(
+            height: 4,
+            child: Row(
+              children: [
+                for (final state in states)
+                  Expanded(
+                    flex: counts[state]!,
+                    child: ColoredBox(
+                      color: _tone(scheme, state),
+                      child: const SizedBox.expand(),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        const Gap(5),
+        for (final state in states.take(states.length > 3 ? 2 : 3))
+          Expanded(
+            child: InkWell(
+              onTap: () => onStatus(state),
+              child: line(state),
+            ),
+          ),
+        if (states.length > 3)
+          Expanded(
+            child: PopupMenuButton<String>(
+              tooltip: 'All ${type.label.toLowerCase()} statuses',
+              onSelected: onStatus,
+              itemBuilder: (_) => [
+                for (final state in states)
+                  PopupMenuItem(
+                    value: state,
+                    child: Text('${counts[state]} ${_label(state)}'),
+                  ),
+              ],
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '+${states.length - 2} more',
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: scheme.primary,
+                      ),
+                    ),
+                  ),
+                  Icon(Icons.expand_more, size: 16, color: scheme.primary),
+                ],
+              ),
+            ),
+          )
+        else if (states.length < 3)
+          Spacer(flex: 3 - states.length),
+      ],
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
     final radius = BorderRadius.circular(AppTokens.radiusLg);
+    final counts = <String, int>{};
+    var total = 0;
+    for (final item in asyncValue.value ?? <T>[]) {
+      final state = statusOf(item);
+      if (state == null) continue;
+      counts[state] = (counts[state] ?? 0) + 1;
+      total++;
+    }
 
     return AppPressable(
       child: AppCardSurface(
@@ -581,97 +677,43 @@ class _ResourceTile<T> extends StatelessWidget {
             onTap: onTap,
             borderRadius: radius,
             child: Padding(
-              padding: const EdgeInsets.all(14),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
                     children: [
-                      Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: color.withValues(alpha: 0.1),
-                          borderRadius: BorderRadius.circular(10),
+                      Icon(icon, color: color, size: 19),
+                      const Gap(6),
+                      Expanded(
+                        child: Text(
+                          total == 1 ? type.singular : type.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: -0.2,
+                          ),
                         ),
-                        child: Icon(icon, color: color, size: 22),
                       ),
-                      const Spacer(),
-                      Icon(
-                        AppIcons.chevron,
-                        size: 20,
-                        color: scheme.onSurfaceVariant.withValues(alpha: 0.55),
-                      ),
+                      const Gap(4),
+                      if (asyncValue.hasValue)
+                        AppAnimatedValue.text(
+                          total.toString(),
+                          style: textTheme.titleLarge?.copyWith(
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -0.5,
+                          ),
+                        ),
                     ],
                   ),
-                  const Gap(8),
-                  asyncValue.whenStale(
-                    data: (items) {
-                      final counts = <String, int>{};
-                      var total = 0;
-                      for (final item in items) {
-                        final state = statusOf(item);
-                        if (state == null) continue;
-                        counts[state] = (counts[state] ?? 0) + 1;
-                        total++;
-                      }
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.end,
-                            children: [
-                              AppAnimatedValue.text(
-                                total.toString(),
-                                style: textTheme.headlineMedium?.copyWith(
-                                  fontWeight: FontWeight.w900,
-                                  letterSpacing: -0.5,
-                                ),
-                              ),
-                              const Gap(8),
-                              Expanded(
-                                child: Padding(
-                                  padding: const EdgeInsets.only(bottom: 3),
-                                  child: Text(
-                                    total == 1 ? type.singular : type.label,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: textTheme.titleMedium?.copyWith(
-                                      fontWeight: FontWeight.w700,
-                                      color: scheme.onSurfaceVariant,
-                                      letterSpacing: -0.1,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const Gap(2),
-                          if (counts.isEmpty)
-                            const Text('None yet')
-                          else
-                            Wrap(
-                              spacing: 6,
-                              runSpacing: 4,
-                              children: [
-                                for (final entry in counts.entries)
-                                  _statusChip(
-                                    scheme,
-                                    textTheme,
-                                    entry.key,
-                                    entry.value,
-                                  ),
-                              ],
-                            ),
-                        ],
-                      );
-                    },
-                    loading: () => const SizedBox(
-                      height: 48,
-                      child: Center(child: AppInlineSkeleton(size: 20)),
-                    ),
-                    error: (_, _) => const SizedBox(
-                      height: 48,
-                      child: Center(child: Icon(AppIcons.formError)),
+                  const Gap(7),
+                  Expanded(
+                    child: asyncValue.whenStale(
+                      data: (_) => _breakdown(context, counts),
+                      loading: () =>
+                          const Center(child: AppInlineSkeleton(size: 20)),
+                      error: (_, _) =>
+                          const Center(child: Icon(AppIcons.formError)),
                     ),
                   ),
                 ],

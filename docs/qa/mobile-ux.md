@@ -92,3 +92,9 @@ The first toolbar button beside Sort switches between Compact and Detailed. Comp
 Verified both layouts against the local Core inventory and the running demo containers. Detailed survived a simulator app relaunch. All 42 focused tests passed.
 
 <img src="mobile-ux/compact.webp" width="46%" alt="Compact container rows"> <img src="mobile-ux/detailed.webp" width="46%" alt="Detailed container cards">
+
+## Resources after TestFlight build 17 · Demo
+
+The [Resources grid in light mode](mobile-ux/resources-light.webp) and dark mode uses equal-height cards. Each heading pairs the resource name with its total. The bar shows the distribution across states. Up to three status rows are visible. For four or more states, the first two remain visible and a menu gives access to every state. Tapping Stopped opened the [filtered stack list](mobile-ux/resources-status.webp). The search icon opens and focuses the field even when scrolled down. Closing search clears the query and restores the grid. Verified in dark mode on iPhone 17 and with widget tests at eight widths and two text scales.
+
+<img src="mobile-ux/resources-grid.webp" width="46%" alt="Equal-height resource cards with search closed"> <img src="mobile-ux/resources-search.webp" width="46%" alt="Search results for edge">
