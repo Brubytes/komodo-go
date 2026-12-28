@@ -67,4 +67,35 @@ void main() {
     await settle();
     expect(find.byType(HomeView), findsOneWidget);
   });
+
+  testWidgets('a server that answers at once does not break the switch', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final auth = _Auth();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [authProvider.overrideWith(() => auth)],
+        child: const KomodoApp(),
+      ),
+    );
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+
+    // The answer arrives within a few frames, so the old shell must already be
+    // gone when the new one is built.
+    for (final frames in [0, 1, 2, 5]) {
+      auth.auth = const AuthState.loading();
+      for (var i = 0; i < frames; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      auth.auth = _authenticated;
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(tester.takeException(), isNull, reason: '$frames frames');
+      }
+      expect(find.byType(HomeView), findsOneWidget);
+    }
+  });
 }

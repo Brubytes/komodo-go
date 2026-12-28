@@ -74,6 +74,12 @@ part 'app_router.g.dart';
 Page<void> _noTransitionTabPage(Widget child) =>
     NoTransitionPage<void>(child: child);
 
+/// Splash, login and shell replace each other without a transition. The shell
+/// holds the branch navigators under global keys, so an old shell that is still
+/// animating out while the new one is built breaks the widget tree.
+Page<void> _rootPage(GoRouterState state, Widget child) =>
+    NoTransitionPage<void>(key: state.pageKey, child: child);
+
 Page<void> _appStackPage(
   GoRouterState state,
   Widget child, {
@@ -310,21 +316,25 @@ GoRouter appRouter(Ref ref) {
       // Startup splash while auth state is being restored/validated
       GoRoute(
         path: AppRoutes.splash,
-        builder: (context, state) =>
-            const VerticalBarSafeArea(child: AuthLoadingView()),
+        pageBuilder: (context, state) => _rootPage(
+          state,
+          const VerticalBarSafeArea(child: AuthLoadingView()),
+        ),
       ),
 
       // Login
       GoRoute(
         path: AppRoutes.login,
-        builder: (context, state) =>
-            const VerticalBarSafeArea(child: LoginView()),
+        pageBuilder: (context, state) => _rootPage(
+          state,
+          const VerticalBarSafeArea(child: LoginView()),
+        ),
       ),
 
       // Bottom navigation with stateful branch navigators.
       StatefulShellRoute.indexedStack(
-        builder: (context, state, navigationShell) =>
-            MainShell(navigationShell: navigationShell),
+        pageBuilder: (context, state, navigationShell) =>
+            _rootPage(state, MainShell(navigationShell: navigationShell)),
         branches: [
           StatefulShellBranch(
             observers: [appShellBranchObservers[0]],
