@@ -2,10 +2,21 @@ import 'package:dio/dio.dart';
 
 /// Exception thrown when an API request fails.
 class ApiException implements Exception {
-  const ApiException({required this.message, this.statusCode, this.trace});
+  const ApiException({
+    required this.message,
+    this.statusCode,
+    this.trace,
+    this.isTransient = false,
+  });
 
   /// Creates an [ApiException] from a [DioException].
-  factory ApiException.fromDioException(DioException error) {
+  ///
+  /// [isRetryable] marks requests that are safe to send twice (reads). Only
+  /// those can become [isTransient].
+  factory ApiException.fromDioException(
+    DioException error, {
+    bool isRetryable = false,
+  }) {
     final response = error.response;
     final proxyRedirectMessage = _proxyRedirectMessage(response);
     if (proxyRedirectMessage != null) {
@@ -34,8 +45,12 @@ class ApiException implements Exception {
       DioExceptionType.receiveTimeout => const ApiException(
         message: 'Connection timed out',
       ),
-      DioExceptionType.connectionError => const ApiException(
+      DioExceptionType.connectionError => ApiException(
         message: 'Could not connect to server',
+        isTransient: isRetryable,
+      ),
+      DioExceptionType.badCertificate => const ApiException(
+        message: _untrustedCertificateMessage,
       ),
       DioExceptionType.badResponse => ApiException(
         message: _fallbackBadResponseMessage(error),
@@ -44,13 +59,22 @@ class ApiException implements Exception {
       DioExceptionType.cancel => const ApiException(
         message: 'Request cancelled',
       ),
-      _ => ApiException(message: error.message ?? 'Unknown network error'),
+      _ => ApiException(
+        message:
+            _tlsMessage(error.error) ??
+            error.message ??
+            'Unknown network error',
+      ),
     };
   }
 
   final String message;
   final int? statusCode;
   final String? trace;
+
+  /// A read that never reached the server and may be repeated. Timeouts are
+  /// not included: repeating them doubles an already long wait.
+  final bool isTransient;
 
   bool get isUnauthorized => statusCode == 401;
   bool get isForbidden => statusCode == 403;
@@ -59,6 +83,24 @@ class ApiException implements Exception {
 
   @override
   String toString() => 'ApiException: $message (status: $statusCode)';
+
+  static const _untrustedCertificateMessage =
+      "This device does not trust the server's certificate. Use a certificate "
+      'from a trusted authority, or an http:// address on a private network.';
+
+  /// Explains a failed TLS handshake. Matched by text because `dart:io` types
+  /// are not available on every platform.
+  static String? _tlsMessage(Object? error) {
+    final text = error?.toString() ?? '';
+    if (text.contains('CERTIFICATE_VERIFY_FAILED')) {
+      return _untrustedCertificateMessage;
+    }
+    if (text.contains('HandshakeException') || text.contains('TlsException')) {
+      return 'Could not establish a secure connection. If the server does not '
+          'use HTTPS, start its address with http://.';
+    }
+    return null;
+  }
 
   static String? _proxyRedirectMessage(Response<dynamic>? response) {
     final statusCode = response?.statusCode;
@@ -97,17 +139,6 @@ class ApiException implements Exception {
     final statusCode = response?.statusCode;
     final statusMessage = response?.statusMessage?.trim();
 
-    final dioMessage = error.message?.trim();
-    if (dioMessage != null && dioMessage.isNotEmpty) {
-      final isOnlyReasonPhrase =
-          statusMessage != null &&
-          statusMessage.isNotEmpty &&
-          dioMessage.toLowerCase() == statusMessage.toLowerCase();
-      if (!isOnlyReasonPhrase) {
-        return dioMessage;
-      }
-    }
-
     if (statusCode != null) {
       final base = statusMessage != null && statusMessage.isNotEmpty
           ? 'HTTP $statusCode $statusMessage'
@@ -123,8 +154,13 @@ class ApiException implements Exception {
       return statusMessage;
     }
 
+    final dioMessage = error.message?.trim();
+    if (dioMessage != null && dioMessage.isNotEmpty) return dioMessage;
+
     return 'Request failed';
   }
+
+  static const _maxMessageLength = 500;
 
   static String? _extractServerMessage(Object? responseData) {
     if (responseData == null) {
@@ -133,7 +169,11 @@ class ApiException implements Exception {
 
     if (responseData is String) {
       final value = responseData.trim();
-      return value.isEmpty ? null : value;
+      // Proxies answer with HTML pages; the HTTP status says more than those.
+      if (value.isEmpty || value.startsWith('<')) return null;
+      return value.length > _maxMessageLength
+          ? '${value.substring(0, _maxMessageLength)}…'
+          : value;
     }
 
     if (responseData is Map) {

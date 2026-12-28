@@ -35,7 +35,8 @@ class KomodoApiClient {
   Future<dynamic> auth(RpcRequest<dynamic> request) => _post('/auth', request);
 
   /// Sends a request to the read module.
-  Future<dynamic> read(RpcRequest<dynamic> request) => _post('/read', request);
+  Future<dynamic> read(RpcRequest<dynamic> request) =>
+      _post('/read', request, isRetryable: true);
 
   /// Sends a request to the write module.
   Future<dynamic> write(RpcRequest<dynamic> request) =>
@@ -57,12 +58,16 @@ class KomodoApiClient {
     return result;
   }
 
-  Future<dynamic> _post(String path, RpcRequest<dynamic> request) async {
+  Future<dynamic> _post(
+    String path,
+    RpcRequest<dynamic> request, {
+    bool isRetryable = false,
+  }) async {
     try {
       final response = await _dio.post<dynamic>(path, data: request.toJson());
       return response.data;
     } on DioException catch (e) {
-      throw ApiException.fromDioException(e);
+      throw ApiException.fromDioException(e, isRetryable: isRetryable);
     }
   }
 }

@@ -25,7 +25,9 @@ T unwrapOrThrow<T>(Either<Failure, T> result) {
 /// Retry policy for the root `ProviderScope`.
 ///
 /// A transient network failure is retried once after a short delay;
-/// everything else surfaces immediately. Riverpod's retry callback does not
+/// everything else surfaces immediately. Only reads produce a
+/// [NetworkFailure] (see `ApiException.isTransient`), so a write or execute is
+/// never sent twice. Riverpod's retry callback does not
 /// say whether the provider already holds a value (poll/refresh), so the
 /// budget is kept at one: polling providers already retry on their next tick,
 /// and repeated retries against an unreachable server multiply requests.

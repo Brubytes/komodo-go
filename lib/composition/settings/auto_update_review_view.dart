@@ -280,14 +280,18 @@ class _AutoUpdateReviewViewState extends ConsumerState<AutoUpdateReviewView> {
       (value) => failure ??= value,
       (items) => candidates.addAll(
         items.map((item) {
-          final count = item.info.services
-              .where((service) => service.updateAvailable)
-              .length;
+          final services = [
+            for (final service in item.info.services)
+              if (service.updateAvailable) service.service,
+          ];
+          final count = services.length;
           return _UpdateCandidate(
             id: item.id,
             name: item.name,
             kind: _CandidateKind.stack,
             summary: '$count service image${count == 1 ? '' : 's'} available',
+            // Swarm stacks can only be deployed as a whole.
+            services: item.info.swarmId.isEmpty ? services : const [],
           );
         }),
       ),
@@ -300,16 +304,18 @@ class _AutoUpdateReviewViewState extends ConsumerState<AutoUpdateReviewView> {
       });
       return;
     }
+    // Preselect only candidates that are new, so a reload keeps the choices
+    // the user already made.
+    final knownKeys = {for (final candidate in _candidates) candidate.key};
+    final keys = {for (final candidate in candidates) candidate.key};
     setState(() {
       _loading = false;
       _loaded = failure == null;
       _error = failure?.displayMessage;
       _candidates = candidates;
       _selected
-        ..removeWhere(
-          (key) => !candidates.any((candidate) => candidate.key == key),
-        )
-        ..addAll(candidates.map((candidate) => candidate.key));
+        ..retainAll(keys)
+        ..addAll(keys.difference(knownKeys));
     });
   }
 
@@ -343,8 +349,14 @@ class _AutoUpdateReviewViewState extends ConsumerState<AutoUpdateReviewView> {
     var succeeded = 0;
     for (final candidate in _candidates) {
       if (!_selected.contains(candidate.key)) continue;
+      // DeployStackIfChanged only compares compose files, so it skips stacks
+      // whose images changed. Deploy the outdated services like Core's own
+      // auto update does.
       final result = candidate.kind == _CandidateKind.stack
-          ? await stacks.deployStackIfChanged(candidate.id)
+          ? await stacks.deployStack(
+              candidate.id,
+              services: candidate.services,
+            )
           : await deployments.deploy(candidate.id);
       if (result.isRight()) succeeded++;
     }
@@ -384,12 +396,16 @@ class _UpdateCandidate {
     required this.name,
     required this.kind,
     required this.summary,
+    this.services = const [],
   });
 
   final String id;
   final String name;
   final _CandidateKind kind;
   final String summary;
+
+  /// Stack services to deploy; empty deploys the whole stack.
+  final List<String> services;
 
   String get key => '${kind.name}:$id';
   IconData get icon => switch (kind) {

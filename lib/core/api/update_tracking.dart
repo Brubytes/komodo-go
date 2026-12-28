@@ -34,7 +34,11 @@ bool isUpdateFinished(Map<dynamic, dynamic> update) {
 }
 
 /// Polls `GetUpdate` until the update with [updateId] reaches a terminal
-/// status. Returns the final update, or `null` when [timeout] elapses first.
+/// status. Returns the final update, or `null` when its result is unknown:
+/// [timeout] elapsed first, or the server refuses to return the update.
+///
+/// A failed poll says nothing about the operation itself, so transient errors
+/// are retried on the next poll instead of being reported as its result.
 Future<Map<String, dynamic>?> waitForUpdateCompletion(
   KomodoApiClient client,
   String updateId, {
@@ -43,11 +47,15 @@ Future<Map<String, dynamic>?> waitForUpdateCompletion(
 }) async {
   final stopwatch = Stopwatch()..start();
   while (true) {
-    final response = await client.read(
-      RpcRequest(type: 'GetUpdate', params: {'id': updateId}),
-    );
-    if (response is Map && isUpdateFinished(response)) {
-      return Map<String, dynamic>.from(response);
+    try {
+      final response = await client.read(
+        RpcRequest(type: 'GetUpdate', params: {'id': updateId}),
+      );
+      if (response is Map && isUpdateFinished(response)) {
+        return Map<String, dynamic>.from(response);
+      }
+    } on ApiException catch (e) {
+      if (e.isUnauthorized || e.isForbidden || e.isNotFound) return null;
     }
     if (stopwatch.elapsed + pollInterval > timeout) return null;
     await Future<void>.delayed(pollInterval);
