@@ -1,4 +1,5 @@
 import 'package:fpdart/fpdart.dart';
+import 'package:komodo_go/core/api/update_tracking.dart';
 import 'package:komodo_go/core/error/failures.dart';
 import 'package:komodo_go/core/error/provider_error.dart';
 import 'package:komodo_go/features/swarms/data/models/swarm.dart';
@@ -100,7 +101,8 @@ class SwarmActions extends _$SwarmActions {
   @override
   AsyncValue<void> build() => const AsyncValue.data(null);
 
-  Future<bool> updateNodeAvailability({
+  /// Each action returns `null` when it failed; the state holds the error.
+  Future<UpdateOutcome?> updateNodeAvailability({
     required String swarmId,
     required String node,
     required String availability,
@@ -118,7 +120,7 @@ class SwarmActions extends _$SwarmActions {
     },
   );
 
-  Future<bool> removeService({
+  Future<UpdateOutcome?> removeService({
     required String swarmId,
     required String service,
   }) => _run(
@@ -130,7 +132,7 @@ class SwarmActions extends _$SwarmActions {
     },
   );
 
-  Future<bool> createConfig({
+  Future<UpdateOutcome?> createConfig({
     required String swarmId,
     required String name,
     required String data,
@@ -139,13 +141,15 @@ class SwarmActions extends _$SwarmActions {
     onSuccess: () => ref.invalidate(swarmConfigsProvider(swarmId)),
   );
 
-  Future<bool> removeConfig({required String swarmId, required String name}) =>
-      _run(
-        (repo) => repo.removeConfigs(swarmIdOrName: swarmId, configs: [name]),
-        onSuccess: () => ref.invalidate(swarmConfigsProvider(swarmId)),
-      );
+  Future<UpdateOutcome?> removeConfig({
+    required String swarmId,
+    required String name,
+  }) => _run(
+    (repo) => repo.removeConfigs(swarmIdOrName: swarmId, configs: [name]),
+    onSuccess: () => ref.invalidate(swarmConfigsProvider(swarmId)),
+  );
 
-  Future<bool> createSecret({
+  Future<UpdateOutcome?> createSecret({
     required String swarmId,
     required String name,
     required String data,
@@ -154,38 +158,41 @@ class SwarmActions extends _$SwarmActions {
     onSuccess: () => ref.invalidate(swarmSecretsProvider(swarmId)),
   );
 
-  Future<bool> removeSecret({required String swarmId, required String name}) =>
-      _run(
-        (repo) => repo.removeSecrets(swarmIdOrName: swarmId, secrets: [name]),
-        onSuccess: () => ref.invalidate(swarmSecretsProvider(swarmId)),
-      );
+  Future<UpdateOutcome?> removeSecret({
+    required String swarmId,
+    required String name,
+  }) => _run(
+    (repo) => repo.removeSecrets(swarmIdOrName: swarmId, secrets: [name]),
+    onSuccess: () => ref.invalidate(swarmSecretsProvider(swarmId)),
+  );
 
-  Future<bool> _run(
-    Future<Either<Failure, void>> Function(SwarmRepository repo) request, {
+  Future<UpdateOutcome?> _run(
+    Future<Either<Failure, UpdateOutcome>> Function(SwarmRepository repo)
+    request, {
     void Function()? onSuccess,
   }) async {
     final repository = ref.read(swarmRepositoryProvider);
     if (repository == null) {
       state = AsyncValue.error('Not authenticated', StackTrace.current);
-      return false;
+      return null;
     }
     state = const AsyncValue.loading();
     final result = await request(repository);
-    if (!ref.mounted) return false;
+    if (!ref.mounted) return null;
     return result.fold(
       (failure) {
         state = AsyncValue.error(failure.displayMessage, StackTrace.current);
         ref.recordReviewOutcome(succeeded: false, positive: true);
-        return false;
+        return null;
       },
-      (_) {
+      (outcome) {
         state = const AsyncValue.data(null);
         onSuccess?.call();
         ref
           ..invalidate(swarmsProvider)
           ..markResourceActivity()
           ..recordReviewOutcome(succeeded: true, positive: true);
-        return true;
+        return outcome;
       },
     );
   }

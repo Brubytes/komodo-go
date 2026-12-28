@@ -6,6 +6,7 @@ import 'package:gap/gap.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:komodo_go/composition/resources/resource_tag_options_provider.dart';
+import 'package:komodo_go/core/api/update_tracking.dart';
 import 'package:komodo_go/core/router/app_router.dart';
 import 'package:komodo_go/core/router/resource_routes.dart';
 import 'package:komodo_go/core/theme/app_tokens.dart';
@@ -516,7 +517,7 @@ class _SwarmDetailViewState extends ConsumerState<SwarmDetailView> {
       destructive: availability == 'drain',
     );
     if (!confirmed || !mounted) return;
-    final ok = await ref
+    final outcome = await ref
         .read(swarmActionsProvider.notifier)
         .updateNodeAvailability(
           swarmId: widget.swarmId,
@@ -525,7 +526,7 @@ class _SwarmDetailViewState extends ConsumerState<SwarmDetailView> {
         );
     if (!mounted) return;
     _feedback(
-      ok,
+      outcome,
       'Updated "${node.displayName}" to $availability',
       'Failed to update node',
     );
@@ -538,7 +539,7 @@ class _SwarmDetailViewState extends ConsumerState<SwarmDetailView> {
       builder: (_) => _CreateSwarmValueDialog(isSecret: isSecret),
     );
     if (result == null || !mounted) return;
-    final ok = isSecret
+    final outcome = isSecret
         ? await ref
               .read(swarmActionsProvider.notifier)
               .createSecret(
@@ -555,7 +556,7 @@ class _SwarmDetailViewState extends ConsumerState<SwarmDetailView> {
               );
     if (!mounted) return;
     _feedback(
-      ok,
+      outcome,
       'Created ${isSecret ? 'secret' : 'config'} "${result.name}"',
       'Failed to create ${isSecret ? 'secret' : 'config'}',
     );
@@ -569,11 +570,11 @@ class _SwarmDetailViewState extends ConsumerState<SwarmDetailView> {
       confirmLabel: 'Remove',
     );
     if (!confirmed || !mounted) return;
-    final ok = await ref
+    final outcome = await ref
         .read(swarmActionsProvider.notifier)
         .removeConfig(swarmId: widget.swarmId, name: name);
     if (!mounted) return;
-    _feedback(ok, 'Removed config "$name"', 'Failed to remove config');
+    _feedback(outcome, 'Removed config "$name"', 'Failed to remove config');
   }
 
   Future<void> _removeSecret(String name) async {
@@ -584,11 +585,11 @@ class _SwarmDetailViewState extends ConsumerState<SwarmDetailView> {
       confirmLabel: 'Remove',
     );
     if (!confirmed || !mounted) return;
-    final ok = await ref
+    final outcome = await ref
         .read(swarmActionsProvider.notifier)
         .removeSecret(swarmId: widget.swarmId, name: name);
     if (!mounted) return;
-    _feedback(ok, 'Removed secret "$name"', 'Failed to remove secret');
+    _feedback(outcome, 'Removed secret "$name"', 'Failed to remove secret');
   }
 
   void _openServiceSheet(SwarmServiceItem service) {
@@ -611,12 +612,12 @@ class _SwarmDetailViewState extends ConsumerState<SwarmDetailView> {
             confirmLabel: 'Remove',
           );
           if (!confirmed || !mounted) return;
-          final ok = await ref
+          final outcome = await ref
               .read(swarmActionsProvider.notifier)
               .removeService(swarmId: widget.swarmId, service: service.name);
           if (!mounted) return;
           _feedback(
-            ok,
+            outcome,
             'Removed service "${service.name}"',
             'Failed to remove service',
           );
@@ -625,9 +626,16 @@ class _SwarmDetailViewState extends ConsumerState<SwarmDetailView> {
     );
   }
 
-  void _feedback(bool ok, String success, String fallbackError) {
-    if (ok) {
-      AppSnackBar.show(context, success, tone: AppSnackBarTone.success);
+  void _feedback(UpdateOutcome? outcome, String success, String fallbackError) {
+    if (outcome != null) {
+      final completed = outcome == UpdateOutcome.completed;
+      AppSnackBar.show(
+        context,
+        completed
+            ? success
+            : 'Still running on the server. Check updates for the result.',
+        tone: completed ? AppSnackBarTone.success : AppSnackBarTone.neutral,
+      );
       return;
     }
     final err = ref.read(swarmActionsProvider).asError?.error;

@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
 import 'package:komodo_go/core/api/api_client.dart';
 import 'package:komodo_go/core/api/komodo_api_capabilities.dart';
+import 'package:komodo_go/core/api/update_tracking.dart';
 import 'package:komodo_go/core/error/failures.dart';
 import 'package:komodo_go/features/swarms/data/models/swarm.dart';
 import 'package:komodo_go/features/swarms/data/repositories/swarm_repository.dart';
@@ -153,5 +154,53 @@ void main() {
         ]);
       },
     );
+  });
+
+  group('SwarmRepository operations', () {
+    late _MockApiClient client;
+    late SwarmRepository repository;
+
+    setUp(() {
+      client = _MockApiClient();
+      repository = SwarmRepository(
+        client,
+        updateWaitTimeout: const Duration(milliseconds: 5),
+        updatePollInterval: const Duration(milliseconds: 1),
+      );
+      when(() => client.execute(any())).thenAnswer(
+        (_) async => {'id': 'u1', 'status': 'InProgress', 'success': false},
+      );
+    });
+
+    Future<Either<Failure, UpdateOutcome>> remove() =>
+        repository.removeServices(swarmIdOrName: 'sw-1', services: ['web']);
+
+    test('reports an operation that fails while running', () async {
+      when(() => client.read(any())).thenAnswer(
+        (_) async => {
+          'id': 'u1',
+          'status': 'Complete',
+          'success': false,
+          'logs': [
+            {'success': false, 'stderr': 'service is in use'},
+          ],
+        },
+      );
+
+      final failure = (await remove()).fold((f) => f, (_) => null);
+      expect(failure?.displayMessage, contains('service is in use'));
+    });
+
+    test('reports success only when the update finished', () async {
+      when(() => client.read(any())).thenAnswer(
+        (_) async => {'id': 'u1', 'status': 'Complete', 'success': true},
+      );
+      expect(_right(await remove()), UpdateOutcome.completed);
+
+      when(() => client.read(any())).thenAnswer(
+        (_) async => {'id': 'u1', 'status': 'InProgress'},
+      );
+      expect(_right(await remove()), UpdateOutcome.started);
+    });
   });
 }
