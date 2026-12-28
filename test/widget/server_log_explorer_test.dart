@@ -467,11 +467,14 @@ void main() {
     testWidgets('shows a tapped line in full with a short timestamp', (
       tester,
     ) async {
+      final local = DateTime.utc(2026, 10, 10, 9, 41, 19).toLocal();
+      final date = local.toIso8601String().substring(0, 10);
+      final time = local.toIso8601String().substring(11, 19);
       await pumpViewer(tester);
-      expect(find.text('09:41:19'), findsOneWidget);
+      expect(find.text(time), findsOneWidget);
       await tester.tap(find.textContaining('line 79', findRichText: true));
       await tester.pumpAndSettle();
-      expect(find.text('2026-10-10 09:41:19'), findsOneWidget);
+      expect(find.text('$date $time'), findsOneWidget);
       expect(
         find.descendant(
           of: find.byType(BottomSheet),
