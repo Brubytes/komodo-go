@@ -43,24 +43,32 @@ class _VariablesViewState extends ConsumerState<VariablesView> {
         onPressed: actionsState.isLoading
             ? null
             : () async {
-                final result = await VariableEditorSheet.show(context);
-                if (result == null) return;
-                if (!context.mounted) return;
+                final result = await VariableEditorSheet.show(
+                  context,
 
-                final ok = await ref
-                    .read(variableActionsProvider.notifier)
-                    .create(
-                      name: result.name,
-                      value: result.value,
-                      description: result.description,
-                      isSecret: result.isSecret,
-                    );
-
-                if (!context.mounted) return;
+                  onSubmit: (result) async {
+                    final ok = await ref
+                        .read(variableActionsProvider.notifier)
+                        .create(
+                          name: result.name,
+                          value: result.value,
+                          description: result.description,
+                          isSecret: result.isSecret,
+                        );
+                    if (ok) return null;
+                    return ref
+                            .read(variableActionsProvider)
+                            .asError
+                            ?.error
+                            .toString() ??
+                        'Failed to create variable';
+                  },
+                );
+                if (result == null || !context.mounted) return;
                 AppSnackBar.show(
                   context,
-                  ok ? 'Variable created' : 'Failed to create variable',
-                  tone: ok ? AppSnackBarTone.success : AppSnackBarTone.error,
+                  'Variable created',
+                  tone: AppSnackBarTone.success,
                 );
               },
         icon: const Icon(AppIcons.add),
@@ -96,26 +104,29 @@ class _VariablesViewState extends ConsumerState<VariablesView> {
                         final result = await VariableEditorSheet.show(
                           context,
                           initial: variable,
+                          onSubmit: (result) async {
+                            final ok = await ref
+                                .read(variableActionsProvider.notifier)
+                                .update(
+                                  original: variable,
+                                  value: result.value,
+                                  description: result.description,
+                                  isSecret: result.isSecret,
+                                );
+                            if (ok) return null;
+                            return ref
+                                    .read(variableActionsProvider)
+                                    .asError
+                                    ?.error
+                                    .toString() ??
+                                'Failed to update variable';
+                          },
                         );
-                        if (result == null) return;
-                        if (!context.mounted) return;
-
-                        final ok = await ref
-                            .read(variableActionsProvider.notifier)
-                            .update(
-                              original: variable,
-                              value: result.value,
-                              description: result.description,
-                              isSecret: result.isSecret,
-                            );
-
-                        if (!context.mounted) return;
+                        if (result == null || !context.mounted) return;
                         AppSnackBar.show(
                           context,
-                          ok ? 'Variable updated' : 'Failed to update variable',
-                          tone: ok
-                              ? AppSnackBarTone.success
-                              : AppSnackBarTone.error,
+                          'Variable updated',
+                          tone: AppSnackBarTone.success,
                         );
                       },
                       onDelete: () async {

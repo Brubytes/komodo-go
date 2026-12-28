@@ -841,7 +841,7 @@ void main() {
         await tester.pumpAndSettle();
 
         await tester.enterText(
-          find.widgetWithText(TextFormField, 'Resource paths (one per line)'),
+          find.widgetWithText(TextField, 'Resource paths (one per line)'),
           'env/prod/stacks.toml\nenv/prod/repos.toml',
         );
         await tester.pump();

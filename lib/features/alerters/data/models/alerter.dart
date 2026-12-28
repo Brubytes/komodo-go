@@ -204,7 +204,7 @@ sealed class AlerterMaintenanceWindow with _$AlerterMaintenanceWindow {
       hour: _readInt(map['hour']) ?? 0,
       minute: _readInt(map['minute']) ?? 0,
       durationMinutes: _readInt(map['duration_minutes']) ?? 60,
-      timezone: (map['timezone'] ?? 'UTC').toString(),
+      timezone: (map['timezone'] ?? '').toString(),
       enabled: _toBool(map['enabled']) ?? true,
     );
   }

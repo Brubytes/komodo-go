@@ -3,6 +3,7 @@ import 'package:komodo_go/composition/resources/resource_tag_options_provider.da
 import 'package:komodo_go/core/router/app_router.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
 import 'package:komodo_go/core/ui/app_snack_bar.dart';
+import 'package:komodo_go/core/widgets/dialogs/confirm_destructive_dialog.dart';
 import 'package:komodo_go/core/widgets/layout/list_detail_layout.dart';
 import 'package:komodo_go/core/widgets/resource_list/resource_list_view.dart';
 import 'package:komodo_go/features/syncs/data/models/sync.dart';
@@ -50,6 +51,7 @@ final _syncsListConfig = ResourceListConfig<ResourceSyncListItem>(
     item.name,
     item.info.repo,
     item.info.branch,
+    item.info.linkedRepoName,
     item.info.linkedRepo,
     item.info.gitProvider,
     item.info.resourcePath.join(' '),
@@ -67,17 +69,28 @@ final _syncsListConfig = ResourceListConfig<ResourceSyncListItem>(
     onTap: () => context.openDetail(
       '${AppRoutes.syncs}/${item.id}?name=${Uri.encodeComponent(item.name)}',
     ),
-    onRun: () => _runSync(context, ref, item.id),
+    onRun: () => _runSync(context, ref, item),
   ),
 );
 
 Future<void> _runSync(
   BuildContext context,
   WidgetRef ref,
-  String syncId,
+  ResourceSyncListItem sync,
 ) async {
+  final confirmed = await confirmDestructive(
+    context,
+    title: 'Execute ${sync.name}?',
+    message:
+        'All pending changes will be applied, including deletions. '
+        'Open the sync to review them first.',
+    confirmLabel: 'Execute',
+    destructive: false,
+  );
+  if (!confirmed || !context.mounted) return;
+
   final actions = ref.read(syncActionsProvider.notifier);
-  final success = await actions.run(syncId);
+  final success = await actions.run(sync.id);
 
   if (context.mounted) {
     AppSnackBar.show(

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:fpdart/fpdart.dart' show Either;
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -7,6 +8,7 @@ import 'package:komodo_go/core/theme/app_tokens.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
 import 'package:komodo_go/core/ui/app_motion.dart';
 import 'package:komodo_go/core/ui/app_snack_bar.dart';
+import 'package:komodo_go/core/widgets/detail/detail_unsaved_changes.dart';
 import 'package:komodo_go/core/widgets/empty_state_view.dart';
 import 'package:komodo_go/core/widgets/loading/app_skeleton.dart';
 import 'package:komodo_go/core/widgets/menus/komodo_popup_menu.dart';
@@ -193,7 +195,9 @@ class _ResourceAdvancedMenuButtonState
     );
     if (!success || !mounted) return;
     widget.onMutated();
-    Navigator.of(context).maybePop();
+    // pop, not maybePop: unsaved edits of a deleted resource don't matter.
+    final navigator = Navigator.of(context);
+    if (navigator.canPop()) navigator.pop();
   }
 
   Future<bool> _runMutation(
@@ -270,7 +274,7 @@ class _ResourceMetadataEditorSheetState
     super.initState();
     _descriptionController = TextEditingController(
       text: widget.metadata.description,
-    );
+    )..addListener(() => setState(() {}));
     _selectedTags = widget.metadata.tags.toSet();
     _template = widget.metadata.template;
   }
@@ -281,122 +285,133 @@ class _ResourceMetadataEditorSheetState
     super.dispose();
   }
 
+  bool get _dirty =>
+      _descriptionController.text != widget.metadata.description ||
+      _template != widget.metadata.template ||
+      !setEquals(_selectedTags, widget.metadata.tags.toSet());
+
   @override
   Widget build(BuildContext context) {
     final tagsAsync = ref.watch(tagsProvider);
-    return FractionallySizedBox(
-      heightFactor: 0.9,
-      child: AnimatedPadding(
-        duration: AppMotion.durationOf(context, AppMotion.base),
-        curve: AppMotion.standard,
-        padding: EdgeInsets.fromLTRB(
-          16,
-          4,
-          16,
-          16 + MediaQuery.viewInsetsOf(context).bottom,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
+    return PopScope(
+      canPop: !_saving,
+      child: UnsavedChangesGuard(
+        dirty: _dirty && !_saving,
+        child: FractionallySizedBox(
+          heightFactor: 0.9,
+          child: AnimatedPadding(
+            duration: AppMotion.durationOf(context, AppMotion.base),
+            curve: AppMotion.standard,
+            padding: EdgeInsets.fromLTRB(
+              16,
+              4,
+              16,
+              16 + MediaQuery.viewInsetsOf(context).bottom,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Edit metadata',
+                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Close',
+                      icon: const Icon(AppIcons.close),
+                      onPressed: _saving
+                          ? null
+                          : () => Navigator.of(context).maybePop(false),
+                    ),
+                  ],
+                ),
                 Expanded(
-                  child: Text(
-                    'Edit metadata',
-                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w800,
+                  child: SingleChildScrollView(
+                    key: const ValueKey('resource_metadata_scroll'),
+                    keyboardDismissBehavior:
+                        ScrollViewKeyboardDismissBehavior.onDrag,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const Gap(AppSpacing.md),
+                        TextField(
+                          key: const ValueKey('resource_description_field'),
+                          controller: _descriptionController,
+                          minLines: 3,
+                          maxLines: 6,
+                          decoration: const InputDecoration(
+                            labelText: 'Description',
+                            alignLabelWithHint: true,
+                          ),
+                        ),
+                        const Gap(AppSpacing.sm),
+                        SwitchListTile(
+                          key: const ValueKey('resource_template_switch'),
+                          contentPadding: EdgeInsets.zero,
+                          title: const Text('Template'),
+                          subtitle: const Text(
+                            'Template resources are reusable starting points.',
+                          ),
+                          value: _template,
+                          onChanged: _saving
+                              ? null
+                              : (value) => setState(() => _template = value),
+                        ),
+                        const Gap(AppSpacing.sm),
+                        Text(
+                          'Tags',
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        const Gap(AppSpacing.xs),
+                        tagsAsync.whenStale(
+                          data: _buildTags,
+                          loading: () => const Column(
+                            children: [
+                              AppSkeletonCard(showChips: false),
+                              Gap(AppSpacing.md),
+                              AppSkeletonCard(showChips: false),
+                            ],
+                          ),
+                          error: (error, _) => Padding(
+                            padding: const EdgeInsets.symmetric(
+                              vertical: AppSpacing.xl,
+                            ),
+                            child: Center(
+                              child: Text('Failed to load tags: $error'),
+                            ),
+                          ),
+                        ),
+                        if (_error != null) ...[
+                          const Gap(AppSpacing.sm),
+                          Text(
+                            _error!,
+                            style: TextStyle(
+                              color: Theme.of(context).colorScheme.error,
+                            ),
+                          ),
+                        ],
+                        const Gap(AppSpacing.md),
+                        FilledButton.icon(
+                          key: const ValueKey('save_resource_metadata'),
+                          onPressed: _saving ? null : _save,
+                          icon: _saving
+                              ? const AppInlineSkeleton(size: 18)
+                              : const Icon(AppIcons.check),
+                          label: Text(_saving ? 'Saving…' : 'Save metadata'),
+                        ),
+                        const Gap(AppSpacing.xs),
+                      ],
                     ),
                   ),
                 ),
-                IconButton(
-                  tooltip: 'Close',
-                  icon: const Icon(AppIcons.close),
-                  onPressed: _saving
-                      ? null
-                      : () => Navigator.of(context).pop(false),
-                ),
               ],
             ),
-            Expanded(
-              child: SingleChildScrollView(
-                key: const ValueKey('resource_metadata_scroll'),
-                keyboardDismissBehavior:
-                    ScrollViewKeyboardDismissBehavior.onDrag,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const Gap(AppSpacing.md),
-                    TextField(
-                      key: const ValueKey('resource_description_field'),
-                      controller: _descriptionController,
-                      minLines: 3,
-                      maxLines: 6,
-                      decoration: const InputDecoration(
-                        labelText: 'Description',
-                        alignLabelWithHint: true,
-                      ),
-                    ),
-                    const Gap(AppSpacing.sm),
-                    SwitchListTile(
-                      key: const ValueKey('resource_template_switch'),
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text('Template'),
-                      subtitle: const Text(
-                        'Template resources are reusable starting points.',
-                      ),
-                      value: _template,
-                      onChanged: _saving
-                          ? null
-                          : (value) => setState(() => _template = value),
-                    ),
-                    const Gap(AppSpacing.sm),
-                    Text(
-                      'Tags',
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    const Gap(AppSpacing.xs),
-                    tagsAsync.whenStale(
-                      data: _buildTags,
-                      loading: () => const Column(
-                        children: [
-                          AppSkeletonCard(showChips: false),
-                          Gap(AppSpacing.md),
-                          AppSkeletonCard(showChips: false),
-                        ],
-                      ),
-                      error: (error, _) => Padding(
-                        padding: const EdgeInsets.symmetric(
-                          vertical: AppSpacing.xl,
-                        ),
-                        child: Center(
-                          child: Text('Failed to load tags: $error'),
-                        ),
-                      ),
-                    ),
-                    if (_error != null) ...[
-                      const Gap(AppSpacing.sm),
-                      Text(
-                        _error!,
-                        style: TextStyle(
-                          color: Theme.of(context).colorScheme.error,
-                        ),
-                      ),
-                    ],
-                    const Gap(AppSpacing.md),
-                    FilledButton.icon(
-                      key: const ValueKey('save_resource_metadata'),
-                      onPressed: _saving ? null : _save,
-                      icon: _saving
-                          ? const AppInlineSkeleton(size: 18)
-                          : const Icon(AppIcons.check),
-                      label: Text(_saving ? 'Saving…' : 'Save metadata'),
-                    ),
-                    const Gap(AppSpacing.xs),
-                  ],
-                ),
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );

@@ -16,17 +16,24 @@ class DockerRegistryEditorResult {
 }
 
 class DockerRegistryEditorSheet extends StatefulWidget {
-  const DockerRegistryEditorSheet({super.key, this.initial});
+  const DockerRegistryEditorSheet({
+    required this.onSubmit,
+    super.key,
+    this.initial,
+  });
 
   final DockerRegistryAccount? initial;
+  final EditorSheetSubmit<DockerRegistryEditorResult> onSubmit;
 
   static Future<DockerRegistryEditorResult?> show(
     BuildContext context, {
+    required EditorSheetSubmit<DockerRegistryEditorResult> onSubmit,
     DockerRegistryAccount? initial,
   }) {
     return showEditorSheet<DockerRegistryEditorResult>(
       context,
-      (context) => DockerRegistryEditorSheet(initial: initial),
+      (context) =>
+          DockerRegistryEditorSheet(initial: initial, onSubmit: onSubmit),
     );
   }
 
@@ -35,7 +42,8 @@ class DockerRegistryEditorSheet extends StatefulWidget {
       _DockerRegistryEditorSheetState();
 }
 
-class _DockerRegistryEditorSheetState extends State<DockerRegistryEditorSheet> {
+class _DockerRegistryEditorSheetState extends State<DockerRegistryEditorSheet>
+    with EditorSheetSubmitMixin<DockerRegistryEditorSheet> {
   late final TextEditingController _domainController;
   late final TextEditingController _usernameController;
   late final TextEditingController _tokenController;
@@ -78,12 +86,15 @@ class _DockerRegistryEditorSheetState extends State<DockerRegistryEditorSheet> {
       saveLabel: _isEditing ? 'Save' : 'Create',
       dirty: _dirty,
       canSave: _valid,
-      onSave: () => Navigator.of(context).pop(
+      saving: submitting,
+      error: submitError,
+      onSave: () => submit(
         DockerRegistryEditorResult(
           domain: _domainController.text.trim(),
           username: _usernameController.text.trim(),
           token: _tokenController.text.trim(),
         ),
+        widget.onSubmit,
       ),
       child: AccountEditorFields(
         domainController: _domainController,

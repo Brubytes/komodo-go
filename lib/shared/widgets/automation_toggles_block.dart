@@ -1,6 +1,7 @@
 import 'package:komodo_go/core/theme/app_tokens.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
 import 'package:komodo_go/core/widgets/detail/detail_widgets.dart';
+import 'package:komodo_go/core/widgets/inputs/literal_text_form_field.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// One switch row in [AutomationTogglesBlock].
@@ -72,7 +73,7 @@ class AutomationTogglesBlock extends StatelessWidget {
           child: Column(
             children: [
               _switch(webhookEnabled),
-              TextFormField(
+              LiteralTextFormField(
                 controller: webhookSecret,
                 decoration: InputDecoration(
                   labelText: 'Webhook secret',

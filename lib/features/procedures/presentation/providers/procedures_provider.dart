@@ -1,4 +1,5 @@
 import 'package:komodo_go/core/error/provider_error.dart';
+import 'package:komodo_go/core/network/refresh_in_place.dart';
 import 'package:komodo_go/features/procedures/data/models/procedure.dart';
 import 'package:komodo_go/features/procedures/data/repositories/procedure_repository.dart';
 import 'package:komodo_go/shared/resources/providers/resource_action_executor.dart';
@@ -21,6 +22,20 @@ class Procedures extends _$Procedures {
     final result = await repository.listProcedures();
 
     return unwrapOrThrow(result);
+  }
+
+  /// Poll tick: updates the list only when something changed, without a
+  /// loading state.
+  Future<void> pollRefresh() async {
+    final repository = ref.read(procedureRepositoryProvider);
+    if (repository == null || state.isLoading) return;
+    await refreshInPlace<List<ProcedureListItem>>(
+      current: state.value,
+      fetch: () async => unwrapOrThrow(await repository.listProcedures()),
+      apply: (value) => state = AsyncData(value),
+      equals: listEq,
+      isMounted: () => ref.mounted,
+    );
   }
 
   /// Refreshes the procedures list.

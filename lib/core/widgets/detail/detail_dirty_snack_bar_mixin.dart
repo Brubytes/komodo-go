@@ -5,6 +5,7 @@ import 'package:komodo_go/core/review/app_review_provider.dart';
 import 'package:komodo_go/core/review/app_review_service.dart';
 import 'package:komodo_go/core/router/route_observer.dart';
 import 'package:komodo_go/core/ui/app_motion.dart';
+import 'package:komodo_go/core/ui/app_snack_bar.dart';
 import 'package:komodo_go/core/widgets/detail/detail_unsaved_changes.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -54,6 +55,7 @@ mixin DetailDirtySnackBarMixin<T extends StatefulWidget> on State<T> {
   bool _desiredDirty = false;
   bool _tickerActive = true;
   bool _coveredByNextRoute = false;
+  bool _waitingForMessage = false;
   AppReviewService? _reviewService;
   Object? _reviewSuppressionToken;
 
@@ -101,10 +103,7 @@ mixin DetailDirtySnackBarMixin<T extends StatefulWidget> on State<T> {
       return;
     }
     if (_desiredDirty && _dirtySnackBar == null && _barState.value != null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!_canDisplay || !_desiredDirty || _dirtySnackBar != null) return;
-        _presentSnackBar();
-      });
+      WidgetsBinding.instance.addPostFrameCallback((_) => _presentIfNeeded());
     }
   }
 
@@ -209,6 +208,21 @@ mixin DetailDirtySnackBarMixin<T extends StatefulWidget> on State<T> {
   void _presentSnackBar() {
     if (!mounted || _barState.value == null) return;
     final messenger = _dirtySnackBarMessenger ?? ScaffoldMessenger.of(context);
+
+    // A message ("Action submitted") is on screen: come back once it is gone.
+    final messageClosed = AppSnackBar.closedOn(messenger);
+    if (messageClosed != null) {
+      if (_waitingForMessage) return;
+      _waitingForMessage = true;
+      unawaited(
+        messageClosed.whenComplete(() {
+          _waitingForMessage = false;
+          _presentIfNeeded();
+        }),
+      );
+      return;
+    }
+
     final controller = messenger.showSnackBar(
       SnackBar(
         backgroundColor: Colors.transparent,
@@ -242,12 +256,20 @@ mixin DetailDirtySnackBarMixin<T extends StatefulWidget> on State<T> {
         if (!mounted) return;
         if (_dirtySnackBar == controller) {
           _dirtySnackBar = null;
-          if (!_desiredDirty) {
+          if (_desiredDirty) {
+            // Replaced by a message while edits are still unsaved.
+            _presentIfNeeded();
+          } else {
             _releaseReviewSuppression();
           }
         }
       }),
     );
+  }
+
+  void _presentIfNeeded() {
+    if (!_canDisplay || !_desiredDirty || _dirtySnackBar != null) return;
+    _presentSnackBar();
   }
 
   void hideDirtySnackBar() {

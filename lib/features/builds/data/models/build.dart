@@ -29,6 +29,7 @@ sealed class BuildListItemInfo with _$BuildListItemInfo {
     @Default(BuildVersion()) BuildVersion version,
     @JsonKey(name: 'builder_id') @Default('') String builderId,
     @JsonKey(name: 'linked_repo') @Default('') String linkedRepo,
+    @JsonKey(name: 'linked_repo_name') @Default('') String linkedRepoName,
     @Default('') String repo,
     @Default('') String branch,
     @JsonKey(name: 'repo_link') @Default('') String repoLink,

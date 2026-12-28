@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:gap/gap.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
 import 'package:komodo_go/core/widgets/detail/detail_surface.dart';
@@ -68,6 +69,7 @@ class _AlertTypesPickerSheetState extends State<AlertTypesPickerSheet> {
     return EditorSheetScaffold(
       title: 'Alert types',
       saveLabel: 'Done',
+      dirty: !setEquals(_selected, widget.initial),
       onSave: () => Navigator.of(context).pop(_selected),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

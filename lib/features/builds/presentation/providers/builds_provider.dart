@@ -24,6 +24,20 @@ class Builds extends _$Builds {
     return unwrapOrThrow(result);
   }
 
+  /// Poll tick: updates the list only when something changed, without a
+  /// loading state.
+  Future<void> pollRefresh() async {
+    final repository = ref.read(buildRepositoryProvider);
+    if (repository == null || state.isLoading) return;
+    await refreshInPlace<List<BuildListItem>>(
+      current: state.value,
+      fetch: () async => unwrapOrThrow(await repository.listBuilds()),
+      apply: (value) => state = AsyncData(value),
+      equals: listEq,
+      isMounted: () => ref.mounted,
+    );
+  }
+
   /// Refreshes the builds list.
   Future<void> refresh() async {
     ref.invalidateSelf();

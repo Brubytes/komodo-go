@@ -1,5 +1,6 @@
 import 'package:komodo_go/core/theme/app_tokens.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
+import 'package:komodo_go/core/widgets/inputs/literal_text_form_field.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Shared Domain / Username / Token fields for git provider and docker
@@ -46,7 +47,7 @@ class _AccountEditorFieldsState extends State<AccountEditorFields> {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        TextField(
+        LiteralTextFormField(
           controller: widget.domainController,
           textInputAction: TextInputAction.next,
           onChanged: (_) => _changed('domain'),
@@ -61,7 +62,7 @@ class _AccountEditorFieldsState extends State<AccountEditorFields> {
           ),
         ),
         const SizedBox(height: AppSpacing.md),
-        TextField(
+        LiteralTextFormField(
           controller: widget.usernameController,
           textInputAction: TextInputAction.next,
           onChanged: (_) => _changed('username'),
@@ -76,7 +77,7 @@ class _AccountEditorFieldsState extends State<AccountEditorFields> {
           ),
         ),
         const SizedBox(height: AppSpacing.md),
-        TextField(
+        LiteralTextFormField(
           controller: widget.tokenController,
           textInputAction: TextInputAction.done,
           obscureText: _obscureToken,

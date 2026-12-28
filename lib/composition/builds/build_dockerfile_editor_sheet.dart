@@ -7,6 +7,7 @@ class BuildDockerfileEditorSheet extends StatefulWidget {
   const BuildDockerfileEditorSheet({
     required this.initialContents,
     required this.isRemoteFile,
+    required this.onSubmit,
     this.remotePath,
     super.key,
   });
@@ -14,11 +15,13 @@ class BuildDockerfileEditorSheet extends StatefulWidget {
   final String initialContents;
   final bool isRemoteFile;
   final String? remotePath;
+  final EditorSheetSubmit<String> onSubmit;
 
   static Future<String?> show(
     BuildContext context, {
     required String initialContents,
     required bool isRemoteFile,
+    required EditorSheetSubmit<String> onSubmit,
     String? remotePath,
   }) {
     return showEditorSheet<String>(
@@ -27,6 +30,7 @@ class BuildDockerfileEditorSheet extends StatefulWidget {
         initialContents: initialContents,
         isRemoteFile: isRemoteFile,
         remotePath: remotePath,
+        onSubmit: onSubmit,
       ),
     );
   }
@@ -36,8 +40,8 @@ class BuildDockerfileEditorSheet extends StatefulWidget {
       _BuildDockerfileEditorSheetState();
 }
 
-class _BuildDockerfileEditorSheetState
-    extends State<BuildDockerfileEditorSheet> {
+class _BuildDockerfileEditorSheetState extends State<BuildDockerfileEditorSheet>
+    with EditorSheetSubmitMixin<BuildDockerfileEditorSheet> {
   late final TextEditingController _controller;
 
   @override
@@ -59,10 +63,15 @@ class _BuildDockerfileEditorSheetState
         ? 'Writes directly to ${widget.remotePath?.isNotEmpty == true ? widget.remotePath : 'remote Dockerfile'} via WriteBuildFileContents.'
         : 'Updates the UI-defined Dockerfile stored on this build.';
 
+    final dirty = _controller.text != widget.initialContents;
+
     return EditorSheetScaffold(
       title: 'Edit Dockerfile',
-      dirty: _controller.text != widget.initialContents,
-      onSave: () => Navigator.of(context).pop(_controller.text),
+      dirty: dirty,
+      canSave: dirty,
+      saving: submitting,
+      error: submitError,
+      onSave: () => submit(_controller.text, widget.onSubmit),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

@@ -1,4 +1,5 @@
 import 'package:komodo_go/core/error/provider_error.dart';
+import 'package:komodo_go/core/network/refresh_in_place.dart';
 import 'package:komodo_go/features/syncs/data/models/sync.dart';
 import 'package:komodo_go/features/syncs/data/repositories/sync_repository.dart';
 import 'package:komodo_go/shared/resources/providers/resource_action_executor.dart';
@@ -21,6 +22,20 @@ class Syncs extends _$Syncs {
     final result = await repository.listSyncs();
 
     return unwrapOrThrow(result);
+  }
+
+  /// Poll tick: updates the list only when something changed, without a
+  /// loading state.
+  Future<void> pollRefresh() async {
+    final repository = ref.read(syncRepositoryProvider);
+    if (repository == null || state.isLoading) return;
+    await refreshInPlace<List<ResourceSyncListItem>>(
+      current: state.value,
+      fetch: () async => unwrapOrThrow(await repository.listSyncs()),
+      apply: (value) => state = AsyncData(value),
+      equals: listEq,
+      isMounted: () => ref.mounted,
+    );
   }
 
   /// Refreshes the syncs list.

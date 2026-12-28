@@ -111,7 +111,9 @@ DetailActionGroup buildResourceManageGroup({
     );
     if (!ok || !context.mounted) return;
     onMutated();
-    Navigator.of(context).maybePop();
+    // pop, not maybePop: unsaved edits of a deleted resource don't matter.
+    final navigator = Navigator.of(context);
+    if (navigator.canPop()) navigator.pop();
   }
 
   return DetailActionGroup(

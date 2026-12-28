@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:komodo_go/core/theme/app_tokens.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
+import 'package:komodo_go/core/widgets/inputs/literal_text_form_field.dart';
 import 'package:komodo_go/core/widgets/sheets/editor_sheet_scaffold.dart';
 import 'package:komodo_go/features/variables/data/models/variable.dart';
 import 'package:komodo_go/features/variables/domain/variable_validation.dart';
@@ -20,17 +23,19 @@ class VariableEditorResult {
 }
 
 class VariableEditorSheet extends StatefulWidget {
-  const VariableEditorSheet({super.key, this.initial});
+  const VariableEditorSheet({required this.onSubmit, super.key, this.initial});
 
   final KomodoVariable? initial;
+  final EditorSheetSubmit<VariableEditorResult> onSubmit;
 
   static Future<VariableEditorResult?> show(
     BuildContext context, {
+    required EditorSheetSubmit<VariableEditorResult> onSubmit,
     KomodoVariable? initial,
   }) {
     return showEditorSheet<VariableEditorResult>(
       context,
-      (context) => VariableEditorSheet(initial: initial),
+      (context) => VariableEditorSheet(initial: initial, onSubmit: onSubmit),
     );
   }
 
@@ -38,7 +43,8 @@ class VariableEditorSheet extends StatefulWidget {
   State<VariableEditorSheet> createState() => _VariableEditorSheetState();
 }
 
-class _VariableEditorSheetState extends State<VariableEditorSheet> {
+class _VariableEditorSheetState extends State<VariableEditorSheet>
+    with EditorSheetSubmitMixin<VariableEditorSheet> {
   late final TextEditingController _nameController;
   late final TextEditingController _valueController;
   late final TextEditingController _descriptionController;
@@ -56,7 +62,7 @@ class _VariableEditorSheetState extends State<VariableEditorSheet> {
       text: initial?.description ?? '',
     );
     _isSecret = initial?.isSecret ?? false;
-    _obscureValue = _isSecret;
+    _obscureValue = _isSecret && _valueController.text.isNotEmpty;
   }
 
   @override
@@ -66,6 +72,9 @@ class _VariableEditorSheetState extends State<VariableEditorSheet> {
     _descriptionController.dispose();
     super.dispose();
   }
+
+  bool get _hiddenMultiline =>
+      _obscureValue && _valueController.text.contains('\n');
 
   bool get _dirty {
     final initial = widget.initial;
@@ -82,12 +91,15 @@ class _VariableEditorSheetState extends State<VariableEditorSheet> {
       setState(() => _nameError = validationError);
       return;
     }
-    Navigator.of(context).pop(
-      VariableEditorResult(
-        name: name,
-        value: _valueController.text,
-        description: _descriptionController.text,
-        isSecret: _isSecret,
+    unawaited(
+      submit(
+        VariableEditorResult(
+          name: name,
+          value: _valueController.text,
+          description: _descriptionController.text,
+          isSecret: _isSecret,
+        ),
+        widget.onSubmit,
       ),
     );
   }
@@ -101,11 +113,13 @@ class _VariableEditorSheetState extends State<VariableEditorSheet> {
       saveLabel: isEditing ? 'Save' : 'Create',
       dirty: _dirty,
       canSave: isEditing || _nameController.text.trim().isNotEmpty,
+      saving: submitting,
+      error: submitError,
       onSave: _save,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          TextField(
+          LiteralTextFormField(
             controller: _nameController,
             enabled: !isEditing,
             textInputAction: TextInputAction.next,
@@ -133,14 +147,21 @@ class _VariableEditorSheetState extends State<VariableEditorSheet> {
             ),
           ),
           const SizedBox(height: AppSpacing.md),
-          TextField(
+          LiteralTextFormField(
+            key: const ValueKey('variable_value_field'),
             controller: _valueController,
             obscureText: _obscureValue,
+            // A hidden field is single-line and would drop the line breaks of
+            // a key or certificate on the first edit.
+            readOnly: _hiddenMultiline,
             minLines: 1,
             maxLines: _obscureValue ? 1 : 6,
             onChanged: (_) => setState(() {}),
             decoration: InputDecoration(
               labelText: 'Value',
+              helperText: _hiddenMultiline
+                  ? 'Multi-line value. Show it to edit.'
+                  : null,
               prefixIcon: const Icon(AppIcons.key),
               suffixIcon: IconButton(
                 tooltip: _obscureValue ? 'Show' : 'Hide',
@@ -155,7 +176,8 @@ class _VariableEditorSheetState extends State<VariableEditorSheet> {
             onChanged: (value) {
               setState(() {
                 _isSecret = value;
-                if (_isSecret) _obscureValue = true;
+                // An empty field stays open so a multi-line key can be pasted.
+                if (_isSecret) _obscureValue = _valueController.text.isNotEmpty;
               });
             },
             title: const Text('Secret'),

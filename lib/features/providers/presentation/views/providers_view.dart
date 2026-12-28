@@ -187,43 +187,59 @@ class _ProvidersViewState extends ConsumerState<ProvidersView> {
 
     switch (type) {
       case _ProviderType.git:
-        final result = await GitProviderEditorSheet.show(context);
-        if (result == null) return;
-        if (!context.mounted) return;
+        final result = await GitProviderEditorSheet.show(
+          context,
 
-        final ok = await ref
-            .read(gitProviderActionsProvider.notifier)
-            .create(
-              domain: result.domain,
-              username: result.username,
-              token: result.token,
-              https: result.https,
-            );
-
-        if (!context.mounted) return;
+          onSubmit: (result) async {
+            final ok = await ref
+                .read(gitProviderActionsProvider.notifier)
+                .create(
+                  domain: result.domain,
+                  username: result.username,
+                  token: result.token,
+                  https: result.https,
+                );
+            if (ok) return null;
+            return ref
+                    .read(gitProviderActionsProvider)
+                    .asError
+                    ?.error
+                    .toString() ??
+                'Failed to create provider';
+          },
+        );
+        if (result == null || !context.mounted) return;
         AppSnackBar.show(
           context,
-          ok ? 'Provider created' : 'Failed to create provider',
-          tone: ok ? AppSnackBarTone.success : AppSnackBarTone.error,
+          'Provider created',
+          tone: AppSnackBarTone.success,
         );
       case _ProviderType.registry:
-        final result = await DockerRegistryEditorSheet.show(context);
-        if (result == null) return;
-        if (!context.mounted) return;
+        final result = await DockerRegistryEditorSheet.show(
+          context,
 
-        final ok = await ref
-            .read(dockerRegistryActionsProvider.notifier)
-            .create(
-              domain: result.domain,
-              username: result.username,
-              token: result.token,
-            );
-
-        if (!context.mounted) return;
+          onSubmit: (result) async {
+            final ok = await ref
+                .read(dockerRegistryActionsProvider.notifier)
+                .create(
+                  domain: result.domain,
+                  username: result.username,
+                  token: result.token,
+                );
+            if (ok) return null;
+            return ref
+                    .read(dockerRegistryActionsProvider)
+                    .asError
+                    ?.error
+                    .toString() ??
+                'Failed to create registry';
+          },
+        );
+        if (result == null || !context.mounted) return;
         AppSnackBar.show(
           context,
-          ok ? 'Registry created' : 'Failed to create registry',
-          tone: ok ? AppSnackBarTone.success : AppSnackBarTone.error,
+          'Registry created',
+          tone: AppSnackBarTone.success,
         );
     }
   }
@@ -236,25 +252,26 @@ class _ProvidersViewState extends ConsumerState<ProvidersView> {
     final result = await GitProviderEditorSheet.show(
       context,
       initial: provider,
+      onSubmit: (result) async {
+        final ok = await ref
+            .read(gitProviderActionsProvider.notifier)
+            .update(
+              original: provider,
+              domain: result.domain,
+              username: result.username,
+              https: result.https,
+              token: result.token,
+            );
+        if (ok) return null;
+        return ref.read(gitProviderActionsProvider).asError?.error.toString() ??
+            'Failed to update provider';
+      },
     );
-    if (result == null) return;
-    if (!context.mounted) return;
-
-    final ok = await ref
-        .read(gitProviderActionsProvider.notifier)
-        .update(
-          original: provider,
-          domain: result.domain,
-          username: result.username,
-          https: result.https,
-          token: result.token,
-        );
-
-    if (!context.mounted) return;
+    if (result == null || !context.mounted) return;
     AppSnackBar.show(
       context,
-      ok ? 'Provider updated' : 'Failed to update provider',
-      tone: ok ? AppSnackBarTone.success : AppSnackBarTone.error,
+      'Provider updated',
+      tone: AppSnackBarTone.success,
     );
   }
 
@@ -292,24 +309,29 @@ class _ProvidersViewState extends ConsumerState<ProvidersView> {
     final result = await DockerRegistryEditorSheet.show(
       context,
       initial: registry,
+      onSubmit: (result) async {
+        final ok = await ref
+            .read(dockerRegistryActionsProvider.notifier)
+            .update(
+              original: registry,
+              domain: result.domain,
+              username: result.username,
+              token: result.token,
+            );
+        if (ok) return null;
+        return ref
+                .read(dockerRegistryActionsProvider)
+                .asError
+                ?.error
+                .toString() ??
+            'Failed to update registry';
+      },
     );
-    if (result == null) return;
-    if (!context.mounted) return;
-
-    final ok = await ref
-        .read(dockerRegistryActionsProvider.notifier)
-        .update(
-          original: registry,
-          domain: result.domain,
-          username: result.username,
-          token: result.token,
-        );
-
-    if (!context.mounted) return;
+    if (result == null || !context.mounted) return;
     AppSnackBar.show(
       context,
-      ok ? 'Registry updated' : 'Failed to update registry',
-      tone: ok ? AppSnackBarTone.success : AppSnackBarTone.error,
+      'Registry updated',
+      tone: AppSnackBarTone.success,
     );
   }
 

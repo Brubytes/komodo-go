@@ -15,6 +15,7 @@ import 'package:komodo_go/core/widgets/async/refresh_helpers.dart';
 import 'package:komodo_go/core/widgets/detail/detail_widgets.dart';
 import 'package:komodo_go/core/widgets/dialogs/confirm_destructive_dialog.dart';
 import 'package:komodo_go/core/widgets/empty_state_view.dart';
+import 'package:komodo_go/core/widgets/inputs/literal_text_form_field.dart';
 import 'package:komodo_go/core/widgets/main_app_bar.dart';
 import 'package:komodo_go/core/widgets/menus/komodo_select_menu_field.dart';
 import 'package:komodo_go/features/procedures/data/models/procedure.dart';
@@ -22,6 +23,7 @@ import 'package:komodo_go/features/procedures/presentation/providers/procedures_
 import 'package:komodo_go/features/procedures/presentation/widgets/procedure_card.dart';
 import 'package:komodo_go/features/procedures/presentation/widgets/procedure_stages_timeline.dart';
 import 'package:komodo_go/shared/resources/models/resource_option.dart';
+import 'package:komodo_go/shared/widgets/active_state_poller.dart';
 import 'package:komodo_go/shared/widgets/automation_toggles_block.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -129,183 +131,195 @@ class _ProcedureDetailViewState extends ConsumerState<ProcedureDetailView>
         : () => unawaited(_runProcedure(context, procedure));
     final status = procedureAppBarStatus(listItem: listItem);
 
-    return Scaffold(
-      appBar: MainAppBar(
-        title: widget.procedureName,
-        icon: AppIcons.procedures,
-        status: status,
-        actions: widget.appBarActions,
-      ),
-      bottomNavigationBar: procedure == null
-          ? null
-          : DetailActionBar(
-              primary: DetailActionButton(
-                label: running ? 'Running…' : 'Run',
-                icon: AppIcons.play,
-                loading: running || actionsState.isLoading,
-                onPressed: onRun,
-              ),
-              secondary: [
-                if (canCancel)
-                  DetailActionButton(
-                    label: 'Cancel',
-                    icon: AppIcons.canceled,
-                    onPressed: actionsState.isLoading
-                        ? null
-                        : () => unawaited(
-                            _cancelProcedure(
-                              context,
-                              procedure,
-                            ),
-                          ),
-                  ),
-              ],
-              moreGroups: widget.manageGroups,
-            ),
-      body: Stack(
-        children: [
-          NestedScrollView(
-            key: _nestedScrollKey,
-            headerSliverBuilder: (context, innerBoxIsScrolled) {
-              return [
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-                    child: AsyncContent<KomodoProcedure?>(
-                      value: procedureAsync,
-                      errorTitle: 'Failed to load procedure',
-                      onRetry: _reloadProcedure,
-                      showProgress: !_pulling,
-                      bannerPadding: const EdgeInsets.only(
-                        bottom: AppSpacing.sm,
-                      ),
-                      skeletonBuilder: (_) => const DetailHeaderSkeleton(
-                        facts: 2,
-                      ),
-                      builder: (context, procedure) {
-                        if (procedure == null) {
-                          return const EmptyStateView.inline(
-                            icon: AppIcons.procedures,
-                            title: 'Procedure not found',
-                          );
-                        }
-                        return Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            _ProcedureHeader(
-                              procedure: procedure,
-                              listItem: listItem,
-                              onRun: onRun,
-                            ),
-                          ],
-                        );
-                      },
-                    ),
-                  ),
-                ),
-                SliverOverlapAbsorber(
-                  handle: NestedScrollView.sliverOverlapAbsorberHandleFor(
-                    context,
-                  ),
-                  sliver: SliverPersistentHeader(
-                    pinned: true,
-                    delegate: _PinnedTabBarHeaderDelegate(
-                      backgroundColor: scheme.surface,
-                      tabBar: buildDetailTabBar(
-                        context: context,
-                        controller: _tabController,
-                        nestedScrollKey: _nestedScrollKey,
-                        indicatorColor: status == null
-                            ? null
-                            : pillToneAccent(
-                                Theme.of(context).colorScheme,
-                                status.tone,
-                              ),
-                        tabs: const [
-                          Tab(icon: Icon(AppIcons.config), text: 'Config'),
-                          Tab(icon: Icon(AppIcons.procedures), text: 'Stages'),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ];
-            },
-            body: TabBarView(
-              controller: _tabController,
-              children: [
-                _KeepAlive(
-                  child: RefreshIndicator(
-                    onRefresh: _refresh,
-                    child: DetailTabScrollView.box(
-                      scrollKey: PageStorageKey(
-                        'procedure_${widget.procedureId}_config',
-                      ),
-                      child: EditorHost<KomodoProcedure>(
-                        value: procedureAsync,
-                        isDirty: () => _dirty,
-                        errorTitle: 'Failed to load procedure',
-                        onRetry: _reloadProcedure,
-                        showProgress: false,
-                        showStaleBanner: false,
-                        skeletonBuilder: (_) => const DetailTabSkeleton(),
-                        emptyBuilder: (_) => const EmptyStateView.inline(
-                          icon: AppIcons.procedures,
-                          title: 'Procedure not found',
-                        ),
-                        builder: (context, procedure) {
-                          return ProcedureConfigEditorContent(
-                            key: _configEditorKey,
-                            initialConfig: procedure.config,
-                            onDirtyChanged: (dirty) => _updateDirty(
-                              configDirty: dirty,
-                              procedure: procedure,
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-                  ),
-                ),
-                _KeepAlive(
-                  child: RefreshIndicator(
-                    onRefresh: _refresh,
-                    child: DetailTabScrollView.box(
-                      scrollKey: PageStorageKey(
-                        'procedure_${widget.procedureId}_stages',
-                      ),
-                      child: EditorHost<KomodoProcedure>(
-                        value: procedureAsync,
-                        isDirty: () => _stagesDirty,
-                        errorTitle: 'Failed to load procedure',
-                        onRetry: _reloadProcedure,
-                        showProgress: false,
-                        showStaleBanner: false,
-                        skeletonBuilder: (_) => const DetailTabSkeleton(),
-                        emptyBuilder: (_) => const EmptyStateView.inline(
-                          icon: AppIcons.procedures,
-                          title: 'Procedure not found',
-                        ),
-                        builder: (context, procedure) {
-                          return ProcedureStagesEditor(
-                            key: _stagesEditorKey,
-                            initialStages: procedure.config.stages,
-                            resourceOptions: widget.resourceOptions,
-                            onDirtyChanged: (dirty) => _updateDirty(
-                              stagesDirty: dirty,
-                              procedure: procedure,
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
+    return ActiveStatePoller(
+      active: running,
+      onPoll: () => ref.read(proceduresProvider.notifier).pollRefresh(),
+      onSettled: () => ref.invalidate(procedureDetailProvider(procedureId)),
+      child: UnsavedChangesGuard(
+        dirty: _dirty,
+        onDiscarded: hideDirtySnackBar,
+        child: Scaffold(
+          appBar: MainAppBar(
+            title: widget.procedureName,
+            icon: AppIcons.procedures,
+            status: status,
+            actions: widget.appBarActions,
           ),
-          ActionBusyOverlay(busy: actionsState.isLoading),
-        ],
+          bottomNavigationBar: procedure == null
+              ? null
+              : DetailActionBar(
+                  primary: DetailActionButton(
+                    label: running ? 'Running…' : 'Run',
+                    icon: AppIcons.play,
+                    loading: running || actionsState.isLoading,
+                    onPressed: onRun,
+                  ),
+                  secondary: [
+                    if (canCancel)
+                      DetailActionButton(
+                        label: 'Cancel',
+                        icon: AppIcons.canceled,
+                        onPressed: actionsState.isLoading
+                            ? null
+                            : () => unawaited(
+                                _cancelProcedure(
+                                  context,
+                                  procedure,
+                                ),
+                              ),
+                      ),
+                  ],
+                  moreGroups: widget.manageGroups,
+                ),
+          body: Stack(
+            children: [
+              NestedScrollView(
+                key: _nestedScrollKey,
+                headerSliverBuilder: (context, innerBoxIsScrolled) {
+                  return [
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                        child: AsyncContent<KomodoProcedure?>(
+                          value: procedureAsync,
+                          errorTitle: 'Failed to load procedure',
+                          onRetry: _reloadProcedure,
+                          showProgress: !_pulling,
+                          bannerPadding: const EdgeInsets.only(
+                            bottom: AppSpacing.sm,
+                          ),
+                          skeletonBuilder: (_) => const DetailHeaderSkeleton(
+                            facts: 2,
+                          ),
+                          builder: (context, procedure) {
+                            if (procedure == null) {
+                              return const EmptyStateView.inline(
+                                icon: AppIcons.procedures,
+                                title: 'Procedure not found',
+                              );
+                            }
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                _ProcedureHeader(
+                                  procedure: procedure,
+                                  listItem: listItem,
+                                  onRun: onRun,
+                                ),
+                              ],
+                            );
+                          },
+                        ),
+                      ),
+                    ),
+                    SliverOverlapAbsorber(
+                      handle: NestedScrollView.sliverOverlapAbsorberHandleFor(
+                        context,
+                      ),
+                      sliver: SliverPersistentHeader(
+                        pinned: true,
+                        delegate: _PinnedTabBarHeaderDelegate(
+                          backgroundColor: scheme.surface,
+                          tabBar: buildDetailTabBar(
+                            context: context,
+                            controller: _tabController,
+                            nestedScrollKey: _nestedScrollKey,
+                            indicatorColor: status == null
+                                ? null
+                                : pillToneAccent(
+                                    Theme.of(context).colorScheme,
+                                    status.tone,
+                                  ),
+                            tabs: const [
+                              Tab(icon: Icon(AppIcons.config), text: 'Config'),
+                              Tab(
+                                icon: Icon(AppIcons.procedures),
+                                text: 'Stages',
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ];
+                },
+                body: TabBarView(
+                  controller: _tabController,
+                  children: [
+                    _KeepAlive(
+                      child: RefreshIndicator(
+                        onRefresh: _refresh,
+                        child: DetailTabScrollView.box(
+                          scrollKey: PageStorageKey(
+                            'procedure_${widget.procedureId}_config',
+                          ),
+                          child: EditorHost<KomodoProcedure>(
+                            value: procedureAsync,
+                            isDirty: () => _dirty,
+                            errorTitle: 'Failed to load procedure',
+                            onRetry: _reloadProcedure,
+                            showProgress: false,
+                            showStaleBanner: false,
+                            skeletonBuilder: (_) => const DetailTabSkeleton(),
+                            emptyBuilder: (_) => const EmptyStateView.inline(
+                              icon: AppIcons.procedures,
+                              title: 'Procedure not found',
+                            ),
+                            builder: (context, procedure) {
+                              return ProcedureConfigEditorContent(
+                                key: _configEditorKey,
+                                initialConfig: procedure.config,
+                                onDirtyChanged: (dirty) => _updateDirty(
+                                  configDirty: dirty,
+                                  procedure: procedure,
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                      ),
+                    ),
+                    _KeepAlive(
+                      child: RefreshIndicator(
+                        onRefresh: _refresh,
+                        child: DetailTabScrollView.box(
+                          scrollKey: PageStorageKey(
+                            'procedure_${widget.procedureId}_stages',
+                          ),
+                          child: EditorHost<KomodoProcedure>(
+                            value: procedureAsync,
+                            isDirty: () => _stagesDirty,
+                            errorTitle: 'Failed to load procedure',
+                            onRetry: _reloadProcedure,
+                            showProgress: false,
+                            showStaleBanner: false,
+                            skeletonBuilder: (_) => const DetailTabSkeleton(),
+                            emptyBuilder: (_) => const EmptyStateView.inline(
+                              icon: AppIcons.procedures,
+                              title: 'Procedure not found',
+                            ),
+                            builder: (context, procedure) {
+                              return ProcedureStagesEditor(
+                                key: _stagesEditorKey,
+                                initialStages: procedure.config.stages,
+                                resourceOptions: widget.resourceOptions,
+                                onDirtyChanged: (dirty) => _updateDirty(
+                                  stagesDirty: dirty,
+                                  procedure: procedure,
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              ActionBusyOverlay(busy: actionsState.isLoading),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -775,7 +789,7 @@ class ProcedureConfigEditorContentState
                 ),
               ),
               const SizedBox(height: AppSpacing.md),
-              TextFormField(
+              LiteralTextFormField(
                 controller: _scheduleTimezone,
                 decoration: InputDecoration(
                   labelText: 'Timezone',
@@ -784,7 +798,7 @@ class ProcedureConfigEditorContentState
                 ),
               ),
               const SizedBox(height: AppSpacing.md),
-              TextFormField(
+              LiteralTextFormField(
                 controller: _schedule,
                 minLines: 1,
                 maxLines: 3,

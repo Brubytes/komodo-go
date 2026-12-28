@@ -16,6 +16,7 @@ import 'package:komodo_go/core/theme/app_tokens.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
 import 'package:komodo_go/core/ui/app_snack_bar.dart';
 import 'package:komodo_go/core/widgets/detail/detail_surface.dart';
+import 'package:komodo_go/core/widgets/detail/detail_unsaved_changes.dart';
 import 'package:komodo_go/core/widgets/main_app_bar.dart';
 import 'package:komodo_go/core/widgets/menus/komodo_select_menu_field.dart';
 import 'package:komodo_go/core/widgets/segmented/app_segmented_control.dart';
@@ -102,9 +103,18 @@ class _ResourceCreationViewState extends ConsumerState<ResourceCreationView> {
 
   ResourceCreationMode _mode = ResourceCreationMode.blank;
   var _advancedExpanded = false;
+
+  /// The form was opened once: its values count even when it is collapsed.
+  var _advancedOpened = false;
   String? _sourceId;
   String? _error;
   var _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _nameController.addListener(() => setState(() {}));
+  }
 
   @override
   void dispose() {
@@ -133,171 +143,180 @@ class _ResourceCreationViewState extends ConsumerState<ResourceCreationView> {
 
     final scheme = Theme.of(context).colorScheme;
 
-    return Scaffold(
-      appBar: MainAppBar(
-        title: 'Create ${widget.kind.singularLabel}',
-        icon: widget.kind.icon,
-      ),
-      body: ListView(
-        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        children: [
-          TextField(
-            key: const ValueKey('resource_name'),
-            autocorrect: false,
-            enableSuggestions: false,
-            smartQuotesType: SmartQuotesType.disabled,
-            smartDashesType: SmartDashesType.disabled,
-            controller: _nameController,
-            enabled: !_saving,
-            textInputAction: TextInputAction.next,
-            decoration: const InputDecoration(
-              labelText: 'Name',
-              hintText: 'Unique resource name',
+    return UnsavedChangesGuard(
+      dirty: _nameController.text.trim().isNotEmpty || _advancedOpened,
+      child: Scaffold(
+        appBar: MainAppBar(
+          title: 'Create ${widget.kind.singularLabel}',
+          icon: widget.kind.icon,
+        ),
+        body: ListView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          children: [
+            TextField(
+              key: const ValueKey('resource_name'),
+              autocorrect: false,
+              enableSuggestions: false,
+              smartQuotesType: SmartQuotesType.disabled,
+              smartDashesType: SmartDashesType.disabled,
+              controller: _nameController,
+              enabled: !_saving,
+              textInputAction: TextInputAction.next,
+              decoration: const InputDecoration(
+                labelText: 'Name',
+                hintText: 'Unique resource name',
+              ),
             ),
-          ),
-          const SizedBox(height: AppSpacing.lg),
-          Text(
-            'Start from',
-            style: Theme.of(context).textTheme.labelLarge?.copyWith(
-              color: scheme.onSurfaceVariant,
-            ),
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          AppSegmentedControl<ResourceCreationMode>(
-            key: const ValueKey('creation_mode'),
-            segments: const [
-              AppSegmentOption(
-                value: ResourceCreationMode.blank,
-                icon: Icons.note_add_outlined,
-                label: 'Empty',
-              ),
-              AppSegmentOption(
-                value: ResourceCreationMode.template,
-                icon: Icons.auto_awesome_outlined,
-                label: 'Template',
-              ),
-              AppSegmentOption(
-                value: ResourceCreationMode.copy,
-                icon: Icons.copy_outlined,
-                label: 'Copy',
-              ),
-            ],
-            value: _mode,
-            onChanged: _saving
-                ? null
-                : (mode) => setState(() {
-                    _mode = mode;
-                    _sourceId = null;
-                    _error = null;
-                  }),
-          ),
-          const SizedBox(height: AppSpacing.lg),
-          if (_mode != ResourceCreationMode.blank)
-            DropdownButtonFormField<String>(
-              key: const ValueKey('creation_source'),
-              initialValue: _sourceId,
-              decoration: InputDecoration(
-                labelText: _mode == ResourceCreationMode.template
-                    ? 'Template'
-                    : 'Resource to copy',
-                helperText: filteredSources.isEmpty
-                    ? _mode == ResourceCreationMode.template
-                          ? 'No templates are available.'
-                          : 'No resources are available.'
-                    : null,
-              ),
-              items: [
-                for (final source in filteredSources)
-                  DropdownMenuItem(value: source.id, child: Text(source.name)),
-              ],
-              onChanged: _saving
-                  ? null
-                  : (value) => setState(() => _sourceId = value),
-            )
-          else ...[
-            if (widget.kind == ResourceKind.builders) ...[
-              Text(
-                'Builder type',
-                style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                ),
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              AppSegmentedControl<String>(
-                key: const ValueKey('builder_creation_type'),
-                segments: const [
-                  AppSegmentOption(
-                    value: 'Server',
-                    icon: AppIcons.server,
-                    label: 'Server',
-                  ),
-                  AppSegmentOption(
-                    value: 'Url',
-                    icon: AppIcons.network,
-                    label: 'URL',
-                  ),
-                  AppSegmentOption(
-                    value: 'Aws',
-                    icon: AppIcons.factory,
-                    label: 'AWS',
-                  ),
-                ],
-                value: _builderType,
-                onChanged: _saving
-                    ? null
-                    : (value) => setState(() => _builderType = value),
-              ),
-              const SizedBox(height: AppSpacing.lg),
-            ],
-            if (_hasFullForm)
-              Theme(
-                data: Theme.of(
-                  context,
-                ).copyWith(dividerColor: Colors.transparent),
-                child: ExpansionTile(
-                  key: const ValueKey('configure_now'),
-                  tilePadding: EdgeInsets.zero,
-                  childrenPadding: EdgeInsets.zero,
-                  initiallyExpanded: _advancedExpanded,
-                  onExpansionChanged: (v) =>
-                      setState(() => _advancedExpanded = v),
-                  title: const Text('Configure now (advanced)'),
-                  subtitle: const Text(
-                    'Optional. You can also configure everything after creating.',
-                  ),
-                  children: [_buildFullForm()],
-                ),
-              ),
-          ],
-          if (_error != null) ...[
             const SizedBox(height: AppSpacing.lg),
             Text(
-              _error!,
-              key: const ValueKey('creation_error'),
-              style: TextStyle(color: scheme.error),
+              'Start from',
+              style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
             ),
+            const SizedBox(height: AppSpacing.sm),
+            AppSegmentedControl<ResourceCreationMode>(
+              key: const ValueKey('creation_mode'),
+              segments: const [
+                AppSegmentOption(
+                  value: ResourceCreationMode.blank,
+                  icon: Icons.note_add_outlined,
+                  label: 'Empty',
+                ),
+                AppSegmentOption(
+                  value: ResourceCreationMode.template,
+                  icon: Icons.auto_awesome_outlined,
+                  label: 'Template',
+                ),
+                AppSegmentOption(
+                  value: ResourceCreationMode.copy,
+                  icon: Icons.copy_outlined,
+                  label: 'Copy',
+                ),
+              ],
+              value: _mode,
+              onChanged: _saving
+                  ? null
+                  : (mode) => setState(() {
+                      _mode = mode;
+                      _sourceId = null;
+                      _error = null;
+                    }),
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            if (_mode != ResourceCreationMode.blank)
+              DropdownButtonFormField<String>(
+                key: const ValueKey('creation_source'),
+                initialValue: _sourceId,
+                decoration: InputDecoration(
+                  labelText: _mode == ResourceCreationMode.template
+                      ? 'Template'
+                      : 'Resource to copy',
+                  helperText: filteredSources.isEmpty
+                      ? _mode == ResourceCreationMode.template
+                            ? 'No templates are available.'
+                            : 'No resources are available.'
+                      : null,
+                ),
+                items: [
+                  for (final source in filteredSources)
+                    DropdownMenuItem(
+                      value: source.id,
+                      child: Text(source.name),
+                    ),
+                ],
+                onChanged: _saving
+                    ? null
+                    : (value) => setState(() => _sourceId = value),
+              )
+            else ...[
+              if (widget.kind == ResourceKind.builders) ...[
+                Text(
+                  'Builder type',
+                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                AppSegmentedControl<String>(
+                  key: const ValueKey('builder_creation_type'),
+                  segments: const [
+                    AppSegmentOption(
+                      value: 'Server',
+                      icon: AppIcons.server,
+                      label: 'Server',
+                    ),
+                    AppSegmentOption(
+                      value: 'Url',
+                      icon: AppIcons.network,
+                      label: 'URL',
+                    ),
+                    AppSegmentOption(
+                      value: 'Aws',
+                      icon: AppIcons.factory,
+                      label: 'AWS',
+                    ),
+                  ],
+                  value: _builderType,
+                  onChanged: _saving
+                      ? null
+                      : (value) => setState(() => _builderType = value),
+                ),
+                const SizedBox(height: AppSpacing.lg),
+              ],
+              if (_hasFullForm)
+                Theme(
+                  data: Theme.of(
+                    context,
+                  ).copyWith(dividerColor: Colors.transparent),
+                  child: ExpansionTile(
+                    key: const ValueKey('configure_now'),
+                    tilePadding: EdgeInsets.zero,
+                    childrenPadding: EdgeInsets.zero,
+                    initiallyExpanded: _advancedExpanded,
+                    maintainState: _advancedOpened,
+                    onExpansionChanged: (v) => setState(() {
+                      _advancedExpanded = v;
+                      _advancedOpened = true;
+                    }),
+                    title: const Text('Configure now (advanced)'),
+                    subtitle: const Text(
+                      'Optional. You can also configure everything after creating.',
+                    ),
+                    children: [_buildFullForm()],
+                  ),
+                ),
+            ],
+            if (_error != null) ...[
+              const SizedBox(height: AppSpacing.lg),
+              Text(
+                _error!,
+                key: const ValueKey('creation_error'),
+                style: TextStyle(color: scheme.error),
+              ),
+            ],
           ],
-        ],
-      ),
-      bottomNavigationBar: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.lg,
-            AppSpacing.sm,
-            AppSpacing.lg,
-            AppSpacing.lg,
-          ),
-          child: FilledButton.icon(
-            key: const ValueKey('create_resource'),
-            onPressed: _saving ? null : _create,
-            icon: _saving
-                ? const SizedBox.square(
-                    dimension: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.add),
-            label: Text(_saving ? 'Creating…' : 'Create resource'),
+        ),
+        bottomNavigationBar: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              AppSpacing.sm,
+              AppSpacing.lg,
+              AppSpacing.lg,
+            ),
+            child: FilledButton.icon(
+              key: const ValueKey('create_resource'),
+              onPressed: _saving ? null : _create,
+              icon: _saving
+                  ? const SizedBox.square(
+                      dimension: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.add),
+              label: Text(_saving ? 'Creating…' : 'Create resource'),
+            ),
           ),
         ),
       ),
@@ -804,7 +823,7 @@ class _ResourceCreationViewState extends ConsumerState<ResourceCreationView> {
     final useConfig = _mode == ResourceCreationMode.blank;
     Map<String, dynamic>? config;
     if (useConfig) {
-      if (_advancedExpanded) {
+      if (_advancedOpened) {
         config = _buildConfig();
       } else if (widget.kind == ResourceKind.builders) {
         config = _buildBuilderConfig(includeFields: false);

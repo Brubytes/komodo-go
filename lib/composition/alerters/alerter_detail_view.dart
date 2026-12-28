@@ -66,9 +66,14 @@ class _AlerterDetailViewState extends ConsumerState<AlerterDetailView>
   void initState() {
     super.initState();
     _nameController = TextEditingController();
-    _endpointUrlController = TextEditingController();
-    _endpointEmailController = TextEditingController();
+    _endpointUrlController = TextEditingController()
+      ..addListener(_onEndpointChanged);
+    _endpointEmailController = TextEditingController()
+      ..addListener(_onEndpointChanged);
   }
+
+  // Rebuilds so the Save/Discard bar follows what is typed.
+  void _onEndpointChanged() => setState(() {});
 
   @override
   void dispose() {
@@ -94,10 +99,9 @@ class _AlerterDetailViewState extends ConsumerState<AlerterDetailView>
       title = _name.isEmpty ? 'Alerter' : _name;
     }
 
-    return PopScope(
-      onPopInvokedWithResult: (didPop, _) {
-        if (didPop) hideDirtySnackBar();
-      },
+    return UnsavedChangesGuard(
+      dirty: _isDirty(),
+      onDiscarded: hideDirtySnackBar,
       child: Scaffold(
         appBar: MainAppBar(
           title: title,
@@ -334,6 +338,7 @@ class _AlerterDetailViewState extends ConsumerState<AlerterDetailView>
   }
 
   bool _isDirty() {
+    if (_loadedMarker == null) return false;
     final nextName = _nameController.text.trim();
     if (nextName != _initialName) return true;
     if (_enabled != _initialEnabled) return true;

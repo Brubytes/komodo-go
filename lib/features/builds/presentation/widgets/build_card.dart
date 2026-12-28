@@ -4,6 +4,7 @@ import 'package:komodo_go/core/widgets/detail/detail_pills.dart';
 import 'package:komodo_go/core/widgets/resource_list/resource_card.dart';
 import 'package:komodo_go/core/widgets/resource_list/resource_card_support.dart';
 import 'package:komodo_go/features/builds/data/models/build.dart';
+import 'package:komodo_go/shared/resources/linked_repo_label.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Card widget displaying build information.
@@ -24,9 +25,11 @@ class BuildCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final state = buildItem.info.state;
-    final repo = buildItem.info.linkedRepo.isNotEmpty
-        ? buildItem.info.linkedRepo
-        : buildItem.info.repo;
+    final repo = linkedRepoLabel(
+      linkedRepo: buildItem.info.linkedRepo,
+      linkedRepoName: buildItem.info.linkedRepoName,
+      repo: buildItem.info.repo,
+    );
     final branch = buildItem.info.branch;
     final version = buildItem.info.version.label;
     final onAction = this.onAction;

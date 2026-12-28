@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:komodo_go/composition/resources/resource_catalog_provider.dart';
@@ -99,6 +100,10 @@ class _ResourceTargetsEditorSheetState
     return EditorSheetScaffold(
       title: widget.title,
       saveLabel: 'Done',
+      dirty: !setEquals(
+        selectedKeys,
+        widget.initial.map((e) => e.key).toSet(),
+      ),
       onSave: () => Navigator.of(context).pop(_items),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

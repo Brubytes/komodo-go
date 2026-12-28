@@ -12,6 +12,7 @@ import 'package:komodo_go/core/widgets/async/action_busy_overlay.dart';
 import 'package:komodo_go/core/widgets/async/async_content.dart';
 import 'package:komodo_go/core/widgets/async/refresh_helpers.dart';
 import 'package:komodo_go/core/widgets/detail/detail_widgets.dart';
+import 'package:komodo_go/core/widgets/inputs/literal_text_form_field.dart';
 import 'package:komodo_go/core/widgets/loading/app_skeleton.dart';
 import 'package:komodo_go/core/widgets/main_app_bar.dart';
 import 'package:komodo_go/features/builders/data/builder_config_compatibility.dart';
@@ -519,7 +520,7 @@ class _BuilderDetailViewState extends ConsumerState<BuilderDetailView>
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              TextField(
+              LiteralTextFormField(
                 key: const ValueKey('builder_name_field'),
                 controller: _nameController,
                 decoration: InputDecoration(
@@ -623,7 +624,7 @@ class _BuilderDetailViewState extends ConsumerState<BuilderDetailView>
             ),
             const Gap(AppSpacing.md),
           ],
-          TextField(
+          LiteralTextFormField(
             key: const ValueKey('builder_server_ids_field'),
             controller: _serverIdsController,
             decoration: InputDecoration(
@@ -648,7 +649,7 @@ class _BuilderDetailViewState extends ConsumerState<BuilderDetailView>
       icon: AppIcons.network,
       child: Column(
         children: [
-          TextField(
+          LiteralTextFormField(
             key: const ValueKey('builder_url_address'),
             controller: _urlAddressController,
             keyboardType: TextInputType.url,
@@ -663,7 +664,7 @@ class _BuilderDetailViewState extends ConsumerState<BuilderDetailView>
               .watch(komodoApiCapabilitiesProvider)
               .supportsBuilderPasskey) ...[
             const Gap(AppSpacing.md),
-            TextField(
+            LiteralTextFormField(
               key: const ValueKey('builder_url_passkey'),
               controller: _urlPasskeyController,
               obscureText: !_showPasskey,
@@ -681,7 +682,7 @@ class _BuilderDetailViewState extends ConsumerState<BuilderDetailView>
             ),
           ],
           const Gap(AppSpacing.md),
-          TextField(
+          LiteralTextFormField(
             key: const ValueKey('builder_url_public_key'),
             controller: _urlPublicKeyController,
             decoration: const InputDecoration(
@@ -726,7 +727,7 @@ class _BuilderDetailViewState extends ConsumerState<BuilderDetailView>
             Row(
               children: [
                 Expanded(
-                  child: TextField(
+                  child: LiteralTextFormField(
                     key: const ValueKey('builder_aws_region'),
                     controller: _awsRegionController,
                     decoration: const InputDecoration(
@@ -738,7 +739,7 @@ class _BuilderDetailViewState extends ConsumerState<BuilderDetailView>
                 ),
                 const Gap(AppSpacing.sm),
                 Expanded(
-                  child: TextField(
+                  child: LiteralTextFormField(
                     key: const ValueKey('builder_aws_instance_type'),
                     controller: _awsInstanceTypeController,
                     decoration: const InputDecoration(
@@ -754,7 +755,7 @@ class _BuilderDetailViewState extends ConsumerState<BuilderDetailView>
             Row(
               children: [
                 Expanded(
-                  child: TextField(
+                  child: LiteralTextFormField(
                     key: const ValueKey('builder_aws_volume_gb'),
                     controller: _awsVolumeGbController,
                     keyboardType: TextInputType.number,
@@ -766,7 +767,7 @@ class _BuilderDetailViewState extends ConsumerState<BuilderDetailView>
                 ),
                 const Gap(AppSpacing.sm),
                 Expanded(
-                  child: TextField(
+                  child: LiteralTextFormField(
                     key: const ValueKey('builder_aws_ami_id'),
                     controller: _awsAmiIdController,
                     decoration: const InputDecoration(
@@ -779,7 +780,7 @@ class _BuilderDetailViewState extends ConsumerState<BuilderDetailView>
               ],
             ),
             const Gap(AppSpacing.md),
-            TextField(
+            LiteralTextFormField(
               key: const ValueKey('builder_aws_key_pair'),
               controller: _awsKeyPairController,
               decoration: const InputDecoration(
@@ -788,7 +789,7 @@ class _BuilderDetailViewState extends ConsumerState<BuilderDetailView>
               ),
             ),
             const Gap(AppSpacing.md),
-            TextField(
+            LiteralTextFormField(
               key: const ValueKey('builder_aws_user_data'),
               controller: _awsUserDataController,
               minLines: 3,
@@ -814,7 +815,7 @@ class _BuilderDetailViewState extends ConsumerState<BuilderDetailView>
               children: [
                 Expanded(
                   flex: 2,
-                  child: TextField(
+                  child: LiteralTextFormField(
                     key: const ValueKey('builder_aws_subnet_id'),
                     controller: _awsSubnetIdController,
                     decoration: const InputDecoration(
@@ -826,7 +827,7 @@ class _BuilderDetailViewState extends ConsumerState<BuilderDetailView>
                 ),
                 const Gap(AppSpacing.sm),
                 Expanded(
-                  child: TextField(
+                  child: LiteralTextFormField(
                     key: const ValueKey('builder_aws_port'),
                     controller: _awsPortController,
                     keyboardType: TextInputType.number,
@@ -839,7 +840,7 @@ class _BuilderDetailViewState extends ConsumerState<BuilderDetailView>
               ],
             ),
             const Gap(AppSpacing.md),
-            TextField(
+            LiteralTextFormField(
               key: const ValueKey('builder_aws_security_groups'),
               controller: _awsSecurityGroupsController,
               minLines: 1,
@@ -851,7 +852,7 @@ class _BuilderDetailViewState extends ConsumerState<BuilderDetailView>
               ),
             ),
             const Gap(AppSpacing.md),
-            TextField(
+            LiteralTextFormField(
               key: const ValueKey('builder_aws_public_key'),
               controller: _awsPublicKeyController,
               decoration: const InputDecoration(
@@ -905,7 +906,7 @@ class _BuilderDetailViewState extends ConsumerState<BuilderDetailView>
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            TextField(
+            LiteralTextFormField(
               key: const ValueKey('builder_aws_secrets'),
               controller: _awsSecretsController,
               minLines: 2,

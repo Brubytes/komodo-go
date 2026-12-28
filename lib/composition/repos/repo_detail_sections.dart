@@ -1,6 +1,7 @@
 import 'package:gap/gap.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
 import 'package:komodo_go/core/widgets/detail/detail_widgets.dart';
+import 'package:komodo_go/core/widgets/inputs/literal_text_form_field.dart';
 import 'package:komodo_go/core/widgets/menus/komodo_select_menu_field.dart';
 import 'package:komodo_go/features/builders/data/models/builder_list_item.dart';
 import 'package:komodo_go/features/providers/data/models/git_provider_account.dart';
@@ -388,7 +389,7 @@ class RepoConfigEditorContentState extends State<RepoConfigEditorContent> {
                   },
                 )
               else
-                TextFormField(
+                LiteralTextFormField(
                   controller: _gitProvider,
                   decoration: const InputDecoration(
                     labelText: 'Git provider',
@@ -397,7 +398,7 @@ class RepoConfigEditorContentState extends State<RepoConfigEditorContent> {
                 ),
               if (gitProviderDomains.isNotEmpty && !providerDomainInList) ...[
                 const Gap(8),
-                TextFormField(
+                LiteralTextFormField(
                   controller: _gitProvider,
                   decoration: const InputDecoration(
                     labelText: 'Git provider (manual)',
@@ -431,7 +432,7 @@ class RepoConfigEditorContentState extends State<RepoConfigEditorContent> {
                   },
                 )
               else
-                TextFormField(
+                LiteralTextFormField(
                   controller: _gitAccount,
                   decoration: InputDecoration(
                     labelText: 'Git account',
@@ -444,7 +445,7 @@ class RepoConfigEditorContentState extends State<RepoConfigEditorContent> {
                 ),
               if (accountsForDomain.isNotEmpty && !accountInList) ...[
                 const Gap(8),
-                TextFormField(
+                LiteralTextFormField(
                   controller: _gitAccount,
                   decoration: const InputDecoration(
                     labelText: 'Git account (manual)',
@@ -454,7 +455,7 @@ class RepoConfigEditorContentState extends State<RepoConfigEditorContent> {
                 ),
               ],
               const Gap(12),
-              TextFormField(
+              LiteralTextFormField(
                 controller: _repo,
                 decoration: const InputDecoration(
                   labelText: 'Repo',
@@ -462,7 +463,7 @@ class RepoConfigEditorContentState extends State<RepoConfigEditorContent> {
                 ),
               ),
               const Gap(12),
-              TextFormField(
+              LiteralTextFormField(
                 controller: _branch,
                 decoration: const InputDecoration(
                   labelText: 'Branch',
@@ -470,7 +471,7 @@ class RepoConfigEditorContentState extends State<RepoConfigEditorContent> {
                 ),
               ),
               const Gap(12),
-              TextFormField(
+              LiteralTextFormField(
                 controller: _commit,
                 decoration: const InputDecoration(
                   labelText: 'Commit',
@@ -491,7 +492,7 @@ class RepoConfigEditorContentState extends State<RepoConfigEditorContent> {
           modified: _modified(const ['path']),
           child: Column(
             children: [
-              TextFormField(
+              LiteralTextFormField(
                 controller: _path,
                 decoration: const InputDecoration(
                   labelText: 'Path',
@@ -531,7 +532,7 @@ class RepoConfigEditorContentState extends State<RepoConfigEditorContent> {
                   },
                 )
               else
-                TextFormField(
+                LiteralTextFormField(
                   controller: _serverId,
                   decoration: InputDecoration(
                     labelText: 'Server ID',
@@ -542,7 +543,7 @@ class RepoConfigEditorContentState extends State<RepoConfigEditorContent> {
                 ),
               if (sortedServers.isNotEmpty && !serverIdInList) ...[
                 const Gap(8),
-                TextFormField(
+                LiteralTextFormField(
                   controller: _serverId,
                   decoration: const InputDecoration(
                     labelText: 'Server ID (manual)',
@@ -574,7 +575,7 @@ class RepoConfigEditorContentState extends State<RepoConfigEditorContent> {
                   },
                 )
               else
-                TextFormField(
+                LiteralTextFormField(
                   controller: _builderId,
                   decoration: const InputDecoration(
                     labelText: 'Builder ID',
@@ -583,7 +584,7 @@ class RepoConfigEditorContentState extends State<RepoConfigEditorContent> {
                 ),
               if (sortedBuilders.isNotEmpty && !builderIdInList) ...[
                 const Gap(8),
-                TextFormField(
+                LiteralTextFormField(
                   controller: _builderId,
                   decoration: const InputDecoration(
                     labelText: 'Builder ID (manual)',
@@ -614,7 +615,7 @@ class RepoConfigEditorContentState extends State<RepoConfigEditorContent> {
                 ).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700),
               ),
               const Gap(8),
-              TextFormField(
+              LiteralTextFormField(
                 key: const ValueKey('repo_on_clone_path'),
                 controller: _onClonePath,
                 decoration: const InputDecoration(
@@ -624,7 +625,7 @@ class RepoConfigEditorContentState extends State<RepoConfigEditorContent> {
                 ),
               ),
               const Gap(8),
-              TextFormField(
+              LiteralTextFormField(
                 key: const ValueKey('repo_on_clone_command'),
                 controller: _onCloneCommand,
                 minLines: 2,
@@ -644,7 +645,7 @@ class RepoConfigEditorContentState extends State<RepoConfigEditorContent> {
                 ).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700),
               ),
               const Gap(8),
-              TextFormField(
+              LiteralTextFormField(
                 key: const ValueKey('repo_on_pull_path'),
                 controller: _onPullPath,
                 decoration: const InputDecoration(
@@ -654,7 +655,7 @@ class RepoConfigEditorContentState extends State<RepoConfigEditorContent> {
                 ),
               ),
               const Gap(8),
-              TextFormField(
+              LiteralTextFormField(
                 key: const ValueKey('repo_on_pull_command'),
                 controller: _onPullCommand,
                 minLines: 2,
@@ -680,7 +681,7 @@ class RepoConfigEditorContentState extends State<RepoConfigEditorContent> {
           modified: _modified(const ['environment', 'env_file_path']),
           child: Column(
             children: [
-              TextFormField(
+              LiteralTextFormField(
                 key: const ValueKey('repo_env_file_path'),
                 controller: _envFilePath,
                 decoration: const InputDecoration(
@@ -690,7 +691,7 @@ class RepoConfigEditorContentState extends State<RepoConfigEditorContent> {
                 ),
               ),
               const Gap(12),
-              TextFormField(
+              LiteralTextFormField(
                 key: const ValueKey('repo_environment_field'),
                 controller: _environment,
                 minLines: 3,

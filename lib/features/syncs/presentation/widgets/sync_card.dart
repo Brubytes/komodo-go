@@ -4,6 +4,7 @@ import 'package:komodo_go/core/widgets/detail/detail_pills.dart';
 import 'package:komodo_go/core/widgets/resource_list/resource_card.dart';
 import 'package:komodo_go/core/widgets/resource_list/resource_card_support.dart';
 import 'package:komodo_go/features/syncs/data/models/sync.dart';
+import 'package:komodo_go/shared/resources/linked_repo_label.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Card widget displaying sync information.
@@ -24,8 +25,11 @@ class SyncCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final branch = sync.info.branch;
-    final linkedRepo = sync.info.linkedRepo;
-    final repoLabel = linkedRepo.isNotEmpty ? linkedRepo : sync.info.repo;
+    final repoLabel = linkedRepoLabel(
+      linkedRepo: sync.info.linkedRepo,
+      linkedRepoName: sync.info.linkedRepoName,
+      repo: sync.info.repo,
+    );
     final resourcePath = sync.info.resourcePath.join('/');
     final onRun = this.onRun;
 

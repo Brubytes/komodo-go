@@ -42,19 +42,27 @@ class _TagsViewState extends ConsumerState<TagsView> {
         onPressed: actionsState.isLoading
             ? null
             : () async {
-                final result = await TagEditorSheet.show(context);
-                if (result == null) return;
-                if (!context.mounted) return;
+                final result = await TagEditorSheet.show(
+                  context,
 
-                final ok = await ref
-                    .read(tagActionsProvider.notifier)
-                    .create(name: result.name, color: result.color);
-
-                if (!context.mounted) return;
+                  onSubmit: (result) async {
+                    final ok = await ref
+                        .read(tagActionsProvider.notifier)
+                        .create(name: result.name, color: result.color);
+                    if (ok) return null;
+                    return ref
+                            .read(tagActionsProvider)
+                            .asError
+                            ?.error
+                            .toString() ??
+                        'Failed to create tag';
+                  },
+                );
+                if (result == null || !context.mounted) return;
                 AppSnackBar.show(
                   context,
-                  ok ? 'Tag created' : 'Failed to create tag',
-                  tone: ok ? AppSnackBarTone.success : AppSnackBarTone.error,
+                  'Tag created',
+                  tone: AppSnackBarTone.success,
                 );
               },
         icon: const Icon(AppIcons.add),
@@ -90,25 +98,28 @@ class _TagsViewState extends ConsumerState<TagsView> {
                         final result = await TagEditorSheet.show(
                           context,
                           initial: tag,
+                          onSubmit: (result) async {
+                            final ok = await ref
+                                .read(tagActionsProvider.notifier)
+                                .update(
+                                  original: tag,
+                                  name: result.name,
+                                  color: result.color,
+                                );
+                            if (ok) return null;
+                            return ref
+                                    .read(tagActionsProvider)
+                                    .asError
+                                    ?.error
+                                    .toString() ??
+                                'Failed to update tag';
+                          },
                         );
-                        if (result == null) return;
-                        if (!context.mounted) return;
-
-                        final ok = await ref
-                            .read(tagActionsProvider.notifier)
-                            .update(
-                              original: tag,
-                              name: result.name,
-                              color: result.color,
-                            );
-
-                        if (!context.mounted) return;
+                        if (result == null || !context.mounted) return;
                         AppSnackBar.show(
                           context,
-                          ok ? 'Tag updated' : 'Failed to update tag',
-                          tone: ok
-                              ? AppSnackBarTone.success
-                              : AppSnackBarTone.error,
+                          'Tag updated',
+                          tone: AppSnackBarTone.success,
                         );
                       },
                       onDelete: () async {

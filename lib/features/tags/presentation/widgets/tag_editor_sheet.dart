@@ -12,17 +12,19 @@ class TagEditorResult {
 }
 
 class TagEditorSheet extends StatefulWidget {
-  const TagEditorSheet({super.key, this.initial});
+  const TagEditorSheet({required this.onSubmit, super.key, this.initial});
 
   final KomodoTag? initial;
+  final EditorSheetSubmit<TagEditorResult> onSubmit;
 
   static Future<TagEditorResult?> show(
     BuildContext context, {
+    required EditorSheetSubmit<TagEditorResult> onSubmit,
     KomodoTag? initial,
   }) {
     return showEditorSheet<TagEditorResult>(
       context,
-      (context) => TagEditorSheet(initial: initial),
+      (context) => TagEditorSheet(initial: initial, onSubmit: onSubmit),
     );
   }
 
@@ -30,7 +32,8 @@ class TagEditorSheet extends StatefulWidget {
   State<TagEditorSheet> createState() => _TagEditorSheetState();
 }
 
-class _TagEditorSheetState extends State<TagEditorSheet> {
+class _TagEditorSheetState extends State<TagEditorSheet>
+    with EditorSheetSubmitMixin<TagEditorSheet> {
   late final TextEditingController _nameController;
   late TagColor _color;
   var _touched = false;
@@ -77,8 +80,10 @@ class _TagEditorSheetState extends State<TagEditorSheet> {
       saveLabel: isEditing ? 'Save' : 'Create',
       dirty: dirty,
       canSave: name.isNotEmpty,
+      saving: submitting,
+      error: submitError,
       onSave: () =>
-          Navigator.of(context).pop(TagEditorResult(name: name, color: _color)),
+          submit(TagEditorResult(name: name, color: _color), widget.onSubmit),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [

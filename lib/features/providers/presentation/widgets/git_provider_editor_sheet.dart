@@ -18,17 +18,23 @@ class GitProviderEditorResult {
 }
 
 class GitProviderEditorSheet extends StatefulWidget {
-  const GitProviderEditorSheet({super.key, this.initial});
+  const GitProviderEditorSheet({
+    required this.onSubmit,
+    super.key,
+    this.initial,
+  });
 
   final GitProviderAccount? initial;
+  final EditorSheetSubmit<GitProviderEditorResult> onSubmit;
 
   static Future<GitProviderEditorResult?> show(
     BuildContext context, {
+    required EditorSheetSubmit<GitProviderEditorResult> onSubmit,
     GitProviderAccount? initial,
   }) {
     return showEditorSheet<GitProviderEditorResult>(
       context,
-      (context) => GitProviderEditorSheet(initial: initial),
+      (context) => GitProviderEditorSheet(initial: initial, onSubmit: onSubmit),
     );
   }
 
@@ -36,7 +42,8 @@ class GitProviderEditorSheet extends StatefulWidget {
   State<GitProviderEditorSheet> createState() => _GitProviderEditorSheetState();
 }
 
-class _GitProviderEditorSheetState extends State<GitProviderEditorSheet> {
+class _GitProviderEditorSheetState extends State<GitProviderEditorSheet>
+    with EditorSheetSubmitMixin<GitProviderEditorSheet> {
   late final TextEditingController _domainController;
   late final TextEditingController _usernameController;
   late final TextEditingController _tokenController;
@@ -82,13 +89,16 @@ class _GitProviderEditorSheetState extends State<GitProviderEditorSheet> {
       saveLabel: _isEditing ? 'Save' : 'Create',
       dirty: _dirty,
       canSave: _valid,
-      onSave: () => Navigator.of(context).pop(
+      saving: submitting,
+      error: submitError,
+      onSave: () => submit(
         GitProviderEditorResult(
           domain: _domainController.text.trim(),
           username: _usernameController.text.trim(),
           token: _tokenController.text.trim(),
           https: _https,
         ),
+        widget.onSubmit,
       ),
       child: AccountEditorFields(
         domainController: _domainController,

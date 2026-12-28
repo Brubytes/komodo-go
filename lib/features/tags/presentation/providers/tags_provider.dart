@@ -68,6 +68,8 @@ class TagActions extends _$TagActions {
       if (!ref.mounted) return false;
       final ok = r.fold((failure) {
         state = AsyncValue.error(failure.displayMessage, StackTrace.current);
+        // Earlier steps may have been saved.
+        ref.invalidate(tagsProvider);
         return false;
       }, (_) => true);
       if (!ok) return false;
@@ -82,6 +84,8 @@ class TagActions extends _$TagActions {
       return r.fold(
         (failure) {
           state = AsyncValue.error(failure.displayMessage, StackTrace.current);
+          // Earlier steps may have been saved.
+          ref.invalidate(tagsProvider);
           return false;
         },
         (_) {

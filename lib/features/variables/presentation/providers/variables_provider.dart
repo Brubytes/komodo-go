@@ -75,6 +75,8 @@ class VariableActions extends _$VariableActions {
       if (!ref.mounted) return false;
       final ok = result.fold((failure) {
         state = AsyncValue.error(failure.displayMessage, StackTrace.current);
+        // Earlier steps may have been saved.
+        ref.invalidate(variablesProvider);
         return false;
       }, (_) => true);
       if (!ok) return false;
@@ -88,6 +90,8 @@ class VariableActions extends _$VariableActions {
       if (!ref.mounted) return false;
       final ok = result.fold((failure) {
         state = AsyncValue.error(failure.displayMessage, StackTrace.current);
+        // Earlier steps may have been saved.
+        ref.invalidate(variablesProvider);
         return false;
       }, (_) => true);
       if (!ok) return false;
@@ -102,6 +106,8 @@ class VariableActions extends _$VariableActions {
       return result.fold(
         (failure) {
           state = AsyncValue.error(failure.displayMessage, StackTrace.current);
+          // Earlier steps may have been saved.
+          ref.invalidate(variablesProvider);
           return false;
         },
         (_) {

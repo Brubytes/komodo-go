@@ -606,7 +606,7 @@ class _UserDetailSheet extends ConsumerWidget {
     );
   }
 
-  /// Awaits [request] and shows an error snackbar when it fails.
+  /// Awaits [request] and shows an error dialog when it fails.
   Future<void> _applyChange(
     BuildContext context,
     WidgetRef ref,
@@ -642,12 +642,7 @@ class _UserDetailSheet extends ConsumerWidget {
         tone: AppSnackBarTone.success,
       );
     } else {
-      final err = ref.read(adminActionsProvider).asError?.error;
-      AppSnackBar.show(
-        context,
-        err != null ? 'Failed: $err' : 'Failed to delete user',
-        tone: AppSnackBarTone.error,
-      );
+      _showActionError(context, ref, 'Failed to delete user');
     }
   }
 }
@@ -808,12 +803,22 @@ class _ServiceUserApiKeysCard extends ConsumerWidget {
 }
 
 /// Shows the last admin action error, or [fallback] when none is recorded.
+///
+/// A dialog, because the user sheet would cover a snackbar.
 void _showActionError(BuildContext context, WidgetRef ref, String fallback) {
   final err = ref.read(adminActionsProvider).asError?.error;
-  AppSnackBar.show(
-    context,
-    err != null ? 'Failed: $err' : fallback,
-    tone: AppSnackBarTone.error,
+  showDialog<void>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: Text(fallback),
+      content: err == null ? null : Text('$err'),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('OK'),
+        ),
+      ],
+    ),
   );
 }
 

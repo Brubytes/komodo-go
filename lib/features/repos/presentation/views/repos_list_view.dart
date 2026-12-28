@@ -3,6 +3,7 @@ import 'package:komodo_go/composition/resources/resource_tag_options_provider.da
 import 'package:komodo_go/core/router/app_router.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
 import 'package:komodo_go/core/ui/app_snack_bar.dart';
+import 'package:komodo_go/core/widgets/dialogs/confirm_destructive_dialog.dart';
 import 'package:komodo_go/core/widgets/layout/list_detail_layout.dart';
 import 'package:komodo_go/core/widgets/resource_list/resource_list_view.dart';
 import 'package:komodo_go/features/repos/data/models/repo.dart';
@@ -68,22 +69,32 @@ final _reposListConfig = ResourceListConfig<RepoListItem>(
     onTap: () => context.openDetail(
       '${AppRoutes.repos}/${item.id}?name=${Uri.encodeComponent(item.name)}',
     ),
-    onAction: (action) => _handleAction(context, ref, item.id, action),
+    onAction: (action) => _handleAction(context, ref, item, action),
   ),
 );
 
 Future<void> _handleAction(
   BuildContext context,
   WidgetRef ref,
-  String repoId,
+  RepoListItem repo,
   RepoAction action,
 ) async {
+  if (action == RepoAction.cancelBuild) {
+    final confirmed = await confirmDestructive(
+      context,
+      title: 'Cancel build?',
+      message: 'Cancel the running build for "${repo.name}"?',
+      confirmLabel: 'Cancel build',
+    );
+    if (!confirmed || !context.mounted) return;
+  }
+
   final actions = ref.read(repoActionsProvider.notifier);
   final success = await switch (action) {
-    RepoAction.clone => actions.clone(repoId),
-    RepoAction.pull => actions.pull(repoId),
-    RepoAction.build => actions.buildRepo(repoId),
-    RepoAction.cancelBuild => actions.cancelBuild(repoId),
+    RepoAction.clone => actions.clone(repo.id),
+    RepoAction.pull => actions.pull(repo.id),
+    RepoAction.build => actions.buildRepo(repo.id),
+    RepoAction.cancelBuild => actions.cancelBuild(repo.id),
   };
 
   if (context.mounted) {

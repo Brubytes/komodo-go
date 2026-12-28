@@ -1,5 +1,6 @@
 import 'package:komodo_go/core/theme/app_tokens.dart';
 import 'package:komodo_go/core/ui/app_motion.dart';
+import 'package:komodo_go/core/widgets/inputs/literal_text_form_field.dart';
 import 'package:material_ui/material_ui.dart';
 
 InputDecoration _decorationWithoutSubText(
@@ -379,49 +380,125 @@ class KomodoSelectMenuField<T> extends StatelessWidget {
   }
 }
 
-/// FormField wrapper around [KomodoSelectMenuField].
+/// A [KomodoSelectMenuField] over known values that also accepts others.
 ///
-/// Use this as a drop-in replacement for `DropdownButtonFormField`.
-class KomodoSelectMenuFormField<T> extends FormField<T> {
-  KomodoSelectMenuFormField({
-    required this.items,
-    required this.decoration,
-    this.onChanged,
-    this.hintText,
-    this.menuMaxHeight,
-    super.initialValue,
-    super.enabled = true,
-    super.autovalidateMode,
-    super.validator,
-    super.onSaved,
+/// The menu offers [options] plus "None" (empty) and "Custom…". The latter,
+/// and any value missing from [options], shows a plain text field instead.
+/// [controller] holds the value, so resetting it also resets the menu.
+class KomodoSelectOrCustomField extends StatefulWidget {
+  const KomodoSelectOrCustomField({
+    required this.controller,
+    required this.options,
+    required this.label,
+    required this.icon,
+    this.customLabel,
     super.key,
-  }) : super(
-         builder: (state) {
-           void handleChanged(T? v) {
-             state.didChange(v);
-             onChanged?.call(v);
-           }
+  });
 
-           final effectiveOnChanged =
-               (state.widget.enabled && onChanged != null)
-               ? handleChanged
-               : null;
+  final TextEditingController controller;
+  final List<KomodoSelectMenuItem<String>> options;
+  final String label;
 
-           return KomodoSelectMenuField<T>(
-             value: state.value,
-             items: items,
-             hintText: hintText,
-             menuMaxHeight: menuMaxHeight,
-             enabled: state.widget.enabled,
-             decoration: decoration.copyWith(errorText: state.errorText),
-             onChanged: effectiveOnChanged,
-           );
-         },
-       );
+  /// Label of the text field, defaults to [label].
+  final String? customLabel;
+  final IconData icon;
 
-  final List<KomodoSelectMenuItem<T>> items;
-  final InputDecoration decoration;
-  final ValueChanged<T?>? onChanged;
-  final String? hintText;
-  final double? menuMaxHeight;
+  @override
+  State<KomodoSelectOrCustomField> createState() =>
+      _KomodoSelectOrCustomFieldState();
+}
+
+class _KomodoSelectOrCustomFieldState extends State<KomodoSelectOrCustomField> {
+  static const _customValue = '\u0000custom';
+
+  final _focusNode = FocusNode();
+  var _custom = false;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.controller.addListener(_onValueChanged);
+  }
+
+  @override
+  void didUpdateWidget(covariant KomodoSelectOrCustomField oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller == widget.controller) return;
+    oldWidget.controller.removeListener(_onValueChanged);
+    widget.controller.addListener(_onValueChanged);
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_onValueChanged);
+    _focusNode.dispose();
+    super.dispose();
+  }
+
+  void _onValueChanged() {
+    // Typing keeps the text field even when the text matches an option on the
+    // way. A change from outside (discard, server update) goes to the menu.
+    setState(() => _custom = _focusNode.hasFocus);
+  }
+
+  void _select(String value) {
+    if (value != _customValue) {
+      widget.controller.text = value;
+      setState(() => _custom = false);
+      return;
+    }
+    setState(() => _custom = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _focusNode.requestFocus();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final value = widget.controller.text.trim();
+    final listed =
+        value.isEmpty || widget.options.any((option) => option.value == value);
+
+    if (widget.options.isEmpty || _custom || !listed) {
+      return LiteralTextFormField(
+        controller: widget.controller,
+        focusNode: _focusNode,
+        decoration: InputDecoration(
+          labelText: widget.customLabel ?? widget.label,
+          prefixIcon: Icon(widget.icon),
+          suffixIcon: widget.options.isEmpty
+              ? null
+              : PopupMenuButton<String>(
+                  tooltip: 'Choose from list',
+                  icon: const Icon(Icons.expand_more),
+                  onSelected: _select,
+                  itemBuilder: (context) => [
+                    const PopupMenuItem(value: '', child: Text('None')),
+                    for (final option in widget.options)
+                      PopupMenuItem(
+                        value: option.value,
+                        child: Text(option.label),
+                      ),
+                  ],
+                ),
+        ),
+      );
+    }
+
+    return KomodoSelectMenuField<String>(
+      value: value,
+      decoration: InputDecoration(
+        labelText: widget.label,
+        prefixIcon: Icon(widget.icon),
+      ),
+      items: [
+        const KomodoSelectMenuItem(value: '', label: 'None'),
+        ...widget.options,
+        const KomodoSelectMenuItem(value: _customValue, label: 'Custom…'),
+      ],
+      onChanged: (value) {
+        if (value != null) _select(value);
+      },
+    );
+  }
 }

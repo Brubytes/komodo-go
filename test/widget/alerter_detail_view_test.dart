@@ -58,4 +58,56 @@ void main() {
     expect(editableWithText('https://mine.example'), findsOneWidget);
     expect(editableWithText('https://server.example'), findsNothing);
   });
+
+  testWidgets('editing only the endpoint URL offers to save and guards back', (
+    tester,
+  ) async {
+    const detail = AlerterDetail(
+      id: 'a1',
+      name: 'alerts',
+      updatedAt: '1',
+      config: AlerterConfig(
+        endpoint: AlerterEndpoint(type: 'Slack', url: 'https://old.example'),
+      ),
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          alerterDetailProvider('a1').overrideWith((ref) async => detail),
+        ],
+        child: MaterialApp(
+          home: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const AlerterDetailView(
+                    alerterIdOrName: 'a1',
+                  ),
+                ),
+              ),
+              child: const Text('Open'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    final bar = find.byKey(const ValueKey('detail_unsaved_changes_bar'));
+    expect(bar, findsNothing);
+
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Endpoint URL'),
+      'https://new.example',
+    );
+    await tester.pumpAndSettle();
+    expect(bar, findsOneWidget);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Discard changes?'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'Discard').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Open'), findsOneWidget);
+  });
 }

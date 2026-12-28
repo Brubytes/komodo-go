@@ -1,4 +1,5 @@
 import 'package:komodo_go/core/error/provider_error.dart';
+import 'package:komodo_go/core/network/refresh_in_place.dart';
 import 'package:komodo_go/features/actions/data/models/action.dart';
 import 'package:komodo_go/features/actions/data/repositories/action_repository.dart';
 import 'package:komodo_go/shared/resources/providers/resource_action_executor.dart';
@@ -21,6 +22,20 @@ class Actions extends _$Actions {
     final result = await repository.listActions();
 
     return unwrapOrThrow(result);
+  }
+
+  /// Poll tick: updates the list only when something changed, without a
+  /// loading state.
+  Future<void> pollRefresh() async {
+    final repository = ref.read(actionRepositoryProvider);
+    if (repository == null || state.isLoading) return;
+    await refreshInPlace<List<ActionListItem>>(
+      current: state.value,
+      fetch: () async => unwrapOrThrow(await repository.listActions()),
+      apply: (value) => state = AsyncData(value),
+      equals: listEq,
+      isMounted: () => ref.mounted,
+    );
   }
 
   /// Refreshes the actions list.

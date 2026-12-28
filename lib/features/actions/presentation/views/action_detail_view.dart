@@ -19,12 +19,14 @@ import 'package:komodo_go/core/widgets/async/refresh_helpers.dart';
 import 'package:komodo_go/core/widgets/detail/detail_widgets.dart';
 import 'package:komodo_go/core/widgets/dialogs/confirm_destructive_dialog.dart';
 import 'package:komodo_go/core/widgets/empty_state_view.dart';
+import 'package:komodo_go/core/widgets/inputs/literal_text_form_field.dart';
 import 'package:komodo_go/core/widgets/main_app_bar.dart';
 import 'package:komodo_go/core/widgets/menus/komodo_select_menu_field.dart';
 import 'package:komodo_go/features/actions/data/models/action.dart';
 import 'package:komodo_go/features/actions/presentation/providers/actions_provider.dart';
 import 'package:komodo_go/features/actions/presentation/utils/action_args_parser.dart';
 import 'package:komodo_go/features/actions/presentation/widgets/action_card.dart';
+import 'package:komodo_go/shared/widgets/active_state_poller.dart';
 import 'package:komodo_go/shared/widgets/automation_toggles_block.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:syntax_highlight/syntax_highlight.dart';
@@ -129,212 +131,223 @@ class _ActionDetailViewState extends ConsumerState<ActionDetailView>
         : () => unawaited(_runAction(context, action));
     final status = actionAppBarStatus(listItem: listItem);
 
-    return Scaffold(
-      appBar: MainAppBar(
-        title: widget.actionName,
-        icon: AppIcons.actions,
-        status: status,
-        actions: widget.appBarActions,
-      ),
-      bottomNavigationBar: action == null
-          ? null
-          : DetailActionBar(
-              primary: DetailActionButton(
-                label: running ? 'Running…' : 'Run',
-                icon: AppIcons.play,
-                loading: running || actionsState.isLoading,
-                onPressed: onRun,
-              ),
-              secondary: [
-                if (canCancel)
-                  DetailActionButton(
-                    label: 'Cancel',
-                    icon: AppIcons.canceled,
-                    onPressed: actionsState.isLoading
-                        ? null
-                        : () => unawaited(
-                            _cancelAction(context, action),
-                          ),
+    return ActiveStatePoller(
+      active: running,
+      onPoll: () => ref.read(actionsProvider.notifier).pollRefresh(),
+      onSettled: () => ref.invalidate(actionDetailProvider(actionId)),
+      child: UnsavedChangesGuard(
+        dirty: _dirty,
+        onDiscarded: hideDirtySnackBar,
+        child: Scaffold(
+          appBar: MainAppBar(
+            title: widget.actionName,
+            icon: AppIcons.actions,
+            status: status,
+            actions: widget.appBarActions,
+          ),
+          bottomNavigationBar: action == null
+              ? null
+              : DetailActionBar(
+                  primary: DetailActionButton(
+                    label: running ? 'Running…' : 'Run',
+                    icon: AppIcons.play,
+                    loading: running || actionsState.isLoading,
+                    onPressed: onRun,
                   ),
-              ],
-              moreGroups: widget.manageGroups,
-            ),
-      body: Stack(
-        children: [
-          NestedScrollView(
-            key: _nestedScrollKey,
-            headerSliverBuilder: (context, innerBoxIsScrolled) {
-              return [
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-                    child: AsyncContent<KomodoAction?>(
-                      value: actionAsync,
-                      errorTitle: 'Failed to load action',
-                      onRetry: _reloadAction,
-                      showProgress: !_pulling,
-                      bannerPadding: const EdgeInsets.only(
-                        bottom: AppSpacing.sm,
+                  secondary: [
+                    if (canCancel)
+                      DetailActionButton(
+                        label: 'Cancel',
+                        icon: AppIcons.canceled,
+                        onPressed: actionsState.isLoading
+                            ? null
+                            : () => unawaited(
+                                _cancelAction(context, action),
+                              ),
                       ),
-                      skeletonBuilder: (_) => const DetailHeaderSkeleton(
-                        facts: 2,
-                      ),
-                      builder: (context, action) {
-                        if (action == null) {
-                          return const EmptyStateView.inline(
-                            icon: AppIcons.actions,
-                            title: 'Action not found',
-                          );
-                        }
-                        return Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            _ActionHeader(
-                              action: action,
-                              listItem: listItem,
-                              onRun: onRun,
-                            ),
+                  ],
+                  moreGroups: widget.manageGroups,
+                ),
+          body: Stack(
+            children: [
+              NestedScrollView(
+                key: _nestedScrollKey,
+                headerSliverBuilder: (context, innerBoxIsScrolled) {
+                  return [
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                        child: AsyncContent<KomodoAction?>(
+                          value: actionAsync,
+                          errorTitle: 'Failed to load action',
+                          onRetry: _reloadAction,
+                          showProgress: !_pulling,
+                          bannerPadding: const EdgeInsets.only(
+                            bottom: AppSpacing.sm,
+                          ),
+                          skeletonBuilder: (_) => const DetailHeaderSkeleton(
+                            facts: 2,
+                          ),
+                          builder: (context, action) {
+                            if (action == null) {
+                              return const EmptyStateView.inline(
+                                icon: AppIcons.actions,
+                                title: 'Action not found',
+                              );
+                            }
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                _ActionHeader(
+                                  action: action,
+                                  listItem: listItem,
+                                  onRun: onRun,
+                                ),
 
-                            if (_lastUpdateId != null &&
-                                _lastUpdateId!.isNotEmpty)
-                              Align(
-                                alignment: Alignment.centerLeft,
-                                child: TextButton.icon(
-                                  key: const ValueKey('action_view_update'),
-                                  onPressed: () => unawaited(
-                                    context.push(
-                                      '${AppRoutes.updateDetails}/'
-                                      '${Uri.encodeComponent(_lastUpdateId!)}',
+                                if (_lastUpdateId != null &&
+                                    _lastUpdateId!.isNotEmpty)
+                                  Align(
+                                    alignment: Alignment.centerLeft,
+                                    child: TextButton.icon(
+                                      key: const ValueKey('action_view_update'),
+                                      onPressed: () => unawaited(
+                                        context.push(
+                                          '${AppRoutes.updateDetails}/'
+                                          '${Uri.encodeComponent(_lastUpdateId!)}',
+                                        ),
+                                      ),
+                                      icon: const Icon(AppIcons.notepadText),
+                                      label: const Text('View update'),
                                     ),
                                   ),
-                                  icon: const Icon(AppIcons.notepadText),
-                                  label: const Text('View update'),
-                                ),
-                              ),
-                          ],
-                        );
-                      },
-                    ),
-                  ),
-                ),
-                SliverOverlapAbsorber(
-                  handle: NestedScrollView.sliverOverlapAbsorberHandleFor(
-                    context,
-                  ),
-                  sliver: SliverPersistentHeader(
-                    pinned: true,
-                    delegate: _PinnedTabBarHeaderDelegate(
-                      backgroundColor: scheme.surface,
-                      tabBar: buildDetailTabBar(
-                        context: context,
-                        controller: _tabController,
-                        nestedScrollKey: _nestedScrollKey,
-                        indicatorColor: status == null
-                            ? null
-                            : pillToneAccent(
-                                Theme.of(context).colorScheme,
-                                status.tone,
-                              ),
-                        tabs: const [
-                          Tab(
-                            icon: Icon(AppIcons.config),
-                            text: 'Config',
-                          ),
-                          Tab(
-                            icon: Icon(AppIcons.notepadText),
-                            text: 'Script',
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ];
-            },
-            body: TabBarView(
-              controller: _tabController,
-              children: [
-                _KeepAlive(
-                  child: RefreshIndicator(
-                    onRefresh: _refresh,
-                    child: DetailTabScrollView.box(
-                      scrollKey: PageStorageKey(
-                        'action_${widget.actionId}_config',
-                      ),
-                      child: EditorHost<KomodoAction>(
-                        value: actionAsync,
-                        isDirty: () => _dirty,
-                        errorTitle: 'Failed to load action',
-                        onRetry: _reloadAction,
-                        showProgress: false,
-                        showStaleBanner: false,
-                        skeletonBuilder: (_) => const DetailTabSkeleton(),
-                        emptyBuilder: (_) => const EmptyStateView.inline(
-                          icon: AppIcons.actions,
-                          title: 'Action not found',
+                              ],
+                            );
+                          },
                         ),
-                        builder: (context, action) {
-                          final fileController = _ensureFileContentsController(
-                            action.config.fileContents,
-                          );
-                          return ActionConfigEditorContent(
-                            key: _configEditorKey,
-                            initialConfig: action.config,
-                            fileContentsController: fileController,
-                            onDirtyChanged: (dirty) {
-                              _setDirty(dirty);
-                              syncDirtySnackBar(
-                                dirty: dirty,
-                                onDiscard: () => _discardConfig(action),
-                                onSave: () => _saveConfig(action: action),
-                                saveEnabled: !_configSaveInFlight,
-                              );
-                            },
-                          );
-                        },
                       ),
                     ),
-                  ),
-                ),
-                _KeepAlive(
-                  child: RefreshIndicator(
-                    onRefresh: _refresh,
-                    child: DetailTabScrollView.box(
-                      scrollKey: PageStorageKey(
-                        'action_${widget.actionId}_file_content',
+                    SliverOverlapAbsorber(
+                      handle: NestedScrollView.sliverOverlapAbsorberHandleFor(
+                        context,
                       ),
-                      child: AsyncContent<KomodoAction?>(
-                        value: actionAsync,
-                        errorTitle: 'Failed to load action',
-                        onRetry: _reloadAction,
-                        showProgress: false,
-                        showStaleBanner: false,
-                        skeletonBuilder: (_) => const DetailTabSkeleton(),
-                        builder: (context, action) {
-                          if (action == null) {
-                            return const EmptyStateView.inline(
+                      sliver: SliverPersistentHeader(
+                        pinned: true,
+                        delegate: _PinnedTabBarHeaderDelegate(
+                          backgroundColor: scheme.surface,
+                          tabBar: buildDetailTabBar(
+                            context: context,
+                            controller: _tabController,
+                            nestedScrollKey: _nestedScrollKey,
+                            indicatorColor: status == null
+                                ? null
+                                : pillToneAccent(
+                                    Theme.of(context).colorScheme,
+                                    status.tone,
+                                  ),
+                            tabs: const [
+                              Tab(
+                                icon: Icon(AppIcons.config),
+                                text: 'Config',
+                              ),
+                              Tab(
+                                icon: Icon(AppIcons.notepadText),
+                                text: 'Script',
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ];
+                },
+                body: TabBarView(
+                  controller: _tabController,
+                  children: [
+                    _KeepAlive(
+                      child: RefreshIndicator(
+                        onRefresh: _refresh,
+                        child: DetailTabScrollView.box(
+                          scrollKey: PageStorageKey(
+                            'action_${widget.actionId}_config',
+                          ),
+                          child: EditorHost<KomodoAction>(
+                            value: actionAsync,
+                            isDirty: () => _dirty,
+                            errorTitle: 'Failed to load action',
+                            onRetry: _reloadAction,
+                            showProgress: false,
+                            showStaleBanner: false,
+                            skeletonBuilder: (_) => const DetailTabSkeleton(),
+                            emptyBuilder: (_) => const EmptyStateView.inline(
                               icon: AppIcons.actions,
                               title: 'Action not found',
-                            );
-                          }
-
-                          final fileController = _ensureFileContentsController(
-                            action.config.fileContents,
-                          );
-                          return DetailCodeEditor(
-                            controller: fileController,
-                            maxHeight: 420,
-                          );
-                        },
+                            ),
+                            builder: (context, action) {
+                              final fileController =
+                                  _ensureFileContentsController(
+                                    action.config.fileContents,
+                                  );
+                              return ActionConfigEditorContent(
+                                key: _configEditorKey,
+                                initialConfig: action.config,
+                                fileContentsController: fileController,
+                                onDirtyChanged: (dirty) {
+                                  _setDirty(dirty);
+                                  syncDirtySnackBar(
+                                    dirty: dirty,
+                                    onDiscard: () => _discardConfig(action),
+                                    onSave: () => _saveConfig(action: action),
+                                    saveEnabled: !_configSaveInFlight,
+                                  );
+                                },
+                              );
+                            },
+                          ),
+                        ),
                       ),
                     ),
-                  ),
+                    _KeepAlive(
+                      child: RefreshIndicator(
+                        onRefresh: _refresh,
+                        child: DetailTabScrollView.box(
+                          scrollKey: PageStorageKey(
+                            'action_${widget.actionId}_file_content',
+                          ),
+                          child: AsyncContent<KomodoAction?>(
+                            value: actionAsync,
+                            errorTitle: 'Failed to load action',
+                            onRetry: _reloadAction,
+                            showProgress: false,
+                            showStaleBanner: false,
+                            skeletonBuilder: (_) => const DetailTabSkeleton(),
+                            builder: (context, action) {
+                              if (action == null) {
+                                return const EmptyStateView.inline(
+                                  icon: AppIcons.actions,
+                                  title: 'Action not found',
+                                );
+                              }
+
+                              final fileController =
+                                  _ensureFileContentsController(
+                                    action.config.fileContents,
+                                  );
+                              return DetailCodeEditor(
+                                controller: fileController,
+                                maxHeight: 420,
+                              );
+                            },
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+              ActionBusyOverlay(busy: actionsState.isLoading),
+            ],
           ),
-          ActionBusyOverlay(busy: actionsState.isLoading),
-        ],
+        ),
       ),
     );
   }
@@ -393,7 +406,9 @@ class _ActionDetailViewState extends ConsumerState<ActionDetailView>
 
     final success = await ref
         .read(actionActionsProvider.notifier)
-        .cancel(action.id, updateId: _lastUpdateId);
+        // No update id: Core then cancels the active run, which may have been
+        // started by a schedule or another user.
+        .cancel(action.id);
     if (!mounted) return;
 
     if (success) {
@@ -779,7 +794,7 @@ class ActionConfigEditorContentState extends State<ActionConfigEditorContent> {
                 ),
               ),
               const SizedBox(height: AppSpacing.sm),
-              TextFormField(
+              LiteralTextFormField(
                 controller: _arguments,
                 minLines: 2,
                 maxLines: 10,
@@ -865,7 +880,7 @@ class ActionConfigEditorContentState extends State<ActionConfigEditorContent> {
                 ),
               ),
               const SizedBox(height: AppSpacing.md),
-              TextFormField(
+              LiteralTextFormField(
                 controller: _scheduleTimezone,
                 decoration: InputDecoration(
                   labelText: 'Timezone',
@@ -874,7 +889,7 @@ class ActionConfigEditorContentState extends State<ActionConfigEditorContent> {
                 ),
               ),
               const SizedBox(height: AppSpacing.md),
-              TextFormField(
+              LiteralTextFormField(
                 controller: _schedule,
                 minLines: 1,
                 maxLines: 3,
@@ -1075,7 +1090,7 @@ class _RunActionDialogState extends State<_RunActionDialog> {
               ),
               const Gap(AppSpacing.md),
             ],
-            TextField(
+            LiteralTextFormField(
               key: const ValueKey('action_run_args_input'),
               controller: _controller,
               maxLines: 5,
