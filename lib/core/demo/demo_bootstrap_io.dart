@@ -64,12 +64,20 @@ class DemoBootstrapImpl {
       await store.saveCredentials(profile.id, credentials);
     }
 
-    if (demoAutoConnect && hasCompletedOnboarding) {
+    if (demoAutoConnect && hasCompletedOnboarding && !store.isLoggedOut) {
       final activeId = await store.getActiveConnectionId();
       if (activeId == null) {
         await store.setActiveConnectionId(profile.id);
       }
     }
+  }
+
+  static Future<bool> ensureRunning() async {
+    final backend = _backend;
+    if (backend == null) return false;
+    if (!await backend.ensureRunning()) return false;
+    await ensureInitialized();
+    return true;
   }
 
   /// Finds the existing demo connection, preferring the reserved id and

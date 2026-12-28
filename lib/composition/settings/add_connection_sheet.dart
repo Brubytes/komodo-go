@@ -9,7 +9,6 @@ import 'package:komodo_go/core/ui/app_motion.dart';
 import 'package:komodo_go/core/widgets/always_paste_context_menu.dart';
 import 'package:komodo_go/core/widgets/loading/app_skeleton.dart';
 import 'package:komodo_go/core/widgets/server_url_warning.dart';
-import 'package:komodo_go/features/auth/data/models/auth_state.dart';
 import 'package:komodo_go/features/auth/presentation/providers/auth_provider.dart';
 import 'package:komodo_go/features/auth/presentation/providers/connection_draft_provider.dart';
 import 'package:komodo_go/features/auth/presentation/utils/connection_input.dart';
@@ -34,7 +33,6 @@ class AddConnectionSheet extends HookConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final authAsync = ref.watch(authProvider);
     final draft = ref.watch(connectionDraftProvider);
     final authNotifier = ref.read(authProvider.notifier);
     final draftNotifier = ref.read(connectionDraftProvider.notifier);
@@ -62,14 +60,10 @@ class AddConnectionSheet extends HookConsumerWidget {
           draft.customHeaders.isNotEmpty,
     );
 
-    useListenable(baseUrlController);
+    final isSaving = useState(false);
+    final saveError = useState<Failure?>(null);
 
-    ref.listen(authProvider, (previous, next) {
-      final nextState = next.value;
-      if (nextState is AuthStateAuthenticated) {
-        draftNotifier.reset();
-      }
-    });
+    useListenable(baseUrlController);
 
     useEffect(
       () {
@@ -113,11 +107,13 @@ class AddConnectionSheet extends HookConsumerWidget {
     );
 
     Future<void> handleSave() async {
-      if (!(formKey.currentState?.validate() ?? false)) {
+      if (isSaving.value || !(formKey.currentState?.validate() ?? false)) {
         return;
       }
 
-      await authNotifier.login(
+      isSaving.value = true;
+      saveError.value = null;
+      final failure = await authNotifier.addConnection(
         name: connectionNameController.text,
         baseUrl: normalizeServerUrl(baseUrlController.text),
         apiKey: apiKeyController.text,
@@ -128,11 +124,12 @@ class AddConnectionSheet extends HookConsumerWidget {
         customHeaders: customHeaders.value,
       );
 
+      if (failure == null) draftNotifier.reset();
+      // Switching to the new connection usually removed this sheet already.
       if (!context.mounted) return;
-      final nextState = ref.read(authProvider).value;
-      if (nextState is! AuthStateError) {
-        Navigator.of(context).pop();
-      }
+      isSaving.value = false;
+      saveError.value = failure;
+      if (failure == null) Navigator.of(context).pop();
     }
 
     return Padding(
@@ -173,7 +170,7 @@ class AddConnectionSheet extends HookConsumerWidget {
                   const Gap(AppSpacing.lg),
                   const ApiKeyHint(),
                   const Gap(AppSpacing.lg),
-                  if (authAsync.value is AuthStateError) ...[
+                  if (saveError.value case final failure?) ...[
                     Container(
                       padding: const EdgeInsets.all(AppSpacing.md),
                       decoration: BoxDecoration(
@@ -191,9 +188,7 @@ class AddConnectionSheet extends HookConsumerWidget {
                           const Gap(AppSpacing.sm),
                           Expanded(
                             child: Text(
-                              (authAsync.value! as AuthStateError)
-                                  .failure
-                                  .displayMessage,
+                              failure.displayMessage,
                               style: TextStyle(
                                 color: Theme.of(context).colorScheme.error,
                               ),
@@ -329,8 +324,8 @@ class AddConnectionSheet extends HookConsumerWidget {
                   SizedBox(
                     width: double.infinity,
                     child: FilledButton(
-                      onPressed: authAsync.isLoading ? null : handleSave,
-                      child: authAsync.isLoading
+                      onPressed: isSaving.value ? null : handleSave,
+                      child: isSaving.value
                           ? const SizedBox(
                               height: 20,
                               width: 20,

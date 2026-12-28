@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:komodo_go/core/api/komodo_api_capabilities.dart';
+import 'package:komodo_go/core/demo/demo_config.dart';
 import 'package:komodo_go/core/error/failures.dart';
 import 'package:komodo_go/core/onboarding/onboarding_storage.dart';
 import 'package:komodo_go/core/providers/connections_provider.dart';
@@ -343,6 +346,173 @@ void main() {
       expect(state?.isAuthenticated, isTrue);
       expect(state?.connection?.id, second.id);
       verify(() => authRepository.validateCredentials(any())).called(1);
+    });
+
+    group('with a live connection', () {
+      late String connectionId;
+
+      void whenAuthenticate(Either<Failure, ApiCredentials> result) {
+        when(
+          () => authRepository.authenticate(
+            baseUrl: any(named: 'baseUrl'),
+            apiKey: any(named: 'apiKey'),
+            apiSecret: any(named: 'apiSecret'),
+            proxyAuthEnabled: any(named: 'proxyAuthEnabled'),
+            proxyAuthUsername: any(named: 'proxyAuthUsername'),
+            proxyAuthPassword: any(named: 'proxyAuthPassword'),
+            customHeaders: any(named: 'customHeaders'),
+          ),
+        ).thenAnswer((_) async => result);
+      }
+
+      Future<Failure?> addSecond() => container
+          .read(authProvider.notifier)
+          .addConnection(
+            baseUrl: 'https://second.example',
+            apiKey: 'key',
+            apiSecret: 'secret',
+            name: 'Second',
+          );
+
+      setUp(() async {
+        when(
+          () => authRepository.validateCredentials(any()),
+        ).thenAnswer((_) async => Right(_coreVersion));
+        connectionId = await seedConnection();
+        container.listen(authProvider, (_, _) {});
+        await container.read(authProvider.future);
+        clearInteractions(authRepository);
+      });
+
+      test('a failed addConnection keeps the session', () async {
+        whenAuthenticate(const Left(Failure.auth(message: 'Wrong key')));
+        final states = <AuthState?>[];
+        container.listen(authProvider, (_, next) => states.add(next.value));
+
+        final failure = await addSecond();
+
+        expect(failure?.displayMessage, 'Wrong key');
+        expect(states, isEmpty);
+        expect(
+          container.read(activeConnectionProvider)?.connectionId,
+          connectionId,
+        );
+      });
+
+      test('addConnection that cannot be saved keeps the session', () async {
+        whenAuthenticate(const Right(_credentials));
+        throwOnSecureWrite = true;
+
+        expect(
+          (await addSecond())?.displayMessage,
+          contains('could not be saved securely'),
+        );
+        expect(
+          container.read(authProvider).value?.connection?.id,
+          connectionId,
+        );
+      });
+
+      test('addConnection switches through the splash state', () async {
+        whenAuthenticate(const Right(_credentials));
+        final states = <AuthState?>[];
+        container.listen(authProvider, (_, next) => states.add(next.value));
+
+        expect(await addSecond(), isNull);
+        await container.read(authProvider.future);
+
+        expect(states.first, const AuthState.loading());
+        expect(
+          container.read(authProvider).value?.connection?.name,
+          'Second',
+        );
+      });
+
+      test(
+        'renaming neither validates again nor replaces the client',
+        () async {
+          final dio = container.read(dioProvider);
+
+          await container
+              .read(connectionsProvider.notifier)
+              .updateConnectionDetails(
+                connectionId: connectionId,
+                name: 'Rack',
+              );
+          await container.pump();
+
+          expect(
+            container.read(authProvider).value?.connection?.name,
+            'Rack',
+          );
+          expect(container.read(activeConnectionProvider)?.name, 'Rack');
+          expect(container.read(dioProvider), same(dio));
+          verifyNever(() => authRepository.validateCredentials(any()));
+        },
+      );
+
+      test('new credentials of the active connection are validated', () async {
+        await container
+            .read(connectionsProvider.notifier)
+            .updateConnectionDetails(
+              connectionId: connectionId,
+              apiKey: 'new-key',
+            );
+        await container.read(authProvider.future);
+
+        final validated =
+            verify(
+                  () => authRepository.validateCredentials(captureAny()),
+                ).captured.single
+                as ApiCredentials;
+        expect(validated.apiKey, 'new-key');
+      });
+
+      test('logging out while connecting wins over a late answer', () async {
+        final answer = Completer<Either<Failure, KomodoCoreVersion>>();
+        when(
+          () => authRepository.validateCredentials(any()),
+        ).thenAnswer((_) => answer.future);
+        unawaited(
+          container.read(authProvider.notifier).selectConnection(connectionId),
+        );
+        await untilCalled(() => authRepository.validateCredentials(any()));
+
+        await container.read(authProvider.notifier).logout();
+        answer.complete(Right(_coreVersion));
+        await container.pump();
+        await Future<void>.delayed(Duration.zero);
+
+        expect(
+          container.read(authProvider).value,
+          const AuthState.unauthenticated(),
+        );
+        expect(container.read(activeConnectionProvider), isNull);
+      });
+
+      test('an explicit logout survives an app restart', () async {
+        await container.read(authProvider.notifier).logout();
+        container.dispose();
+        container = createContainer();
+
+        expect(
+          await container.read(authProvider.future),
+          const AuthState.unauthenticated(),
+        );
+      });
+    });
+
+    test('the demo is never activated on its own', () async {
+      final store = await container.read(connectionsStoreProvider.future);
+      await store.addConnection(
+        id: demoConnectionId,
+        name: demoConnectionName,
+        credentials: _credentials,
+      );
+
+      final state = await container.read(connectionsProvider.future);
+
+      expect(state.activeConnectionId, isNull);
     });
   });
 }

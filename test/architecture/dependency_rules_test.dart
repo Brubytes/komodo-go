@@ -18,6 +18,7 @@ const _compositionAllowList = {
   'lib/composition/home/widgets/home_attention_card.dart',
   'lib/composition/home/widgets/home_server_stats.dart',
   'lib/composition/resources/resource_status_tile.dart',
+  'lib/composition/session/session_coordinator.dart',
   'lib/composition/servers/server_resources_section.dart',
   'lib/composition/resources/resources_view.dart',
   'lib/composition/stacks/stack_updates_provider.dart',

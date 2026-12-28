@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:komodo_go/core/api/api_client.dart';
 import 'package:komodo_go/core/api/interceptors/auth_interceptor.dart';
 import 'package:komodo_go/core/api/interceptors/logging_interceptor.dart';
@@ -58,8 +59,11 @@ class ActiveConnection extends _$ActiveConnection {
 /// Returns null if no active connection is configured (user not authenticated).
 @Riverpod(keepAlive: true)
 Dio? dio(Ref ref) {
-  final activeConnection = ref.watch(activeConnectionProvider);
-  final credentials = activeConnection?.credentials;
+  // Only the credentials matter here: a renamed connection keeps its client,
+  // and with it everything loaded through it.
+  final credentials = ref.watch(
+    activeConnectionProvider.select((active) => active?.credentials),
+  );
 
   if (credentials == null || credentials.baseUrl.isEmpty) {
     return null;
@@ -113,12 +117,14 @@ KomodoApiClient? apiClient(Ref ref) {
 
 /// Creates a Dio instance for validating credentials before saving.
 /// This instance doesn't use stored credentials.
+///
+/// The user waits for this one, so an unreachable server fails sooner.
 Dio createValidationDio(String baseUrl, ApiCredentials credentials) {
   return Dio(
     BaseOptions(
       baseUrl: normalizeTransportBaseUrl(baseUrl),
       contentType: 'application/json',
-      connectTimeout: const Duration(seconds: 30),
+      connectTimeout: const Duration(seconds: 10),
       receiveTimeout: const Duration(seconds: 30),
       followRedirects: false,
       maxRedirects: 0,

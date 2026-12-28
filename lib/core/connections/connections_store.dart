@@ -19,6 +19,7 @@ class ConnectionsStore {
 
   static const _connectionsKey = 'komodo_connections_v1';
   static const _activeConnectionIdKey = 'komodo_active_connection_id_v1';
+  static const _loggedOutKey = 'komodo_logged_out_v1';
 
   Future<List<ConnectionProfile>> listConnections() async {
     final raw = _prefs.getString(_connectionsKey);
@@ -49,6 +50,15 @@ class ConnectionsStore {
       return;
     }
     await _prefs.setString(_activeConnectionIdKey, id);
+    await _prefs.remove(_loggedOutKey);
+  }
+
+  /// Whether the user logged out on purpose. No connection may be activated
+  /// automatically until they pick one again.
+  bool get isLoggedOut => _prefs.getBool(_loggedOutKey) ?? false;
+
+  Future<void> markLoggedOut() async {
+    await _prefs.setBool(_loggedOutKey, true);
   }
 
   Future<ApiCredentials?> getCredentials(String connectionId) {

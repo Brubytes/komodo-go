@@ -7,6 +7,7 @@ import 'package:komodo_go/composition/settings/add_connection_sheet.dart';
 import 'package:komodo_go/composition/syncs/sync_detail_sections.dart';
 import 'package:komodo_go/core/api/custom_header.dart';
 import 'package:komodo_go/core/api/komodo_api_capabilities.dart';
+import 'package:komodo_go/core/error/failures.dart';
 import 'package:komodo_go/core/platform/app_version.dart';
 import 'package:komodo_go/core/providers/dio_provider.dart';
 import 'package:komodo_go/core/syntax_highlight/app_syntax_highlight.dart';
@@ -127,7 +128,7 @@ class _SpyAuth extends Auth {
   Future<AuthState> build() async => const AuthState.unauthenticated();
 
   @override
-  Future<void> login({
+  Future<Failure?> addConnection({
     required String baseUrl,
     required String apiKey,
     required String apiSecret,
@@ -144,6 +145,7 @@ class _SpyAuth extends Auth {
     capturedProxyUsername = proxyAuthUsername;
     capturedProxyPassword = proxyAuthPassword;
     capturedHeaders = customHeaders;
+    return null;
   }
 }
 

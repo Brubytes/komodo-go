@@ -201,4 +201,17 @@ void main() {
     );
     expect(await networkNames(), initial);
   });
+
+  test('ensureRunning restarts a dead server on the same port', () async {
+    final backend = DemoBackend(apiKey: 'key', apiSecret: 'secret');
+    addTearDown(backend.stop);
+    await backend.start();
+    final url = backend.baseUrl;
+    expect(await backend.ensureRunning(), isFalse);
+
+    await backend.stop();
+
+    expect(await backend.ensureRunning(), isFalse);
+    expect(backend.baseUrl, url);
+  });
 }

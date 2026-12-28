@@ -1,7 +1,9 @@
+import 'package:flutter/foundation.dart';
 import 'package:komodo_go/core/api/custom_header.dart';
 import 'package:komodo_go/core/api/proxy_auth.dart';
 import 'package:komodo_go/core/connections/connection_profile.dart';
 import 'package:komodo_go/core/connections/connections_store.dart';
+import 'package:komodo_go/core/demo/demo_config.dart';
 import 'package:komodo_go/core/onboarding/onboarding_storage.dart';
 import 'package:komodo_go/core/providers/dio_provider.dart';
 import 'package:komodo_go/core/providers/shared_preferences_provider.dart';
@@ -15,10 +17,23 @@ class ConnectionsState {
   const ConnectionsState({
     required this.connections,
     required this.activeConnectionId,
+    this.sessionRevision = 0,
   });
 
   final List<ConnectionProfile> connections;
   final String? activeConnectionId;
+
+  /// Bumped when the active connection must be validated again although its id
+  /// and address did not change (reconnect, new credentials).
+  final int sessionRevision;
+
+  /// Identifies the session. Edits that leave it unchanged (renames, changes
+  /// to other connections) need no new validation.
+  ({String? id, String? baseUrl, int revision}) get session => (
+    id: activeConnectionId,
+    baseUrl: activeConnection?.baseUrl,
+    revision: sessionRevision,
+  );
 
   ConnectionProfile? get activeConnection {
     final id = activeConnectionId;
@@ -84,6 +99,12 @@ ApiCredentials mergeConnectionCredentialsForUpdate({
   );
 }
 
+bool _sameCredentials(ApiCredentials a, ApiCredentials b) =>
+    a.baseUrl == b.baseUrl &&
+    a.apiKey == b.apiKey &&
+    a.apiSecret == b.apiSecret &&
+    mapEquals(a.additionalHeaders(), b.additionalHeaders());
+
 @riverpod
 Future<ConnectionsStore> connectionsStore(Ref ref) async {
   final prefs = await ref.watch(sharedPreferencesProvider.future);
@@ -104,7 +125,12 @@ class Connections extends _$Connections {
     var activeId = await store.getActiveConnectionId();
     final hasChosenConnection = prefs.getBool(onboardingSeenKey) ?? false;
 
-    if (activeId == null && connections.length == 1 && hasChosenConnection) {
+    // The demo is only ever opened by an explicit choice.
+    if (activeId == null &&
+        connections.length == 1 &&
+        !isDemoConnection(connections.first) &&
+        hasChosenConnection &&
+        !store.isLoggedOut) {
       activeId = connections.first.id;
       await store.setActiveConnectionId(activeId);
     }
@@ -112,21 +138,42 @@ class Connections extends _$Connections {
     return ConnectionsState(
       connections: connections,
       activeConnectionId: activeId,
+      sessionRevision: _revision,
     );
   }
+
+  int get _revision => state.value?.sessionRevision ?? 0;
 
   Future<void> reload() async {
     ref.invalidateSelf();
     await future;
   }
 
-  Future<void> setActiveConnection(String? connectionId) async {
+  /// Activates [connectionId] and starts a new session, also when it is active
+  /// already.
+  Future<void> setActiveConnection(String connectionId) async {
     final store = await ref.read(connectionsStoreProvider.future);
     await store.setActiveConnectionId(connectionId);
     state = AsyncValue.data(
       ConnectionsState(
         connections: state.value?.connections ?? await store.listConnections(),
         activeConnectionId: connectionId,
+        sessionRevision: _revision + 1,
+      ),
+    );
+  }
+
+  /// Leaves the active connection and remembers that this was on purpose, so
+  /// the next app start does not connect automatically.
+  Future<void> logOut() async {
+    final store = await ref.read(connectionsStoreProvider.future);
+    await store.markLoggedOut();
+    await store.setActiveConnectionId(null);
+    state = AsyncValue.data(
+      ConnectionsState(
+        connections: state.value?.connections ?? await store.listConnections(),
+        activeConnectionId: null,
+        sessionRevision: _revision + 1,
       ),
     );
   }
@@ -146,6 +193,7 @@ class Connections extends _$Connections {
       ConnectionsState(
         connections: connections,
         activeConnectionId: profile.id,
+        sessionRevision: _revision,
       ),
     );
     return profile;
@@ -166,6 +214,7 @@ class Connections extends _$Connections {
       ConnectionsState(
         connections: await store.listConnections(),
         activeConnectionId: state.value?.activeConnectionId,
+        sessionRevision: _revision,
       ),
     );
   }
@@ -177,6 +226,7 @@ class Connections extends _$Connections {
       ConnectionsState(
         connections: await store.listConnections(),
         activeConnectionId: await store.getActiveConnectionId(),
+        sessionRevision: _revision,
       ),
     );
   }
@@ -221,8 +271,9 @@ class Connections extends _$Connections {
 
     await store.updateConnection(updatedProfile);
 
+    var credentialsChanged = false;
     if (currentCredentials != null) {
-      final updatedCredentials = mergeConnectionCredentialsForUpdate(
+      final mergedCredentials = mergeConnectionCredentialsForUpdate(
         currentCredentials: currentCredentials,
         baseUrl: nextBaseUrl,
         apiKey: apiKey,
@@ -232,9 +283,20 @@ class Connections extends _$Connections {
         proxyAuthPassword: proxyAuthPassword,
         customHeaders: customHeaders,
       );
-      await store.saveCredentials(connectionId, updatedCredentials);
+      await store.saveCredentials(connectionId, mergedCredentials);
 
       final active = ref.read(activeConnectionProvider);
+      final usedCredentials = active?.connectionId == connectionId
+          ? active!.credentials
+          : currentCredentials;
+      credentialsChanged = !_sameCredentials(
+        usedCredentials,
+        mergedCredentials,
+      );
+      // Keeping the instance keeps the HTTP client and all loaded data.
+      final updatedCredentials = credentialsChanged
+          ? mergedCredentials
+          : usedCredentials;
       if (active?.connectionId == connectionId) {
         ref
             .read(activeConnectionProvider.notifier)
@@ -269,6 +331,7 @@ class Connections extends _$Connections {
           ConnectionsState(
             connections: await store.listConnections(),
             activeConnectionId: state.value?.activeConnectionId,
+            sessionRevision: _revision,
           ),
         );
         return;
@@ -291,12 +354,15 @@ class Connections extends _$Connections {
           customHeaders: nextCustomHeaders,
         ),
       );
+      credentialsChanged = true;
     }
 
+    final isActive = state.value?.activeConnectionId == connectionId;
     state = AsyncValue.data(
       ConnectionsState(
         connections: await store.listConnections(),
         activeConnectionId: state.value?.activeConnectionId,
+        sessionRevision: _revision + (isActive && credentialsChanged ? 1 : 0),
       ),
     );
   }

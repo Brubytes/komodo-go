@@ -15,6 +15,7 @@ import 'package:komodo_go/core/widgets/empty_state_view.dart';
 import 'package:komodo_go/core/widgets/main_app_bar.dart';
 import 'package:komodo_go/core/widgets/menus/komodo_popup_menu.dart';
 import 'package:komodo_go/core/widgets/surfaces/app_card_surface.dart';
+import 'package:komodo_go/features/auth/data/models/auth_state.dart';
 import 'package:komodo_go/features/auth/presentation/providers/auth_provider.dart';
 import 'package:komodo_go/features/auth/presentation/widgets/edit_connection_sheet.dart';
 import 'package:material_ui/material_ui.dart';
@@ -86,7 +87,9 @@ class _ConnectionsViewState extends ConsumerState<ConnectionsView> {
                       ),
                       title: Text(connection.name),
                       subtitle: Text(connection.baseUrl),
-                      onTap: authAsync.isLoading
+                      onTap:
+                          authAsync.isLoading ||
+                              authAsync.value?.connection?.id == connection.id
                           ? null
                           : () async {
                               await ref

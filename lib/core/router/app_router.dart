@@ -264,10 +264,11 @@ String? authRedirect({
   final isOnSplash = matchedLocation == AppRoutes.splash;
   final isOnLogin = matchedLocation == AppRoutes.login;
 
-  // Gate on the splash screen only while no auth state exists yet (initial
-  // restore, explicit login/logout). During refreshes — e.g. a connection was
-  // renamed — the previous value is retained and navigation stays untouched.
-  if (authState.isLoading && !authState.hasValue) {
+  // Gate on the splash screen while no auth state exists yet (initial restore)
+  // and while switching connections. During refreshes the previous value is
+  // retained and navigation stays untouched.
+  final isConnecting = authState.value?.isLoading ?? authState.isLoading;
+  if (isConnecting) {
     return isOnSplash ? null : AppRoutes.splash;
   }
 

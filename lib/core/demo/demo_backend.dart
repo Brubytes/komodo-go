@@ -26,6 +26,9 @@ class DemoBackend {
 
   HttpServer? _server;
 
+  /// Port of the last start, reused so stored connections stay valid.
+  int? _lastPort;
+
   Uri get baseUri {
     final server = _server;
     if (server == null) {
@@ -52,13 +55,50 @@ class DemoBackend {
       // Keep fallback.
     }
 
+    final wantedPort = _lastPort ?? port;
+    HttpServer server;
     try {
-      _server = await HttpServer.bind(InternetAddress.loopbackIPv4, port);
+      server = await HttpServer.bind(InternetAddress.loopbackIPv4, wantedPort);
     } on SocketException {
-      if (port == 0) rethrow;
-      _server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      if (wantedPort == 0) rethrow;
+      server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     }
-    unawaited(_serve());
+    _server = server;
+    _lastPort = server.port;
+    unawaited(_serve(server));
+  }
+
+  /// Restarts the server when it no longer answers, which happens after the
+  /// system suspended the app. Returns whether the port had to change.
+  Future<bool> ensureRunning() async {
+    if (await _answers()) return false;
+    final previousPort = _lastPort;
+    try {
+      await stop();
+    } on Object {
+      // The socket is gone already.
+    }
+    await start();
+    return _lastPort != previousPort;
+  }
+
+  Future<bool> _answers() async {
+    final server = _server;
+    if (server == null) return false;
+    const timeout = Duration(seconds: 1);
+    final client = HttpClient()..connectionTimeout = timeout;
+    try {
+      // Any status counts, only POST is supported.
+      final request = await client
+          .get(InternetAddress.loopbackIPv4.address, server.port, '/')
+          .timeout(timeout);
+      await request.close().timeout(timeout);
+      return true;
+    } on Object {
+      return false;
+    } finally {
+      client.close(force: true);
+    }
   }
 
   Future<void> stop() async {
@@ -69,11 +109,10 @@ class DemoBackend {
     }
   }
 
-  Future<void> _serve() async {
-    final server = _server;
-    if (server == null) return;
-
-    await for (final request in server) {
+  Future<void> _serve(HttpServer server) async {
+    // A failing accept must not end the loop or become an unhandled error;
+    // ensureRunning restarts a dead server.
+    await for (final request in server.handleError((Object _) {})) {
       try {
         if (request.method != 'POST') {
           _jsonError(request, 405, 'Only POST is supported');
