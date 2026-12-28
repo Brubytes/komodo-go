@@ -72,6 +72,26 @@ class _ContainerDetailViewState
   String _activeTabId = _tabLogs;
   var _autoRefreshLogs = true;
   var _pulling = false;
+  Timer? _refreshTimer;
+
+  @override
+  void dispose() {
+    _refreshTimer?.cancel();
+    super.dispose();
+  }
+
+  /// Keeps state, uptime and usage current, as often as the container list.
+  void _syncRefreshTimer({required bool isActiveTab}) {
+    if (!shouldPoll(isActiveTab: isActiveTab)) {
+      _refreshTimer?.cancel();
+      _refreshTimer = null;
+      return;
+    }
+    _refreshTimer ??= Timer.periodic(const Duration(seconds: 10), (_) {
+      if (!shouldRunPollTick()) return;
+      unawaited(ref.read(containersProvider.notifier).pollRefresh());
+    });
+  }
 
   String get _container => Uri.decodeComponent(widget.containerIdOrName);
 
@@ -110,6 +130,7 @@ class _ContainerDetailViewState
     final isShellActive = ref.watch(
       mainShellIndexProvider.select((i) => i == _shellTab),
     );
+    _syncRefreshTimer(isActiveTab: isShellActive);
     final logsPolling = shouldPoll(
       isActiveTab: isShellActive && _activeTabId == _tabLogs,
       enabled: _autoRefreshLogs,

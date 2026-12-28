@@ -6,6 +6,7 @@ import 'package:komodo_go/core/api/interceptors/auth_interceptor.dart';
 import 'package:komodo_go/core/api/interceptors/logging_interceptor.dart';
 import 'package:komodo_go/core/api/komodo_api_capabilities.dart';
 import 'package:komodo_go/core/api/transport_base_url.dart';
+import 'package:komodo_go/core/network/network_status.dart';
 import 'package:komodo_go/core/storage/secure_storage_service.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -92,6 +93,14 @@ Dio? dio(Ref ref) {
       apiKey: credentials.apiKey,
       apiSecret: credentials.apiSecret,
       additionalHeaders: credentials.additionalHeaders(),
+    ),
+    InterceptorsWrapper(
+      onResponse: (response, handler) {
+        if (ref.mounted && ref.read(networkStatusProvider.exists)) {
+          ref.read(networkStatusProvider.notifier).markReachable();
+        }
+        handler.next(response);
+      },
     ),
     if (kDebugMode) LoggingInterceptor(),
   ]);

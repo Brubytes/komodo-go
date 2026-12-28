@@ -113,6 +113,13 @@ void main() {
       fake.controller.add([ConnectivityResult.none]);
       await Future<void>.delayed(Duration.zero);
       expect(container.read(networkStatusProvider).isOffline, isTrue);
+      container.read(networkStatusProvider.notifier).markReachable();
+      expect(container.read(networkStatusProvider).isOffline, isFalse);
+
+      fake.controller.add([ConnectivityResult.mobile]);
+      await Future<void>.delayed(Duration.zero);
+      container.read(networkStatusProvider.notifier).markReachable();
+      expect(container.read(networkStatusProvider).isCellular, isTrue);
     });
   });
 }

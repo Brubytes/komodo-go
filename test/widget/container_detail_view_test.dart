@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:komodo_go/composition/containers/containers_provider.dart';
+import 'package:komodo_go/core/router/shell_state_provider.dart';
 import 'package:komodo_go/features/containers/data/models/container.dart';
 import 'package:komodo_go/features/containers/data/repositories/container_repository.dart';
 import 'package:komodo_go/features/containers/presentation/views/container_detail_view.dart';
@@ -13,6 +14,9 @@ class _TestContainers extends Containers {
 
   @override
   Future<ContainersResult> build() async => _resultBuilder();
+
+  @override
+  Future<void> pollRefresh() async => state = AsyncData(_resultBuilder());
 }
 
 ContainerOverviewItem _item({required String image}) {
@@ -72,5 +76,39 @@ void main() {
 
     expect(find.text('nginx:2'), findsOneWidget);
     expect(find.text('nginx:1'), findsNothing);
+  });
+
+  testWidgets('keeps an open container current', (tester) async {
+    var image = 'nginx:1';
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          mainShellIndexProvider.overrideWithBuild((ref, notifier) => 2),
+          containersProvider.overrideWith(
+            () => _TestContainers(
+              () => ContainersResult(
+                items: [_item(image: image)],
+                errors: const [],
+              ),
+            ),
+          ),
+          containerRepositoryProvider.overrideWith((ref) => null),
+        ],
+        child: const MaterialApp(
+          home: ContainerDetailView(
+            serverId: 'srv-1',
+            containerIdOrName: 'web',
+            initialItem: null,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('nginx:1'), findsOneWidget);
+
+    image = 'nginx:2';
+    await tester.pump(const Duration(seconds: 10));
+    await tester.pumpAndSettle();
+    expect(find.text('nginx:2'), findsOneWidget);
   });
 }
