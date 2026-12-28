@@ -392,6 +392,7 @@ class KomodoSelectOrCustomField extends StatefulWidget {
     required this.label,
     required this.icon,
     this.customLabel,
+    this.onSelected,
     super.key,
   });
 
@@ -402,6 +403,9 @@ class KomodoSelectOrCustomField extends StatefulWidget {
   /// Label of the text field, defaults to [label].
   final String? customLabel;
   final IconData icon;
+
+  /// Called after a menu entry was picked, not while typing.
+  final ValueChanged<String>? onSelected;
 
   @override
   State<KomodoSelectOrCustomField> createState() =>
@@ -445,6 +449,7 @@ class _KomodoSelectOrCustomFieldState extends State<KomodoSelectOrCustomField> {
     if (value != _customValue) {
       widget.controller.text = value;
       setState(() => _custom = false);
+      widget.onSelected?.call(value);
       return;
     }
     setState(() => _custom = true);
