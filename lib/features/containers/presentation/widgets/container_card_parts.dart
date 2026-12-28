@@ -2,6 +2,7 @@ import 'package:gap/gap.dart';
 import 'package:komodo_go/core/theme/app_tokens.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
 import 'package:komodo_go/core/widgets/detail/detail_pills.dart';
+import 'package:komodo_go/core/widgets/detail/detail_usage_row.dart';
 import 'package:komodo_go/features/containers/data/models/container.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -163,9 +164,10 @@ class _Meter extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
     final p = percent;
     // Gray until the value needs attention, like the web's usage bars.
-    final color = p == null || p < 80
+    final tone = p == null ? PillTone.success : usageTone(p);
+    final color = tone == PillTone.success
         ? scheme.onSurfaceVariant
-        : pillToneAccent(scheme, p >= 95 ? PillTone.alert : PillTone.warning);
+        : pillToneAccent(scheme, tone);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

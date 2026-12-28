@@ -6,7 +6,6 @@ import 'package:komodo_go/core/theme/status_colors.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
 import 'package:komodo_go/core/ui/app_snack_bar.dart';
 import 'package:komodo_go/core/widgets/async/refresh_helpers.dart';
-import 'package:komodo_go/core/widgets/dialogs/confirm_destructive_dialog.dart';
 import 'package:komodo_go/core/widgets/filters/app_filter_chip.dart';
 import 'package:komodo_go/core/widgets/layout/list_detail_layout.dart';
 import 'package:komodo_go/core/widgets/resource_list/resource_list_view.dart';
@@ -21,6 +20,7 @@ import 'package:komodo_go/features/stacks/presentation/providers/stacks_filters_
 import 'package:komodo_go/features/stacks/presentation/providers/stacks_provider.dart';
 import 'package:komodo_go/features/stacks/presentation/widgets/stack_bulk_redeploy_sheet.dart';
 import 'package:komodo_go/features/stacks/presentation/widgets/stack_card.dart';
+import 'package:komodo_go/features/stacks/presentation/widgets/stack_confirm.dart';
 import 'package:komodo_go/shared/resources/models/resource_batch.dart';
 import 'package:komodo_go/shared/resources/models/resource_kind.dart';
 import 'package:komodo_go/shared/resources/models/resource_list_config.dart';
@@ -478,8 +478,7 @@ class _StacksListViewState extends ConsumerState<StacksListView> {
           onTap: () => context.openDetail(
             '${AppRoutes.stacks}/${item.id}?name=${Uri.encodeComponent(item.name)}',
           ),
-          onAction: (action) =>
-              _handleStackAction(context, ref, item.id, item.name, action),
+          onAction: (action) => _handleStackAction(context, ref, item, action),
         );
       },
     );
@@ -786,25 +785,28 @@ Map<String, String> _serverNames(List<Server>? servers) => {
 Future<void> _handleStackAction(
   BuildContext context,
   WidgetRef ref,
-  String stackId,
-  String stackName,
+  StackListItem stack,
   StackAction action,
 ) async {
+  final stackId = stack.id;
   final actions = ref.read(stackActionsProvider.notifier);
-  if (action == StackAction.destroy || action == StackAction.stop) {
-    final destroy = action == StackAction.destroy;
-    final confirmed = await confirmDestructive(
-      context,
-      title: destroy ? 'Destroy $stackName?' : 'Stop $stackName?',
-      message: destroy
-          ? 'This will run docker compose down and remove the stack '
-                'containers of "$stackName".'
-          : 'This will stop all containers of "$stackName".',
-      confirmLabel: destroy ? 'Destroy' : 'Stop',
-    );
-    if (!confirmed) return;
-    if (!context.mounted) return;
-  }
+  final info = stack.info;
+  final confirmed = await confirmStackAction(
+    context,
+    action: action,
+    name: stack.name,
+    state: info.state,
+    needsDeploy:
+        stack.hasPendingUpdate ||
+        info.projectMissing ||
+        stackGitOutOfDate(
+          state: info.state,
+          fromRepo: stack.sourceLabel == 'Git',
+          deployedHash: info.deployedHash,
+          latestHash: info.latestHash,
+        ),
+  );
+  if (!confirmed || !context.mounted) return;
 
   if (action == StackAction.checkUpdates) {
     final services = await actions.checkForUpdates(stackId);

@@ -12,6 +12,7 @@ import 'package:komodo_go/core/router/app_router.dart';
 import 'package:komodo_go/core/router/polling_route_aware_state.dart';
 import 'package:komodo_go/core/router/resource_routes.dart';
 import 'package:komodo_go/core/router/shell_state_provider.dart';
+import 'package:komodo_go/core/router/shell_tab.dart';
 import 'package:komodo_go/core/theme/app_tokens.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
 import 'package:komodo_go/core/ui/app_snack_bar.dart';
@@ -66,6 +67,7 @@ class _ContainerDetailViewState
   static const _tabInspect = 'inspect';
 
   final _tabsKey = GlobalKey<DetailTabScaffoldState>();
+  late final int _shellTab = hostShellTab(context, fallback: 2);
   String _activeTabId = _tabLogs;
   var _autoRefreshLogs = true;
   var _pulling = false;
@@ -105,7 +107,7 @@ class _ContainerDetailViewState
     // without rebuilding on unrelated action transitions.
     ref.watch(containerActionsProvider.select((state) => state.isLoading));
     final isShellActive = ref.watch(
-      mainShellIndexProvider.select((i) => i == 2),
+      mainShellIndexProvider.select((i) => i == _shellTab),
     );
     final logsPolling = shouldPoll(
       isActiveTab: isShellActive && _activeTabId == _tabLogs,
@@ -498,11 +500,14 @@ class _ContainerDetailViewState
       ),
     };
     if (!mounted) return;
+    final error = ref.read(containerActionsProvider).asError?.error;
     AppSnackBar.show(
       context,
       success
           ? 'Action submitted. Check updates for the result.'
-          : 'Action failed',
+          : error != null
+          ? 'Action failed: $error'
+          : 'Action failed. Please try again.',
       tone: success ? AppSnackBarTone.success : AppSnackBarTone.error,
     );
     if (success) {

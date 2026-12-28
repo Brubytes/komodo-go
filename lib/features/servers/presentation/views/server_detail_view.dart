@@ -5,9 +5,11 @@ import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:komodo_go/core/api/update_tracking.dart';
 import 'package:komodo_go/core/async/async_value_x.dart';
+import 'package:komodo_go/core/providers/dio_provider.dart';
 import 'package:komodo_go/core/router/app_router.dart';
 import 'package:komodo_go/core/router/polling_route_aware_state.dart';
 import 'package:komodo_go/core/router/shell_state_provider.dart';
+import 'package:komodo_go/core/router/shell_tab.dart';
 import 'package:komodo_go/core/theme/app_tokens.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
 import 'package:komodo_go/core/ui/app_snack_bar.dart';
@@ -65,6 +67,7 @@ class _ServerDetailViewState extends PollingRouteAwareState<ServerDetailView>
   static const _tabConfig = 'config';
   static const _tabSystem = 'system';
 
+  late final int _shellTab = hostShellTab(context, fallback: 1);
   String _currentTabId = _tabStats;
   var _dirty = false;
 
@@ -98,7 +101,7 @@ class _ServerDetailViewState extends PollingRouteAwareState<ServerDetailView>
     super.initState();
 
     _activeTabSubscription = ref.listenManual<bool>(
-      mainShellIndexProvider.select((i) => i == 1),
+      mainShellIndexProvider.select((i) => i == _shellTab),
       (_, isActive) {
         if (!mounted) return;
         _syncStatsTimer(isShellTabActive: isActive);
@@ -106,7 +109,9 @@ class _ServerDetailViewState extends PollingRouteAwareState<ServerDetailView>
     );
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      _syncStatsTimer(isShellTabActive: ref.read(mainShellIndexProvider) == 1);
+      _syncStatsTimer(
+        isShellTabActive: ref.read(mainShellIndexProvider) == _shellTab,
+      );
     });
   }
 
@@ -137,14 +142,18 @@ class _ServerDetailViewState extends PollingRouteAwareState<ServerDetailView>
   @override
   void onVisibilityChanged() {
     if (!mounted) return;
-    _syncStatsTimer(isShellTabActive: ref.read(mainShellIndexProvider) == 1);
+    _syncStatsTimer(
+      isShellTabActive: ref.read(mainShellIndexProvider) == _shellTab,
+    );
     super.onVisibilityChanged();
   }
 
   void _onTabChanged(String id) {
     if (!mounted) return;
     _currentTabId = id;
-    _syncStatsTimer(isShellTabActive: ref.read(mainShellIndexProvider) == 1);
+    _syncStatsTimer(
+      isShellTabActive: ref.read(mainShellIndexProvider) == _shellTab,
+    );
   }
 
   void _startStatsTimer() {
@@ -418,6 +427,9 @@ class _ServerDetailViewState extends PollingRouteAwareState<ServerDetailView>
                       ? ServerConfigEditorContent(
                           key: _configEditorKey,
                           initialConfig: server.config!,
+                          showPasskey: !ref
+                              .watch(komodoApiCapabilitiesProvider)
+                              .isAtLeastV24,
                           onDirtyChanged: (dirty) {
                             _setDirty(dirty);
                             syncDirtySnackBar(

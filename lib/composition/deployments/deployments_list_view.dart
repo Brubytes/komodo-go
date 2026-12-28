@@ -4,13 +4,13 @@ import 'package:komodo_go/core/router/app_router.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
 import 'package:komodo_go/core/ui/app_snack_bar.dart';
 import 'package:komodo_go/core/widgets/async/refresh_helpers.dart';
-import 'package:komodo_go/core/widgets/dialogs/confirm_destructive_dialog.dart';
 import 'package:komodo_go/core/widgets/layout/list_detail_layout.dart';
 import 'package:komodo_go/core/widgets/resource_list/resource_list_view.dart';
 import 'package:komodo_go/features/deployments/data/models/deployment.dart';
 import 'package:komodo_go/features/deployments/presentation/providers/deployments_filters_provider.dart';
 import 'package:komodo_go/features/deployments/presentation/providers/deployments_provider.dart';
 import 'package:komodo_go/features/deployments/presentation/widgets/deployment_card.dart';
+import 'package:komodo_go/features/deployments/presentation/widgets/deployment_confirm.dart';
 import 'package:komodo_go/features/servers/data/models/server.dart';
 import 'package:komodo_go/features/servers/presentation/providers/servers_provider.dart';
 import 'package:komodo_go/features/servers/presentation/widgets/server_card.dart';
@@ -96,8 +96,7 @@ ResourceListConfig<Deployment> _deploymentsListConfig(
       onTap: () => context.openDetail(
         '${AppRoutes.deployments}/${item.id}?name=${Uri.encodeComponent(item.name)}',
       ),
-      onAction: (action) =>
-          _handleDeploymentAction(context, ref, item.id, item.name, action),
+      onAction: (action) => _handleDeploymentAction(context, ref, item, action),
     ),
   );
 }
@@ -105,23 +104,17 @@ ResourceListConfig<Deployment> _deploymentsListConfig(
 Future<void> _handleDeploymentAction(
   BuildContext context,
   WidgetRef ref,
-  String deploymentId,
-  String deploymentName,
+  Deployment deployment,
   DeploymentAction action,
 ) async {
-  if (action == DeploymentAction.destroy || action == DeploymentAction.stop) {
-    final destroy = action == DeploymentAction.destroy;
-    final confirmed = await confirmDestructive(
-      context,
-      title: destroy ? 'Destroy $deploymentName?' : 'Stop $deploymentName?',
-      message: destroy
-          ? 'This will stop and remove the container of "$deploymentName".'
-          : 'This will stop the container of "$deploymentName".',
-      confirmLabel: destroy ? 'Destroy' : 'Stop',
-    );
-    if (!confirmed) return;
-    if (!context.mounted) return;
-  }
+  final deploymentId = deployment.id;
+  final confirmed = await confirmDeploymentAction(
+    context,
+    action: action,
+    name: deployment.name,
+    state: deployment.info?.state ?? DeploymentState.unknown,
+  );
+  if (!confirmed || !context.mounted) return;
 
   final actions = ref.read(deploymentActionsProvider.notifier);
   if (action == DeploymentAction.checkUpdates) {
@@ -157,10 +150,13 @@ Future<void> _handleDeploymentAction(
   };
 
   if (context.mounted) {
+    final error = ref.read(deploymentActionsProvider).asError?.error;
     AppSnackBar.show(
       context,
       success
           ? 'Action submitted. Check updates for the result.'
+          : error != null
+          ? 'Action failed: $error'
           : 'Action failed. Please try again.',
       tone: success ? AppSnackBarTone.success : AppSnackBarTone.error,
     );

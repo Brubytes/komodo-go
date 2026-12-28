@@ -46,6 +46,8 @@ void registerDeploymentsDeployTests() {
         // The label is 'Redeploy' for running deployments, 'Deploy' for not deployed
         await $(find.text('Redeploy')).waitUntilVisible();
         await $(find.text('Redeploy')).tap();
+        // Replacing a running container asks first.
+        await $(find.text('Redeploy').last).tap();
         await $.pumpAndSettle();
 
         if (backend.isFake) {

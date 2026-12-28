@@ -3,6 +3,7 @@ import 'package:komodo_go/core/widgets/detail/detail_widgets.dart';
 import 'package:komodo_go/core/widgets/main_app_bar.dart';
 import 'package:komodo_go/features/stacks/data/models/stack.dart';
 import 'package:komodo_go/features/stacks/presentation/widgets/stack_card.dart';
+import 'package:komodo_go/features/stacks/presentation/widgets/stack_confirm.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// App bar status for a stack: its state, and whether an update is waiting.
@@ -29,18 +30,21 @@ bool stackNeedsDeploy({
   required StackListItem? listItem,
   required int? updateCount,
 }) {
-  final config = stack.config;
-  final info = stack.info;
-  final isRepoDefined =
-      !config.filesOnHost &&
-      (config.linkedRepo.trim().isNotEmpty || config.repo.trim().isNotEmpty);
-  final gitOutOfDate =
-      isRepoDefined &&
-      info.latestHash != null &&
-      info.deployedHash != info.latestHash;
-  return gitOutOfDate ||
+  return _gitOutOfDate(stack, listItem) ||
       (listItem?.info.projectMissing ?? false) ||
       (updateCount ?? 0) > 0;
+}
+
+bool _gitOutOfDate(KomodoStack stack, StackListItem? listItem) {
+  final config = stack.config;
+  return stackGitOutOfDate(
+    state: listItem?.info.state,
+    fromRepo:
+        !config.filesOnHost &&
+        (config.linkedRepo.trim().isNotEmpty || config.repo.trim().isNotEmpty),
+    deployedHash: stack.info.deployedHash,
+    latestHash: stack.info.latestHash,
+  );
 }
 
 class StackHeader extends StatelessWidget {
@@ -76,15 +80,8 @@ class StackHeader extends StatelessWidget {
     final config = stack.config;
     final info = stack.info;
 
-    final isRepoDefined =
-        !config.filesOnHost &&
-        (config.linkedRepo.trim().isNotEmpty || config.repo.trim().isNotEmpty);
     final projectMissing = listItem?.info.projectMissing ?? false;
     final missingCount = info.missingFiles.length;
-    final gitOutOfDate =
-        isRepoDefined &&
-        info.latestHash != null &&
-        info.deployedHash != info.latestHash;
     final runDirectory = config.runDirectory.trim();
 
     return DetailResourceHeader(
@@ -92,7 +89,8 @@ class StackHeader extends StatelessWidget {
         state: listItem?.info.state,
         projectMissing: projectMissing,
         missingCount: missingCount,
-        gitOutOfDate: gitOutOfDate,
+        gitOutOfDate: _gitOutOfDate(stack, listItem),
+        onSwarm: listItem?.info.swarmId.isNotEmpty ?? false,
       ),
       facts: [
         if (config.serverId.isNotEmpty)
@@ -133,6 +131,7 @@ class StackHeader extends StatelessWidget {
     required bool projectMissing,
     required int missingCount,
     required bool gitOutOfDate,
+    required bool onSwarm,
   }) {
     if (state == StackState.deploying) return null;
     if (state == StackState.unhealthy) {
@@ -140,8 +139,8 @@ class StackHeader extends StatelessWidget {
         icon: AppIcons.error,
         message: 'Stack is unhealthy',
         tone: PillTone.alert,
-        actionLabel: 'Restart',
-        onAction: () => onAction(StackAction.restart),
+        actionLabel: onSwarm ? null : 'Restart',
+        onAction: onSwarm ? null : () => onAction(StackAction.restart),
       );
     }
     if (projectMissing) {

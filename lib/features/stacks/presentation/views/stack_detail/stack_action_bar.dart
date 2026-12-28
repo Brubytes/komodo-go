@@ -17,8 +17,12 @@ class StackActionBar extends StatelessWidget {
     this.onViewProgress,
     this.busy = false,
     this.canCancelDeploy = false,
+    this.onSwarm = false,
     super.key,
   });
+
+  /// Core refuses the container actions for a stack in Swarm mode.
+  final bool onSwarm;
 
   /// Whether Core supports canceling a deploy (Komodo 2.4+). The Cancel
   /// button only shows while a deploy is in progress.
@@ -77,7 +81,7 @@ class StackActionBar extends StatelessWidget {
     );
 
     return DetailActionBar(
-      primary: paused
+      primary: paused && !onSwarm
           ? DetailActionButton(
               label: 'Resume',
               icon: AppIcons.play,
@@ -86,20 +90,20 @@ class StackActionBar extends StatelessWidget {
             )
           : deploy,
       secondary: [
-        if (paused) deploy,
-        if (running)
+        if (paused && !onSwarm) deploy,
+        if (running && !onSwarm)
           DetailActionButton(
             label: 'Restart',
             icon: AppIcons.restart,
             onPressed: call(StackAction.restart),
           ),
-        if (stopped)
+        if (stopped && !onSwarm)
           DetailActionButton(
             label: 'Start',
             icon: AppIcons.play,
             onPressed: call(StackAction.start),
           ),
-        if (running || paused)
+        if ((running || paused) && !onSwarm)
           DetailActionButton(
             label: 'Stop',
             icon: AppIcons.stop,
@@ -109,12 +113,14 @@ class StackActionBar extends StatelessWidget {
       moreGroups: [
         ...resourceMenuGroups(
           lifecycle: [
-            if (!running && !paused && !stopped)
+            if (!running && !paused && !stopped && !onSwarm)
               ResourceMenuItems.start(call(StackAction.start)),
-            if (running) ResourceMenuItems.pause(call(StackAction.pause)),
+            if (running && !onSwarm)
+              ResourceMenuItems.pause(call(StackAction.pause)),
           ],
           maintenance: [
-            ResourceMenuItems.pullImages(call(StackAction.pullImages)),
+            if (!onSwarm)
+              ResourceMenuItems.pullImages(call(StackAction.pullImages)),
             ResourceMenuItems.checkUpdates(call(StackAction.checkUpdates)),
             DetailActionItem(
               label: 'Refresh cache',

@@ -68,6 +68,7 @@ class DeploymentCard extends StatelessWidget {
               state,
               onAction,
               hasImage: deployment.info?.image.isNotEmpty ?? false,
+              onSwarm: deployment.info?.swarmId.isNotEmpty ?? false,
             ),
       onTap: onTap,
     );
@@ -126,27 +127,34 @@ List<DetailActionGroup> deploymentMenuGroups(
   DeploymentState state,
   void Function(DeploymentAction action) onAction, {
   bool hasImage = true,
+  bool onSwarm = false,
 }) {
+  if (state == DeploymentState.deploying) return const [];
+
   VoidCallback call(DeploymentAction a) =>
       () => onAction(a);
 
   final notDeployed =
       state == DeploymentState.notDeployed || state == DeploymentState.unknown;
+  final up =
+      state.isRunning || state.isPaused || state == DeploymentState.restarting;
 
   return resourceMenuGroups(
     lifecycle: [
-      if (state == DeploymentState.created || state == DeploymentState.exited)
-        ResourceMenuItems.start(call(DeploymentAction.start)),
-      if (state.isRunning || state.isPaused)
-        ResourceMenuItems.restart(call(DeploymentAction.restart)),
-      if (state.isRunning)
-        ResourceMenuItems.pause(call(DeploymentAction.pause)),
-      if (state.isPaused)
-        ResourceMenuItems.unpause(call(DeploymentAction.unpause)),
-      if (state.isRunning) ResourceMenuItems.stop(call(DeploymentAction.stop)),
+      // Core refuses the container actions for a deployment in Swarm mode.
+      if (!onSwarm) ...[
+        if (state == DeploymentState.created || state == DeploymentState.exited)
+          ResourceMenuItems.start(call(DeploymentAction.start)),
+        if (up) ResourceMenuItems.restart(call(DeploymentAction.restart)),
+        if (state.isRunning)
+          ResourceMenuItems.pause(call(DeploymentAction.pause)),
+        if (state.isPaused)
+          ResourceMenuItems.unpause(call(DeploymentAction.unpause)),
+        if (up) ResourceMenuItems.stop(call(DeploymentAction.stop)),
+      ],
     ],
     maintenance: [
-      if (hasImage)
+      if (hasImage && !onSwarm)
         ResourceMenuItems.pullImages(call(DeploymentAction.pullImages)),
       ResourceMenuItems.checkUpdates(call(DeploymentAction.checkUpdates)),
       ResourceMenuItems.redeploy(

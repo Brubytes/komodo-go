@@ -631,10 +631,13 @@ class _ContainersViewState extends PollingRouteAwareState<ContainersView>
     };
 
     if (context.mounted) {
+      final error = ref.read(containerActionsProvider).asError?.error;
       AppSnackBar.show(
         context,
         success
             ? 'Action submitted. Check updates for the result.'
+            : error != null
+            ? 'Action failed: $error'
             : 'Action failed. Please try again.',
         tone: success ? AppSnackBarTone.success : AppSnackBarTone.error,
       );

@@ -15,6 +15,7 @@ import 'package:komodo_go/core/router/app_router.dart';
 import 'package:komodo_go/core/router/polling_route_aware_state.dart';
 import 'package:komodo_go/core/router/resource_routes.dart';
 import 'package:komodo_go/core/router/shell_state_provider.dart';
+import 'package:komodo_go/core/router/shell_tab.dart';
 import 'package:komodo_go/core/theme/app_tokens.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
 import 'package:komodo_go/core/ui/app_motion.dart';
@@ -39,6 +40,7 @@ import 'package:komodo_go/features/stacks/data/repositories/stack_repository.dar
 import 'package:komodo_go/features/stacks/presentation/providers/stacks_provider.dart';
 import 'package:komodo_go/features/stacks/presentation/views/stack_detail/stack_detail_sections.dart';
 import 'package:komodo_go/features/stacks/presentation/widgets/stack_card.dart';
+import 'package:komodo_go/features/stacks/presentation/widgets/stack_confirm.dart';
 import 'package:komodo_go/features/tags/presentation/providers/tags_provider.dart';
 import 'package:komodo_go/shared/logs/server_log_explorer.dart';
 import 'package:komodo_go/shared/resources/models/resource_kind.dart';
@@ -71,6 +73,7 @@ class _StackDetailViewState extends PollingRouteAwareState<StackDetailView>
   final _configEditorKey = GlobalKey<StackConfigEditorContentState>();
   final _infoEditorKey = GlobalKey<StackInfoTabContentState>();
 
+  late final int _shellTab = hostShellTab(context, fallback: 1);
   String _activeTabId = _tabServices;
   var _autoRefreshLogs = true;
   var _openingProgress = false;
@@ -127,7 +130,7 @@ class _StackDetailViewState extends PollingRouteAwareState<StackDetailView>
   @override
   Widget build(BuildContext context) {
     final isShellActive = ref.watch(
-      mainShellIndexProvider.select((i) => i == 1),
+      mainShellIndexProvider.select((i) => i == _shellTab),
     );
     final logsPolling = shouldPoll(
       isActiveTab: isShellActive && _activeTabId == _tabLogs,
@@ -199,16 +202,8 @@ class _StackDetailViewState extends PollingRouteAwareState<StackDetailView>
                 canCancelDeploy: ref
                     .watch(komodoApiCapabilitiesProvider)
                     .isAtLeastV24,
-                onAction: (action) => _handleAction(
-                  action,
-                  confirmDeploy:
-                      (listItem?.info.state.isRunning ?? false) &&
-                      !stackNeedsDeploy(
-                        stack: stack,
-                        listItem: listItem,
-                        updateCount: updateCount,
-                      ),
-                ),
+                onSwarm: listItem?.info.swarmId.isNotEmpty ?? false,
+                onAction: _handleAction,
                 manageGroup: buildResourceManageGroup(
                   context: context,
                   ref: ref,
@@ -355,9 +350,13 @@ class _StackDetailViewState extends PollingRouteAwareState<StackDetailView>
                                                     listItem?.info.serverId ??
                                                     '')
                                                 .trim(),
-                                        deploying:
-                                            listItem?.info.state ==
-                                            StackState.deploying,
+                                        // Core refuses the container actions
+                                        // for a stack in Swarm mode.
+                                        actionsAvailable:
+                                            listItem?.info.state !=
+                                                StackState.deploying &&
+                                            (listItem?.info.swarmId.isEmpty ??
+                                                true),
                                       ),
                                   ],
                                 ),
@@ -450,6 +449,7 @@ class _StackDetailViewState extends PollingRouteAwareState<StackDetailView>
                             servers: servers,
                             repos: repos,
                             registryAccounts: registryAccounts,
+                            gitProvider: listItem?.info.gitProvider ?? '',
                             onDirtyChanged: (dirty) =>
                                 _onDirtyChanged(config: dirty),
                             showKomodo24Options: ref
@@ -507,15 +507,14 @@ class _StackDetailViewState extends PollingRouteAwareState<StackDetailView>
   Widget _serviceRow(
     StackService service, {
     required String serverId,
-    required bool deploying,
+    required bool actionsAvailable,
   }) {
     final containerName = service.container?.name.trim() ?? '';
     return StackServiceCard(
       service: service,
-      onAction: deploying
-          ? null
-          : (action) =>
-                unawaited(_handleServiceAction(service.service, action)),
+      onAction: actionsAvailable
+          ? (action) => unawaited(_handleServiceAction(service.service, action))
+          : null,
       onOpenContainer: serverId.isEmpty || containerName.isEmpty
           ? null
           : () => unawaited(
@@ -638,12 +637,27 @@ class _StackDetailViewState extends PollingRouteAwareState<StackDetailView>
     await context.push('${AppRoutes.updateDetails}/${Uri.encodeComponent(id)}');
   }
 
-  /// [confirmDeploy] asks before replacing a running stack that has nothing
-  /// new to deploy.
-  Future<void> _handleAction(
-    StackAction action, {
-    bool confirmDeploy = false,
-  }) async {
+  StackListItem? get _listItem => ref
+      .read(stacksProvider)
+      .value
+      ?.where((item) => item.id == widget.stackId)
+      .firstOrNull;
+
+  bool _needsDeploy() {
+    final stack = _currentStack;
+    return stack != null &&
+        stackNeedsDeploy(
+          stack: stack,
+          listItem: _listItem,
+          updateCount: ref
+              .read(stackServicesProvider(widget.stackId))
+              .value
+              ?.where((service) => service.updateAvailable)
+              .length,
+        );
+  }
+
+  Future<void> _handleAction(StackAction action) async {
     final stackId = widget.stackId;
     final name = widget.stackName;
     final actions = ref.read(stackActionsProvider.notifier);
@@ -688,51 +702,14 @@ class _StackDetailViewState extends PollingRouteAwareState<StackDetailView>
       );
       return;
     }
-    if (action == StackAction.redeploy && confirmDeploy) {
-      final confirmed = await confirmDestructive(
-        context,
-        title: 'Deploy $name?',
-        message:
-            'The stack is running and has nothing new to deploy. Containers '
-            'may be recreated.',
-        confirmLabel: 'Deploy',
-        destructive: false,
-      );
-      if (!confirmed || !mounted) return;
-    }
-    if (action == StackAction.stop) {
-      final confirmed = await confirmDestructive(
-        context,
-        title: 'Stop $name?',
-        message: 'This stops all containers of "$name". Continue?',
-        confirmLabel: 'Stop',
-      );
-      if (!confirmed || !mounted) return;
-    }
-    if (action == StackAction.cancelDeploy) {
-      final confirmed = await confirmDestructive(
-        context,
-        title: 'Cancel deploy of $name?',
-        message:
-            'The deploy stops where it is: services it already replaced run '
-            'the new version, others keep their old containers or stay '
-            'down. Continue?',
-        dismissLabel: 'Keep deploying',
-        confirmLabel: 'Cancel deploy',
-      );
-      if (!confirmed || !mounted) return;
-    }
-    if (action == StackAction.destroy) {
-      final confirmed = await confirmDestructive(
-        context,
-        title: 'Destroy $name?',
-        message:
-            'This runs docker compose down and removes the containers of '
-            '"$name". Continue?',
-        confirmLabel: 'Destroy',
-      );
-      if (!confirmed || !mounted) return;
-    }
+    final confirmed = await confirmStackAction(
+      context,
+      action: action,
+      name: name,
+      state: _listItem?.info.state,
+      needsDeploy: _needsDeploy(),
+    );
+    if (!confirmed || !mounted) return;
 
     final success = await switch (action) {
       StackAction.checkUpdates => Future<bool>.syncValue(false),

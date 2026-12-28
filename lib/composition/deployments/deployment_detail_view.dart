@@ -11,6 +11,7 @@ import 'package:komodo_go/core/router/app_router.dart';
 import 'package:komodo_go/core/router/polling_route_aware_state.dart';
 import 'package:komodo_go/core/router/resource_routes.dart';
 import 'package:komodo_go/core/router/shell_state_provider.dart';
+import 'package:komodo_go/core/router/shell_tab.dart';
 import 'package:komodo_go/core/theme/app_tokens.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
 import 'package:komodo_go/core/ui/app_snack_bar.dart';
@@ -20,7 +21,6 @@ import 'package:komodo_go/core/widgets/async/detail_skeletons.dart';
 import 'package:komodo_go/core/widgets/async/editor_host.dart';
 import 'package:komodo_go/core/widgets/async/refresh_helpers.dart';
 import 'package:komodo_go/core/widgets/detail/detail_widgets.dart';
-import 'package:komodo_go/core/widgets/dialogs/confirm_destructive_dialog.dart';
 import 'package:komodo_go/core/widgets/main_app_bar.dart';
 import 'package:komodo_go/features/builds/data/models/build.dart';
 import 'package:komodo_go/features/builds/presentation/providers/builds_provider.dart';
@@ -28,6 +28,7 @@ import 'package:komodo_go/features/deployments/data/models/deployment.dart';
 import 'package:komodo_go/features/deployments/data/repositories/deployment_repository.dart';
 import 'package:komodo_go/features/deployments/presentation/providers/deployments_provider.dart';
 import 'package:komodo_go/features/deployments/presentation/widgets/deployment_card.dart';
+import 'package:komodo_go/features/deployments/presentation/widgets/deployment_confirm.dart';
 import 'package:komodo_go/features/providers/presentation/providers/docker_registry_provider.dart';
 import 'package:komodo_go/features/servers/presentation/providers/servers_provider.dart';
 import 'package:komodo_go/features/servers/presentation/widgets/server_card.dart';
@@ -63,6 +64,7 @@ class _DeploymentDetailViewState
   final _configEditorKey = GlobalKey<DeploymentConfigEditorContentState>();
 
   Timer? _buildRefreshTimer;
+  late final int _shellTab = hostShellTab(context, fallback: 1);
   String _activeTabId = _tabLogs;
   var _autoRefreshLogs = true;
   var _configSaveInFlight = false;
@@ -79,7 +81,9 @@ class _DeploymentDetailViewState
   @override
   void onVisibilityChanged() {
     if (!mounted) return;
-    _syncBuildPolling(isShellTabActive: ref.read(mainShellIndexProvider) == 1);
+    _syncBuildPolling(
+      isShellTabActive: ref.read(mainShellIndexProvider) == _shellTab,
+    );
     super.onVisibilityChanged();
   }
 
@@ -128,7 +132,7 @@ class _DeploymentDetailViewState
 
   @override
   Widget build(BuildContext context) {
-    ref.listen<bool>(mainShellIndexProvider.select((i) => i == 1), (
+    ref.listen<bool>(mainShellIndexProvider.select((i) => i == _shellTab), (
       previous,
       isActive,
     ) {
@@ -142,7 +146,7 @@ class _DeploymentDetailViewState
     final registryAccountsAsync = ref.watch(dockerRegistryAccountsProvider);
     final deployment = deploymentAsync.value;
     final isShellActive = ref.watch(
-      mainShellIndexProvider.select((i) => i == 1),
+      mainShellIndexProvider.select((i) => i == _shellTab),
     );
     final logsPolling = shouldPoll(
       isActiveTab: isShellActive && _activeTabId == _tabLogs,
@@ -567,38 +571,15 @@ class _DeploymentDetailViewState
       return;
     }
 
-    if (action == DeploymentAction.stop) {
-      final confirmed = await confirmDestructive(
-        context,
-        title: 'Stop $name?',
-        message: 'This stops the container of "$name". Continue?',
-        confirmLabel: 'Stop',
-      );
-      if (!confirmed || !mounted) return;
-    }
-
-    if (action == DeploymentAction.cancelDeploy) {
-      final confirmed = await confirmDestructive(
-        context,
-        title: 'Cancel deploy of $name?',
-        message:
-            'The deploy stops where it is. If the old container was already '
-            'removed, "$name" stays down until the next deploy. Continue?',
-        dismissLabel: 'Keep deploying',
-        confirmLabel: 'Cancel deploy',
-      );
-      if (!confirmed || !mounted) return;
-    }
-
-    if (action == DeploymentAction.destroy) {
-      final confirmed = await confirmDestructive(
-        context,
-        title: 'Destroy $name?',
-        message: 'This stops and removes the container of "$name". Continue?',
-        confirmLabel: 'Destroy',
-      );
-      if (!confirmed || !mounted) return;
-    }
+    final confirmed = await confirmDeploymentAction(
+      context,
+      action: action,
+      name: name,
+      state:
+          ref.read(deploymentDetailProvider(deploymentId)).value?.info?.state ??
+          DeploymentState.unknown,
+    );
+    if (!confirmed || !mounted) return;
 
     final success = await switch (action) {
       DeploymentAction.start => actions.start(deploymentId),
@@ -619,10 +600,13 @@ class _DeploymentDetailViewState
       ref.invalidate(deploymentDetailProvider(deploymentId));
     }
 
+    final error = ref.read(deploymentActionsProvider).asError?.error;
     AppSnackBar.show(
       context,
       success
           ? 'Action submitted. Check updates for the result.'
+          : error != null
+          ? 'Action failed: $error'
           : 'Action failed. Please try again.',
       tone: success ? AppSnackBarTone.success : AppSnackBarTone.error,
     );

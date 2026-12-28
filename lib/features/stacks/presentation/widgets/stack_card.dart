@@ -68,7 +68,11 @@ class StackCard extends StatelessWidget {
       ],
       menuBuilder: onAction == null || stack.info.state == StackState.deploying
           ? null
-          : () => stackMenuGroups(stack.info.state, onAction),
+          : () => stackMenuGroups(
+              stack.info.state,
+              onAction,
+              onSwarm: stack.info.swarmId.isNotEmpty,
+            ),
       onTap: onTap,
       selectionMode: selectionMode,
       selected: selected,
@@ -124,8 +128,9 @@ IconData _stateIcon(StackState state) => switch (state) {
 /// Menu groups (Lifecycle, Maintenance, Danger) valid for [state].
 List<DetailActionGroup> stackMenuGroups(
   StackState state,
-  void Function(StackAction action) onAction,
-) {
+  void Function(StackAction action) onAction, {
+  bool onSwarm = false,
+}) {
   if (state == StackState.deploying) return const [];
 
   VoidCallback call(StackAction a) =>
@@ -139,17 +144,20 @@ List<DetailActionGroup> stackMenuGroups(
 
   return resourceMenuGroups(
     lifecycle: [
-      if (paused) ResourceMenuItems.unpause(call(StackAction.unpause)),
-      if (!transient && !running && !unhealthy && !paused)
-        ResourceMenuItems.start(call(StackAction.start)),
-      if (running || unhealthy)
-        ResourceMenuItems.restart(call(StackAction.restart)),
-      if (running) ResourceMenuItems.pause(call(StackAction.pause)),
-      if (running || unhealthy || paused)
-        ResourceMenuItems.stop(call(StackAction.stop)),
+      // Core refuses the container actions for a stack in Swarm mode.
+      if (!onSwarm) ...[
+        if (paused) ResourceMenuItems.unpause(call(StackAction.unpause)),
+        if (!transient && !running && !unhealthy && !paused)
+          ResourceMenuItems.start(call(StackAction.start)),
+        if (running || unhealthy)
+          ResourceMenuItems.restart(call(StackAction.restart)),
+        if (running) ResourceMenuItems.pause(call(StackAction.pause)),
+        if (running || unhealthy || paused)
+          ResourceMenuItems.stop(call(StackAction.stop)),
+      ],
     ],
     maintenance: [
-      ResourceMenuItems.pullImages(call(StackAction.pullImages)),
+      if (!onSwarm) ResourceMenuItems.pullImages(call(StackAction.pullImages)),
       ResourceMenuItems.checkUpdates(call(StackAction.checkUpdates)),
       ResourceMenuItems.deployIfChanged(call(StackAction.deployIfChanged)),
       ResourceMenuItems.redeploy(
