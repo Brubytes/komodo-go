@@ -32,6 +32,7 @@ class ActionCard extends StatelessWidget {
       key: ValueKey('action_card_${action.id}'),
       menuKey: ValueKey('action_card_menu_${action.id}'),
       title: action.name,
+      icon: AppIcons.actions,
       subtitle: hasSchedule ? 'Scheduled' : 'No schedule',
       status: _status(action.info.state),
       pills: [
@@ -66,12 +67,24 @@ class ActionCard extends StatelessWidget {
   }
 
   ResourceStatusSpec _status(ActionState state) {
-    final (tone, icon) = switch (state) {
-      ActionState.ok => (PillTone.success, AppIcons.ok),
-      ActionState.failed => (PillTone.alert, AppIcons.error),
-      ActionState.running => (PillTone.warning, AppIcons.loading),
-      ActionState.unknown => (PillTone.neutral, AppIcons.unknown),
+    final icon = switch (state) {
+      ActionState.ok => AppIcons.ok,
+      ActionState.failed => AppIcons.error,
+      ActionState.running => AppIcons.loading,
+      ActionState.unknown => AppIcons.unknown,
     };
-    return ResourceStatusSpec(label: state.displayName, icon: icon, tone: tone);
+    return ResourceStatusSpec(
+      label: state.displayName,
+      icon: icon,
+      tone: actionStateTone(state),
+    );
   }
 }
+
+/// State color as in the web UI.
+PillTone actionStateTone(ActionState state) => switch (state) {
+  ActionState.ok => PillTone.success,
+  ActionState.running => PillTone.warning,
+  ActionState.failed => PillTone.alert,
+  ActionState.unknown => PillTone.unknown,
+};

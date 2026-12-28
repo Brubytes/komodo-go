@@ -19,12 +19,15 @@ import 'package:komodo_go/core/widgets/detail/detail_widgets.dart';
 import 'package:komodo_go/core/widgets/dialogs/confirm_destructive_dialog.dart';
 import 'package:komodo_go/core/widgets/loading/app_skeleton.dart';
 import 'package:komodo_go/core/widgets/main_app_bar.dart';
+import 'package:komodo_go/core/widgets/surfaces/app_card_surface.dart';
+import 'package:komodo_go/core/widgets/surfaces/row_group.dart';
 import 'package:komodo_go/features/servers/data/models/server.dart';
 import 'package:komodo_go/features/servers/data/models/server_docker.dart';
 import 'package:komodo_go/features/servers/data/models/system_information.dart';
 import 'package:komodo_go/features/servers/data/models/system_stats.dart';
 import 'package:komodo_go/features/servers/presentation/providers/servers_provider.dart';
 import 'package:komodo_go/features/servers/presentation/views/server_detail/server_detail_sections.dart';
+import 'package:komodo_go/features/servers/presentation/widgets/server_card.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// View displaying detailed server information.
@@ -33,6 +36,8 @@ class ServerDetailView extends ConsumerStatefulWidget {
     required this.serverId,
     required this.serverName,
     this.manageGroups = const <DetailActionGroup>[],
+    this.resources,
+    this.onViewAlert,
     super.key,
   });
 
@@ -42,6 +47,12 @@ class ServerDetailView extends ConsumerStatefulWidget {
   /// Extra "Manage" groups appended to the More menu (metadata, copy, ...).
   final List<DetailActionGroup> manageGroups;
 
+  /// What runs on this server. Comes from the composition layer.
+  final Widget? resources;
+
+  /// Opens the open alert about this server, if there is one.
+  final VoidCallback? onViewAlert;
+
   @override
   ConsumerState<ServerDetailView> createState() => _ServerDetailViewState();
 }
@@ -50,6 +61,7 @@ class _ServerDetailViewState extends PollingRouteAwareState<ServerDetailView>
     with DetailDirtySnackBarMixin<ServerDetailView> {
   static const _tabStats = 'stats';
   static const _tabDocker = 'docker';
+  static const _tabResources = 'resources';
   static const _tabConfig = 'config';
   static const _tabSystem = 'system';
 
@@ -232,12 +244,15 @@ class _ServerDetailViewState extends PollingRouteAwareState<ServerDetailView>
 
     final server = serverAsync.value;
     final state = (listServer ?? server)?.state;
-    final offline = state == ServerState.notOk || state == ServerState.disabled;
+    final offline = isServerOffline(state);
     final stats = offline || statsAsync.hasError ? null : statsAsync.value;
     if (stats != null) {
       _recordSample(stats);
     }
     final systemInformation = systemInfoAsync.value;
+
+    final status = serverAppBarStatus(server: server, listServer: listServer);
+    final resources = widget.resources;
 
     return UnsavedChangesGuard(
       dirty: _dirty,
@@ -246,31 +261,16 @@ class _ServerDetailViewState extends PollingRouteAwareState<ServerDetailView>
         appBar: MainAppBar(
           title: widget.serverName,
           icon: AppIcons.server,
-          markColor: AppTokens.resourceServers,
-          markUseGradient: true,
-          centerTitle: true,
-          status: serverAppBarStatus(
-            server: server,
-            listServer: listServer,
-          ),
-          actions: [
-            if (listServer?.info?.terminalsDisabled != true)
-              IconButton(
-                tooltip: 'Open terminal',
-                icon: const Icon(AppIcons.terminal),
-                onPressed: () => unawaited(
-                  context.push(
-                    AppRoutes.serverTerminal(
-                      widget.serverId,
-                      name: widget.serverName,
-                    ),
-                  ),
-                ),
-              ),
-          ],
+          status: status,
+        ),
+        bottomNavigationBar: _buildActionBar(
+          offline: offline,
+          busy: actionBusy,
+          terminal: (listServer ?? server)?.info?.terminalsDisabled != true,
         ),
         body: DetailTabScaffold(
           initialTabId: _tabStats,
+          tone: status?.tone,
           onTabChanged: _onTabChanged,
           onRefresh: _refreshAll,
           headerSlivers: [
@@ -282,127 +282,11 @@ class _ServerDetailViewState extends PollingRouteAwareState<ServerDetailView>
                   AppSpacing.lg,
                   AppSpacing.sm,
                 ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    ServerHeader(
-                      server: server ?? listServer,
-                      listServer: listServer,
-                      stats: stats,
-                      systemInformation: systemInformation,
-                      ingressBytesPerSecond: stats == null
-                          ? null
-                          : _ingressBytesPerSecond,
-                      egressBytesPerSecond: stats == null
-                          ? null
-                          : _egressBytesPerSecond,
-                    ),
-                    const Gap(AppSpacing.md),
-                    DetailActionBar(
-                      primary: DetailActionButton(
-                        label: 'Refresh',
-                        icon: AppIcons.refresh,
-                        loading: _pulling,
-                        onPressed: _pulling
-                            ? null
-                            : () => unawaited(_refreshAll()),
-                      ),
-                      secondary: offline
-                          ? DetailActionButton(
-                              label: 'Connection',
-                              icon: AppIcons.info,
-                              onPressed: () => unawaited(
-                                _showConnection(server ?? listServer),
-                              ),
-                            )
-                          : DetailActionButton(
-                              label: 'Prune…',
-                              icon: AppIcons.maintenance,
-                              loading: actionBusy,
-                              onPressed: actionBusy
-                                  ? null
-                                  : () => unawaited(_openPruneSheet()),
-                            ),
-                      moreGroups: [
-                        DetailActionGroup(
-                          label: 'Containers',
-                          items: [
-                            DetailActionItem(
-                              label: ServerContainerBulkAction.startAll.label,
-                              icon: AppIcons.play,
-                              enabled: !actionBusy,
-                              onSelected: () => unawaited(
-                                _runBulkContainerAction(
-                                  ServerContainerBulkAction.startAll,
-                                ),
-                              ),
-                            ),
-                            DetailActionItem(
-                              label: ServerContainerBulkAction.restartAll.label,
-                              icon: AppIcons.refresh,
-                              enabled: !actionBusy,
-                              onSelected: () => unawaited(
-                                _runBulkContainerAction(
-                                  ServerContainerBulkAction.restartAll,
-                                ),
-                              ),
-                            ),
-                            DetailActionItem(
-                              label: ServerContainerBulkAction.unpauseAll.label,
-                              icon: AppIcons.play,
-                              enabled: !actionBusy,
-                              onSelected: () => unawaited(
-                                _runBulkContainerAction(
-                                  ServerContainerBulkAction.unpauseAll,
-                                ),
-                              ),
-                            ),
-                            DetailActionItem(
-                              label: ServerContainerBulkAction.pauseAll.label,
-                              icon: AppIcons.pause,
-                              destructive: true,
-                              enabled: !actionBusy,
-                              onSelected: () => unawaited(
-                                _runBulkContainerAction(
-                                  ServerContainerBulkAction.pauseAll,
-                                ),
-                              ),
-                            ),
-                            DetailActionItem(
-                              label: ServerContainerBulkAction.stopAll.label,
-                              icon: AppIcons.stop,
-                              destructive: true,
-                              enabled: !actionBusy,
-                              onSelected: () => unawaited(
-                                _runBulkContainerAction(
-                                  ServerContainerBulkAction.stopAll,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        DetailActionGroup(
-                          label: 'Docker',
-                          items: [
-                            if (offline)
-                              DetailActionItem(
-                                label: 'Prune…',
-                                icon: AppIcons.maintenance,
-                                enabled: !actionBusy,
-                                onSelected: () => unawaited(_openPruneSheet()),
-                              ),
-                            DetailActionItem(
-                              label: 'Create network',
-                              icon: AppIcons.add,
-                              enabled: !actionBusy,
-                              onSelected: () => unawaited(_createNetwork()),
-                            ),
-                          ],
-                        ),
-                        ...widget.manageGroups,
-                      ],
-                    ),
-                  ],
+                child: ServerHeader(
+                  server: server ?? listServer,
+                  listServer: listServer,
+                  stats: stats,
+                  systemInformation: systemInformation,
                 ),
               ),
             ),
@@ -411,34 +295,74 @@ class _ServerDetailViewState extends PollingRouteAwareState<ServerDetailView>
             DetailTabSpec(
               id: _tabStats,
               label: 'Stats',
-              icon: AppIcons.activity,
+              icon: AppIcons.stats,
               body: DetailTabScrollView.box(
                 scrollKey: PageStorageKey('server_${widget.serverId}_stats'),
-                child: AsyncContent<HistoricalSystemStatsPage?>(
-                  value: historyAsync,
-                  errorTitle: 'Historical stats unavailable',
-                  onRetry: () => ref.invalidate(
-                    serverStatsHistoryProvider(
-                      widget.serverId,
-                      _historyGranularity,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (offline) ...[
+                      _OfflineCard(
+                        state: state!,
+                        address: serverAddress(server, listServer),
+                      ),
+                      const Gap(20),
+                      if (resources != null) ...[
+                        const GroupHeader(
+                          icon: AppIcons.resources,
+                          title: 'Resources on this server',
+                        ),
+                        resources,
+                        const Gap(20),
+                      ],
+                      const GroupHeader(
+                        icon: AppIcons.settings,
+                        title: 'Connection',
+                      ),
+                      _ConnectionCard(
+                        server: server ?? listServer,
+                        address: serverAddress(server, listServer),
+                      ),
+                      const Gap(20),
+                    ] else if (stats != null) ...[
+                      ServerUsageCard(
+                        stats: stats,
+                        config: server?.config,
+                        ingressBytesPerSecond: _ingressBytesPerSecond,
+                        egressBytesPerSecond: _egressBytesPerSecond,
+                      ),
+                      const Gap(20),
+                    ] else if (statsAsync.hasError) ...[
+                      const ServerMessageCard(
+                        message: 'Current stats unavailable',
+                      ),
+                      const Gap(20),
+                    ],
+                    AsyncContent<HistoricalSystemStatsPage?>(
+                      value: historyAsync,
+                      errorTitle: 'Historical stats unavailable',
+                      onRetry: () => ref.invalidate(
+                        serverStatsHistoryProvider(
+                          widget.serverId,
+                          _historyGranularity,
+                        ),
+                      ),
+                      showProgress: !_pulling,
+                      skeletonBuilder: (_) => const DetailTabSkeleton(count: 1),
+                      builder: (context, history) => StatsHistoryContent(
+                        history: history?.stats ?? const [],
+                        latestStats: stats,
+                        granularity: _historyGranularity,
+                        useFixedPercentScale: _useFixedPercentScale,
+                        onGranularityChanged: (value) {
+                          setState(() => _historyGranularity = value);
+                        },
+                        onScaleChanged: (value) {
+                          setState(() => _useFixedPercentScale = value);
+                        },
+                      ),
                     ),
-                  ),
-                  showProgress: !_pulling,
-                  skeletonBuilder: (_) => const DetailTabSkeleton(count: 1),
-                  builder: (context, history) => DetailSurface(
-                    child: StatsHistoryContent(
-                      history: history?.stats ?? const [],
-                      latestStats: stats,
-                      granularity: _historyGranularity,
-                      useFixedPercentScale: _useFixedPercentScale,
-                      onGranularityChanged: (value) {
-                        setState(() => _historyGranularity = value);
-                      },
-                      onScaleChanged: (value) {
-                        setState(() => _useFixedPercentScale = value);
-                      },
-                    ),
-                  ),
+                  ],
                 ),
               ),
             ),
@@ -460,10 +384,22 @@ class _ServerDetailViewState extends PollingRouteAwareState<ServerDetailView>
                 ),
               ),
             ),
+            if (resources != null)
+              DetailTabSpec(
+                id: _tabResources,
+                label: 'Resources',
+                icon: AppIcons.resources,
+                body: DetailTabScrollView.box(
+                  scrollKey: PageStorageKey(
+                    'server_${widget.serverId}_resources',
+                  ),
+                  child: resources,
+                ),
+              ),
             DetailTabSpec(
               id: _tabConfig,
               label: 'Config',
-              icon: AppIcons.bolt,
+              icon: AppIcons.config,
               body: DetailTabScrollView.box(
                 scrollKey: PageStorageKey('server_${widget.serverId}_config'),
                 child: EditorHost<Server>(
@@ -552,25 +488,82 @@ class _ServerDetailViewState extends PollingRouteAwareState<ServerDetailView>
     );
   }
 
-  Future<void> _showConnection(Server? server) => showDialog<void>(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: Text(widget.serverName),
-      scrollable: true,
-      content: Text(
-        [
-          if (server != null && server.address.isNotEmpty) server.address,
-          'Check that the server is enabled, Periphery is running, and Core can reach this address. Review the address in Config, then refresh.',
-        ].join('\n\n'),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Close'),
-        ),
+  Widget _buildActionBar({
+    required bool offline,
+    required bool busy,
+    required bool terminal,
+  }) {
+    final execute = DetailActionButton(
+      label: 'Execute',
+      icon: AppIcons.execute,
+      loading: busy,
+      onPressed: () =>
+          unawaited(showDetailActionSheet(context, _executeGroup())),
+    );
+    final onViewAlert = widget.onViewAlert;
+    return DetailActionBar(
+      primary: offline
+          ? DetailActionButton(
+              label: 'Check again',
+              icon: AppIcons.refresh,
+              loading: _pulling,
+              onPressed: () => unawaited(_refreshAll()),
+            )
+          : execute,
+      secondary: [
+        if (offline && onViewAlert != null)
+          DetailActionButton(
+            label: 'View alert',
+            icon: AppIcons.alert,
+            onPressed: onViewAlert,
+          ),
+        if (!offline && terminal)
+          DetailActionButton(
+            label: 'Terminal',
+            icon: AppIcons.terminal,
+            onPressed: () => unawaited(
+              context.push(
+                AppRoutes.serverTerminal(
+                  widget.serverId,
+                  name: widget.serverName,
+                ),
+              ),
+            ),
+          ),
       ],
-    ),
-  );
+      moreGroups: widget.manageGroups,
+    );
+  }
+
+  DetailActionGroup _executeGroup() {
+    DetailActionItem bulk(ServerContainerBulkAction action, IconData icon) =>
+        DetailActionItem(
+          label: action.label,
+          icon: icon,
+          destructive: action.destructive,
+          onSelected: () => unawaited(_runBulkContainerAction(action)),
+        );
+    return DetailActionGroup(
+      label: 'Execute',
+      items: [
+        bulk(ServerContainerBulkAction.startAll, AppIcons.play),
+        bulk(ServerContainerBulkAction.restartAll, AppIcons.restart),
+        bulk(ServerContainerBulkAction.unpauseAll, AppIcons.play),
+        DetailActionItem(
+          label: 'Prune…',
+          icon: AppIcons.maintenance,
+          onSelected: () => unawaited(_openPruneSheet()),
+        ),
+        DetailActionItem(
+          label: 'Create network',
+          icon: AppIcons.add,
+          onSelected: () => unawaited(_createNetwork()),
+        ),
+        bulk(ServerContainerBulkAction.pauseAll, AppIcons.pause),
+        bulk(ServerContainerBulkAction.stopAll, AppIcons.stop),
+      ],
+    );
+  }
 
   Future<void> _refreshAll() async {
     if (_pulling) return;
@@ -857,6 +850,89 @@ class _ServerDetailViewState extends PollingRouteAwareState<ServerDetailView>
       onDiscard: () => _discardConfig(server),
       onSave: () => _saveConfig(server: server),
       saveEnabled: !_configSaveInFlight,
+    );
+  }
+}
+
+/// Why there are no current stats, and what to check.
+class _OfflineCard extends StatelessWidget {
+  const _OfflineCard({required this.state, required this.address});
+
+  final ServerState state;
+  final String address;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final disabled = state == ServerState.disabled;
+    final accent = pillToneAccent(scheme, serverStateTone(state));
+    final target = address.isEmpty ? 'the server' : address;
+    return AppCardSurface(
+      borderColor: accent.withValues(alpha: 0.6),
+      padding: const EdgeInsets.all(14),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(
+            disabled ? AppIcons.info : AppIcons.alert,
+            size: 20,
+            color: accent,
+          ),
+          const Gap(12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  disabled
+                      ? 'This server is disabled'
+                      : 'Core can’t reach this server',
+                  style: textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const Gap(4),
+                Text(
+                  disabled
+                      ? 'Core does not connect to disabled servers. Turn it on '
+                            'in Config to get stats and run actions.'
+                      : 'Check that $target is up, Periphery is running and '
+                            'Core can reach the address.',
+                  style: textTheme.bodyMedium?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ConnectionCard extends StatelessWidget {
+  const _ConnectionCard({required this.server, required this.address});
+
+  final Server? server;
+  final String address;
+
+  @override
+  Widget build(BuildContext context) {
+    final config = server?.config;
+    final region = config?.region.trim() ?? '';
+    final version = server?.info?.version.trim() ?? '';
+    return RowGroup(
+      children: [
+        DetailValueRow(
+          label: 'Address',
+          value: address.isEmpty ? '—' : address,
+        ),
+        if (region.isNotEmpty) DetailValueRow(label: 'Region', value: region),
+        if (version.isNotEmpty)
+          DetailValueRow(label: 'Version', value: version),
+      ],
     );
   }
 }

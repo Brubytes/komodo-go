@@ -16,8 +16,8 @@ class DetailSurface extends StatelessWidget {
     this.tintColor,
     this.baseColor,
     this.enableGradientInDark = false,
-    this.showBorder = false,
-    this.enableShadow = true,
+    this.showBorder = true,
+    this.enableShadow = false,
     this.onTap,
   });
 
@@ -47,9 +47,7 @@ class DetailSurface extends StatelessWidget {
     final tint = tintColor ?? scheme.primary;
     final surfaceColor = base;
 
-    final borderColor = scheme.outlineVariant.withValues(
-      alpha: isDark ? 0.35 : 0.55,
-    );
+    final borderColor = scheme.outlineVariant;
 
     // Large blurred shadows are expensive to paint and nearly invisible on
     // dark surfaces, so they are only drawn in light mode.

@@ -1,7 +1,6 @@
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:komodo_go/composition/resources/resource_tag_options_provider.dart';
 import 'package:komodo_go/core/router/app_router.dart';
-import 'package:komodo_go/core/theme/app_tokens.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
 import 'package:komodo_go/core/ui/app_snack_bar.dart';
 import 'package:komodo_go/core/widgets/layout/list_detail_layout.dart';
@@ -36,7 +35,6 @@ final _proceduresListConfig = ResourceListConfig<ProcedureListItem>(
   title: 'Procedures',
   resourceName: 'procedures',
   icon: AppIcons.procedures,
-  markColor: AppTokens.resourceProcedures,
   searchFieldKey: const ValueKey('procedures_search'),
   skeletonTitle: 'Procedure name',
   skeletonSubtitle: 'Owner - Last run - Duration',

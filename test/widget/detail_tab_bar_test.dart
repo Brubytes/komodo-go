@@ -49,7 +49,7 @@ void main() {
     });
   }
 
-  testWidgets('icons render above labels', (tester) async {
+  testWidgets('icons render beside labels', (tester) async {
     tester.view.physicalSize = const Size(402, 800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -58,5 +58,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byIcon(Icons.layers), findsNWidgets(5));
+    expect(
+      tester.getCenter(find.byIcon(Icons.layers).first).dy,
+      closeTo(tester.getCenter(find.text('Config')).dy, 1),
+    );
   });
 }

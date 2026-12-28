@@ -44,7 +44,6 @@ void main() {
         home: Scaffold(
           body: StackActionBar(
             state: StackState.deploying,
-            needsDeploy: true,
             onViewProgress: () => opened = true,
             onAction: (_) => fail('unexpected action'),
           ),
@@ -146,11 +145,9 @@ void main() {
     'failed build opens execution with error, stage and elapsed time',
     (tester) async {
       expect(await openBuild(tester), ['failed']);
-      expect(find.text('Failed at Install · 42s'), findsOneWidget);
+      expect(find.textContaining('Failed at Install · 42s'), findsOneWidget);
       expect(find.text('error: package missing').hitTestable(), findsOneWidget);
-      expect(find.text('Run again'), findsOneWidget);
-      expect(find.text('Build'), findsNothing);
-      expect(find.text('Run build'), findsNothing);
+      expect(find.text('Run build'), findsOneWidget);
       expect(find.text('Config'), findsOneWidget);
     },
   );
@@ -160,6 +157,6 @@ void main() {
   ) async {
     expect(await openBuild(tester, newerSuccess: true), isEmpty);
     expect(find.textContaining('Could not identify'), findsOneWidget);
-    expect(find.text('RunBuild'), findsNWidgets(2));
+    expect(find.text('Run Build'), findsNWidgets(2));
   });
 }

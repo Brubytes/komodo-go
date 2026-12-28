@@ -100,9 +100,6 @@ class _UpdateDetailViewState extends PollingRouteAwareState<UpdateDetailView> {
       appBar: MainAppBar(
         title: 'Update details',
         icon: AppIcons.history,
-        markColor: AppTokens.resourceStacks,
-        markUseGradient: true,
-        centerTitle: true,
         status: updateAsync.value == null
             ? null
             : _updateAppBarStatus(updateAsync.value!),
@@ -388,7 +385,8 @@ MainAppBarStatus _updateAppBarStatus(UpdateDetail update) {
   final duration = update.duration;
   final label = _statusLabel(update.status, update.success);
   return MainAppBarStatus(
-    label: duration == null ? label : '$label · ${_formatDuration(duration)}',
+    label: label,
+    detail: duration == null ? null : _formatDuration(duration),
     tone: _statusTone(update.status, update.success),
   );
 }
@@ -399,7 +397,7 @@ PillTone _statusTone(UpdateStatus status, bool success) {
     UpdateStatus.failed => PillTone.alert,
     UpdateStatus.queued || UpdateStatus.running => PillTone.warning,
     UpdateStatus.canceled => PillTone.neutral,
-    UpdateStatus.unknown => success ? PillTone.success : PillTone.neutral,
+    UpdateStatus.unknown => success ? PillTone.success : PillTone.unknown,
   };
 }
 

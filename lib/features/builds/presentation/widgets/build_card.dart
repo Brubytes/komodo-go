@@ -35,11 +35,13 @@ class BuildCard extends StatelessWidget {
       key: ValueKey('build_card_${buildItem.id}'),
       menuKey: ValueKey('build_card_menu_${buildItem.id}'),
       title: buildItem.name,
-      subtitle: repo.isEmpty
-          ? null
-          : (branch.isEmpty ? repo : '$repo · $branch'),
+      icon: AppIcons.builds,
       status: _status(state),
       meta: [
+        if (repo.isNotEmpty)
+          ResourceIconLabel(icon: AppIcons.repos, label: repo),
+        if (branch.isNotEmpty)
+          ResourceIconLabel(icon: AppIcons.branch, label: branch),
         if (version != '0.0.0')
           ResourceIconLabel(icon: AppIcons.package, label: 'v$version'),
       ],
@@ -72,15 +74,27 @@ class BuildCard extends StatelessWidget {
   }
 
   ResourceStatusSpec _status(BuildState state) {
-    final (tone, icon) = switch (state) {
-      BuildState.building => (PillTone.warning, AppIcons.loading),
-      BuildState.ok => (PillTone.success, AppIcons.ok),
-      BuildState.failed => (PillTone.alert, AppIcons.error),
-      BuildState.unknown => (PillTone.neutral, AppIcons.unknown),
+    final icon = switch (state) {
+      BuildState.building => AppIcons.loading,
+      BuildState.ok => AppIcons.ok,
+      BuildState.failed => AppIcons.error,
+      BuildState.unknown => AppIcons.unknown,
     };
-    return ResourceStatusSpec(label: state.displayName, icon: icon, tone: tone);
+    return ResourceStatusSpec(
+      label: state.displayName,
+      icon: icon,
+      tone: buildStateTone(state),
+    );
   }
 }
 
 /// Actions available for a build.
 enum BuildAction { run, cancel }
+
+/// State color as in the web UI.
+PillTone buildStateTone(BuildState state) => switch (state) {
+  BuildState.ok => PillTone.success,
+  BuildState.building => PillTone.warning,
+  BuildState.failed => PillTone.alert,
+  BuildState.unknown => PillTone.unknown,
+};

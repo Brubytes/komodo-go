@@ -75,7 +75,6 @@ class _DetailCodeBlockState extends State<DetailCodeBlock> {
         return SizedBox(
           width: double.infinity,
           child: AppCardSurface(
-            radius: 16,
             padding: const EdgeInsets.all(12),
             child: ConstrainedBox(
               constraints: BoxConstraints(maxHeight: effectiveMaxHeight),

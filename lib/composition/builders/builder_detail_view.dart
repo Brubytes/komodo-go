@@ -444,7 +444,6 @@ class _BuilderDetailViewState extends ConsumerState<BuilderDetailView>
         appBar: MainAppBar(
           title: title,
           icon: AppIcons.factory,
-          centerTitle: true,
           actions: [
             if (metadata != null)
               ResourceAdvancedMenuButton(

@@ -22,7 +22,6 @@ class CreditsView extends ConsumerWidget {
       appBar: const MainAppBar(
         title: 'About',
         icon: AppIcons.heart,
-        centerTitle: true,
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(
@@ -42,7 +41,7 @@ class CreditsView extends ConsumerWidget {
                 Row(
                   children: [
                     ClipRRect(
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(AppTokens.radiusMd),
                       child: Image.asset(
                         'assets/komodo-go-logo_rounded_small.png',
                         width: 44,

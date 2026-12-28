@@ -2,6 +2,7 @@ import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:flutter/foundation.dart';
 import 'package:komodo_go/core/theme/app_page_transitions.dart';
 import 'package:komodo_go/core/theme/app_tokens.dart';
+import 'package:komodo_go/core/theme/status_colors.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// App theme configuration.
@@ -15,6 +16,7 @@ class AppTheme {
     return brightness == Brightness.dark ? Colors.white : Colors.black;
   }
 
+  // Neutral surfaces like the Komodo web UI, so state colors carry the page.
   static ColorScheme _lightScheme() {
     final base = ColorScheme.fromSeed(seedColor: AppTokens.brandPrimary);
 
@@ -23,6 +25,22 @@ class AppTheme {
       onPrimary: _onColor(AppTokens.brandPrimary),
       secondary: AppTokens.brandSecondary,
       onSecondary: _onColor(AppTokens.brandSecondary),
+      error: base.statusCritical,
+      onError: Colors.white,
+      errorContainer: const Color(0xFFFBE0E8),
+      onErrorContainer: base.statusCritical,
+      surface: const Color(0xFFF8F9FA),
+      surfaceDim: const Color(0xFFE4E6E8),
+      surfaceBright: Colors.white,
+      surfaceContainerLowest: Colors.white,
+      surfaceContainerLow: Colors.white,
+      surfaceContainer: const Color(0xFFF1F3F5),
+      surfaceContainerHigh: const Color(0xFFEEF0F1),
+      surfaceContainerHighest: const Color(0xFFE9EBED),
+      onSurface: const Color(0xFF0B0C0E),
+      onSurfaceVariant: const Color(0xFF5C636A),
+      outline: const Color(0xFF8A9097),
+      outlineVariant: const Color(0xFFDCDEE0),
     );
   }
 
@@ -37,9 +55,25 @@ class AppTheme {
 
     return base.copyWith(
       primary: primary,
-      onPrimary: _onColor(primary),
+      onPrimary: const Color(0xFF00281A),
       secondary: secondary,
       onSecondary: _onColor(secondary),
+      error: base.statusCritical,
+      onError: const Color(0xFF3B0011),
+      errorContainer: const Color(0xFF351020),
+      onErrorContainer: base.statusCritical,
+      surface: const Color(0xFF0F1115),
+      surfaceDim: const Color(0xFF0B0D10),
+      surfaceBright: const Color(0xFF2B2E33),
+      surfaceContainerLowest: const Color(0xFF0B0D10),
+      surfaceContainerLow: const Color(0xFF15171B),
+      surfaceContainer: const Color(0xFF15171B),
+      surfaceContainerHigh: const Color(0xFF1C1F24),
+      surfaceContainerHighest: const Color(0xFF22252A),
+      onSurface: Colors.white,
+      onSurfaceVariant: const Color(0xFFA0A4AA),
+      outline: const Color(0xFF6B7077),
+      outlineVariant: const Color(0xFF2B2E33),
     );
   }
 
@@ -50,9 +84,7 @@ class AppTheme {
     final isDark = colorScheme.brightness == Brightness.dark;
 
     final scaffoldSurface = colorScheme.surface;
-    final cardSurface = isDark
-        ? colorScheme.surfaceContainer
-        : colorScheme.surface;
+    final cardSurface = colorScheme.surfaceContainerLow;
 
     return ThemeData(
       useMaterial3: true,
@@ -78,7 +110,7 @@ class AppTheme {
         space: 1,
       ),
       appBarTheme: AppBarTheme(
-        centerTitle: true,
+        centerTitle: false,
         elevation: 0,
         scrolledUnderElevation: 0,
         backgroundColor: scaffoldSurface,
@@ -139,12 +171,12 @@ class AppTheme {
         shape: StadiumBorder(),
       ),
       navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: colorScheme.surface,
+        backgroundColor: colorScheme.surfaceContainerLow,
         surfaceTintColor: _surfaceTint,
-        indicatorColor: colorScheme.secondaryContainer,
+        indicatorColor: colorScheme.primary.withValues(alpha: 0.12),
         iconTheme: WidgetStateProperty.resolveWith((states) {
           final color = states.contains(WidgetState.selected)
-              ? colorScheme.onSecondaryContainer
+              ? colorScheme.primary
               : colorScheme.onSurfaceVariant;
           return IconThemeData(color: color);
         }),
@@ -157,7 +189,7 @@ class AppTheme {
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: colorScheme.surfaceContainerHighest,
+        fillColor: colorScheme.surfaceContainerLow,
         labelStyle: TextStyle(color: colorScheme.onSurfaceVariant),
         floatingLabelStyle: TextStyle(
           color: isDark ? colorScheme.secondary : colorScheme.primary,
@@ -166,13 +198,13 @@ class AppTheme {
         border: OutlineInputBorder(
           borderRadius: radius,
           borderSide: BorderSide(
-            color: colorScheme.outlineVariant.withValues(alpha: 0.7),
+            color: colorScheme.outlineVariant,
           ),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: radius,
           borderSide: BorderSide(
-            color: colorScheme.outlineVariant.withValues(alpha: 0.7),
+            color: colorScheme.outlineVariant,
           ),
         ),
         focusedBorder: OutlineInputBorder(

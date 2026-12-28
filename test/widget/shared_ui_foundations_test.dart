@@ -247,11 +247,7 @@ void main() {
         ),
       );
 
-      expect(find.text('Unhealthy'), findsOneWidget);
-      expect(
-        find.byKey(const ValueKey('resource_card_accent')),
-        findsOneWidget,
-      );
+      expect(find.text('UNHEALTHY'), findsOneWidget);
 
       await tester.longPress(find.text('web'));
       await tester.pumpAndSettle();
@@ -264,23 +260,28 @@ void main() {
       expect(tapped, isTrue);
     });
 
-    testWidgets('no accent bar for healthy status', (tester) async {
-      await tester.pumpWidget(
-        _wrap(
-          const ResourceCard(
-            title: 'web',
-            status: ResourceStatusSpec(
-              label: 'Running',
-              icon: Icons.check,
-              tone: PillTone.success,
+    testWidgets('icon takes the colour of the state', (tester) async {
+      Future<Color?> iconColor(PillTone tone) async {
+        await tester.pumpWidget(
+          _wrap(
+            ResourceCard(
+              title: 'web',
+              icon: Icons.layers,
+              status: ResourceStatusSpec(
+                label: 'State',
+                icon: Icons.check,
+                tone: tone,
+              ),
             ),
           ),
-        ),
-      );
-      expect(
-        find.byKey(const ValueKey('resource_card_accent')),
-        findsNothing,
-      );
+        );
+        return tester.widget<Icon>(find.byIcon(Icons.layers)).color;
+      }
+
+      final scheme = ThemeData().colorScheme;
+      for (final tone in [PillTone.success, PillTone.alert, PillTone.info]) {
+        expect(await iconColor(tone), pillToneAccent(scheme, tone));
+      }
     });
   });
 

@@ -12,6 +12,7 @@ class StackCard extends StatelessWidget {
     required this.stack,
     required this.serverName,
     required this.displayTags,
+    this.serverTone,
     this.onTap,
     this.onAction,
     this.selectionMode = false,
@@ -24,6 +25,9 @@ class StackCard extends StatelessWidget {
 
   final StackListItem stack;
   final String? serverName;
+
+  /// State of the server; colors its icon.
+  final PillTone? serverTone;
   final List<String> displayTags;
   final VoidCallback? onTap;
   final void Function(StackAction action)? onAction;
@@ -36,23 +40,27 @@ class StackCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final serverLabel = (serverName ?? stack.info.serverId).trim();
-    final serviceCount = stack.info.services.length;
     final onAction = this.onAction;
 
     return ResourceCard(
       key: ValueKey('stack_card_${stack.id}'),
       menuKey: ValueKey('stack_card_menu_${stack.id}'),
       title: stack.name,
-      subtitle: _subtitle(stack),
+      icon: AppIcons.stacks,
       status: stackStatusSpec(stack),
       meta: [
         if (serverLabel.isNotEmpty)
-          ResourceIconLabel(icon: AppIcons.server, label: serverLabel),
-        if (serviceCount > 0)
           ResourceIconLabel(
-            icon: AppIcons.stacks,
-            label: '$serviceCount service${serviceCount == 1 ? '' : 's'}',
+            icon: AppIcons.server,
+            label: serverLabel,
+            tone: serverTone,
           ),
+        ResourceIconLabel(
+          icon: stack.sourceLabel == 'Git'
+              ? AppIcons.repos
+              : AppIcons.notepadText,
+          label: _source(stack),
+        ),
       ],
       pills: [
         if (stack.template) const TextPill(label: 'Template'),
@@ -71,32 +79,47 @@ class StackCard extends StatelessWidget {
   }
 }
 
-/// Status pill/accent for a stack. A running stack with pending image updates
-/// surfaces the update as the (warning) status.
+/// State of a stack in the web UI's colors. A pending image update turns a
+/// running stack yellow and is spelled out in the note.
 ResourceStatusSpec stackStatusSpec(StackListItem stack) {
   final state = stack.info.state;
-  if (state == StackState.running && stack.hasPendingUpdate) {
-    return const ResourceStatusSpec(
-      label: 'Update available',
-      icon: AppIcons.updateAvailable,
-      tone: PillTone.warning,
-    );
-  }
-  final (tone, icon) = switch (state) {
-    StackState.running => (PillTone.success, AppIcons.ok),
-    StackState.deploying => (PillTone.warning, AppIcons.loading),
-    StackState.restarting => (PillTone.warning, AppIcons.loading),
-    StackState.removing => (PillTone.warning, AppIcons.waiting),
-    StackState.unhealthy => (PillTone.alert, AppIcons.error),
-    StackState.dead => (PillTone.alert, AppIcons.canceled),
-    StackState.paused => (PillTone.neutral, AppIcons.paused),
-    StackState.stopped => (PillTone.neutral, AppIcons.stopped),
-    StackState.created => (PillTone.neutral, AppIcons.pending),
-    StackState.down => (PillTone.neutral, AppIcons.pending),
-    StackState.unknown => (PillTone.neutral, AppIcons.unknown),
-  };
-  return ResourceStatusSpec(label: state.displayName, icon: icon, tone: tone);
+  final hasUpdate = state == StackState.running && stack.hasPendingUpdate;
+  return ResourceStatusSpec(
+    label: state.displayName,
+    icon: hasUpdate ? AppIcons.updateAvailable : _stateIcon(state),
+    tone: stackStateTone(state, hasUpdate: hasUpdate),
+    note: hasUpdate ? 'Update available' : null,
+  );
 }
+
+/// Same mapping as the web UI: a stack that exists but isn't running is
+/// critical, a stack that was never deployed or taken down is neutral.
+PillTone stackStateTone(StackState state, {bool hasUpdate = false}) =>
+    switch (state) {
+      StackState.running => hasUpdate ? PillTone.warning : PillTone.success,
+      StackState.deploying => PillTone.warning,
+      StackState.down => PillTone.info,
+      StackState.unknown => PillTone.unknown,
+      StackState.restarting ||
+      StackState.removing ||
+      StackState.unhealthy ||
+      StackState.dead ||
+      StackState.paused ||
+      StackState.stopped ||
+      StackState.created => PillTone.alert,
+    };
+
+IconData _stateIcon(StackState state) => switch (state) {
+  StackState.running => AppIcons.ok,
+  StackState.deploying || StackState.restarting => AppIcons.loading,
+  StackState.removing => AppIcons.waiting,
+  StackState.unhealthy => AppIcons.error,
+  StackState.dead => AppIcons.canceled,
+  StackState.paused => AppIcons.paused,
+  StackState.stopped => AppIcons.stopped,
+  StackState.created || StackState.down => AppIcons.pending,
+  StackState.unknown => AppIcons.unknown,
+};
 
 /// Menu groups (Lifecycle, Maintenance, Danger) valid for [state].
 List<DetailActionGroup> stackMenuGroups(
@@ -129,19 +152,24 @@ List<DetailActionGroup> stackMenuGroups(
       ResourceMenuItems.pullImages(call(StackAction.pullImages)),
       ResourceMenuItems.checkUpdates(call(StackAction.checkUpdates)),
       ResourceMenuItems.deployIfChanged(call(StackAction.deployIfChanged)),
-      ResourceMenuItems.redeploy(call(StackAction.redeploy)),
+      ResourceMenuItems.redeploy(
+        call(StackAction.redeploy),
+        label: 'Deploy',
+      ),
     ],
     danger: [ResourceMenuItems.destroy(call(StackAction.destroy))],
   );
 }
 
-String _subtitle(StackListItem stack) {
+String _source(StackListItem stack) {
   if (stack.sourceLabel == 'Git') {
     final repo = stack.info.linkedRepo.trim().isNotEmpty
         ? stack.info.linkedRepo.trim()
         : stack.info.repo.trim();
     final branch = stack.info.branch.trim();
-    if (repo.isNotEmpty) return branch.isNotEmpty ? '$repo · $branch' : repo;
+    if (repo.isNotEmpty) {
+      return branch.isEmpty || branch == 'main' ? repo : '$repo · $branch';
+    }
     final provider = stack.info.gitProvider.trim();
     if (provider.isNotEmpty) return provider;
   }

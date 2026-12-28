@@ -26,7 +26,6 @@ class AlerterSummaryPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return DetailSurface(
-      radius: 20,
       child: Wrap(
         spacing: 8,
         runSpacing: 8,
@@ -69,7 +68,6 @@ class AlerterNameSection extends StatelessWidget {
         const Gap(8),
         DetailSurface(
           padding: const EdgeInsets.all(14),
-          radius: 16,
           child: TextFormField(
             controller: controller,
             textInputAction: TextInputAction.next,
@@ -112,7 +110,6 @@ class AlerterEnabledSection extends StatelessWidget {
         const Gap(8),
         DetailSurface(
           padding: const EdgeInsets.all(8),
-          radius: 16,
           child: SwitchListTile.adaptive(
             contentPadding: const EdgeInsets.symmetric(
               horizontal: 8,
@@ -156,7 +153,6 @@ class AlerterEndpointSection extends StatelessWidget {
         const Gap(8),
         DetailSurface(
           padding: const EdgeInsets.all(14),
-          radius: 16,
           child: Column(
             children: [
               KomodoSelectMenuField<String>(
@@ -234,7 +230,6 @@ class AlerterAlertTypesSection extends StatelessWidget {
         const Gap(8),
         DetailSurface(
           padding: const EdgeInsets.all(14),
-          radius: 16,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -293,7 +288,6 @@ class AlerterResourceSection extends StatelessWidget {
         const Gap(8),
         DetailSurface(
           padding: const EdgeInsets.all(14),
-          radius: 16,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -341,7 +335,6 @@ class AlerterMaintenanceSection extends StatelessWidget {
         const Gap(8),
         DetailSurface(
           padding: const EdgeInsets.all(14),
-          radius: 16,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [

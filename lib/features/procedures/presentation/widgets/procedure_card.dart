@@ -32,7 +32,8 @@ class ProcedureCard extends StatelessWidget {
       key: ValueKey('procedure_card_${procedure.id}'),
       menuKey: ValueKey('procedure_card_menu_${procedure.id}'),
       title: procedure.name,
-      subtitle: '$stages stages',
+      icon: AppIcons.procedures,
+      subtitle: '$stages stage${stages == 1 ? '' : 's'}',
       status: _status(procedure.info.state),
       pills: [
         if (procedure.template) const TextPill(label: 'Template'),
@@ -66,12 +67,24 @@ class ProcedureCard extends StatelessWidget {
   }
 
   ResourceStatusSpec _status(ProcedureState state) {
-    final (tone, icon) = switch (state) {
-      ProcedureState.ok => (PillTone.success, AppIcons.ok),
-      ProcedureState.failed => (PillTone.alert, AppIcons.error),
-      ProcedureState.running => (PillTone.warning, AppIcons.loading),
-      ProcedureState.unknown => (PillTone.neutral, AppIcons.unknown),
+    final icon = switch (state) {
+      ProcedureState.ok => AppIcons.ok,
+      ProcedureState.failed => AppIcons.error,
+      ProcedureState.running => AppIcons.loading,
+      ProcedureState.unknown => AppIcons.unknown,
     };
-    return ResourceStatusSpec(label: state.displayName, icon: icon, tone: tone);
+    return ResourceStatusSpec(
+      label: state.displayName,
+      icon: icon,
+      tone: procedureStateTone(state),
+    );
   }
 }
+
+/// State color as in the web UI.
+PillTone procedureStateTone(ProcedureState state) => switch (state) {
+  ProcedureState.ok => PillTone.success,
+  ProcedureState.running => PillTone.warning,
+  ProcedureState.failed => PillTone.alert,
+  ProcedureState.unknown => PillTone.unknown,
+};

@@ -1,8 +1,8 @@
-import 'package:gap/gap.dart';
-import 'package:komodo_go/core/theme/app_tokens.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
 import 'package:komodo_go/core/widgets/detail/detail_widgets.dart';
+import 'package:komodo_go/core/widgets/resource_list/resource_card.dart';
 import 'package:komodo_go/core/widgets/resource_list/resource_card_support.dart';
+import 'package:komodo_go/core/widgets/resource_list/resource_usage_line.dart';
 import 'package:komodo_go/features/stacks/data/models/stack.dart';
 import 'package:komodo_go/shared/docker/container_health.dart';
 import 'package:material_ui/material_ui.dart';
@@ -20,6 +20,7 @@ enum StackServiceAction {
   destroy,
 }
 
+/// Row for one service of a stack. Tapping it opens the service's container.
 class StackServiceCard extends StatelessWidget {
   const StackServiceCard({
     required this.service,
@@ -35,144 +36,66 @@ class StackServiceCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final container = service.container;
-    final status = container?.status?.trim() ?? '';
     final state = container?.state.trim() ?? '';
-    final normalizedState = state.toLowerCase();
-    final hasUpdate = service.updateAvailable;
-    final health = container?.health ?? ContainerHealth.none;
-    final notDeployed = service.notDeployed;
-    final containerName = container?.name.trim() ?? '';
-    final imageName = container?.image?.trim() ?? '';
+    final containerImage = container?.image?.trim() ?? '';
+    final image = containerImage.isNotEmpty ? containerImage : service.image;
     final onAction = this.onAction;
-    final onOpenContainer = this.onOpenContainer;
-    final scheme = Theme.of(context).colorScheme;
+    final running = state.toLowerCase() == 'running';
 
-    return DetailSubCard(
+    return ResourceCard(
+      key: ValueKey('stack_service_open_container_${service.service}'),
+      menuKey: ValueKey('stack_service_menu_${service.service}'),
+      icon: AppIcons.services,
       title: service.service,
-      icon: hasUpdate ? AppIcons.updateAvailable : AppIcons.widgets,
-      trailing: onAction == null
-          ? null
-          : DetailActionMenuButton(
-              key: ValueKey('stack_service_menu_${service.service}'),
-              tooltip: 'Service actions',
-              groups: _serviceMenuGroups(
-                normalizedState,
-                onAction,
-                notDeployed: notDeployed,
-              ),
-            ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              if (notDeployed)
-                const StatusPill(
-                  label: 'Not deployed',
-                  icon: AppIcons.pending,
-                  tone: PillTone.neutral,
-                )
-              else if (hasUpdate)
-                const StatusPill(
-                  label: 'Update available',
-                  icon: AppIcons.updateAvailable,
-                  tone: PillTone.warning,
-                )
-              else
-                const StatusPill(
-                  label: 'Up to date',
-                  icon: AppIcons.ok,
-                  tone: PillTone.success,
-                ),
-              if (state.isNotEmpty) ValuePill(label: 'State', value: state),
-              if (health == ContainerHealth.unhealthy)
-                const StatusPill(
-                  label: 'Unhealthy',
-                  icon: AppIcons.error,
-                  tone: PillTone.alert,
-                )
-              else if (health.isReported)
-                ValuePill(label: 'Health', value: health.name),
-              if (status.isNotEmpty) ValuePill(label: 'Status', value: status),
-            ],
-          ),
-          if (imageName.isNotEmpty || containerName.isNotEmpty) ...[
-            const Gap(12),
-            if (containerName.isNotEmpty)
-              if (onOpenContainer == null)
-                DetailKeyValueRow(
-                  label: 'Container',
-                  value: containerName,
-                  bottomPadding: imageName.isEmpty ? 0 : 8,
-                )
-              else
-                Padding(
-                  padding: EdgeInsets.only(bottom: imageName.isEmpty ? 0 : 8),
-                  child: InkWell(
-                    key: ValueKey(
-                      'stack_service_open_container_${service.service}',
-                    ),
-                    onTap: onOpenContainer,
-                    borderRadius: BorderRadius.circular(AppTokens.radiusMd),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 2),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            flex: 2,
-                            child: Text(
-                              'Container',
-                              style: Theme.of(context).textTheme.bodySmall
-                                  ?.copyWith(
-                                    color: scheme.onSurfaceVariant,
-                                  ),
-                            ),
-                          ),
-                          Expanded(
-                            flex: 3,
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.end,
-                              children: [
-                                Flexible(
-                                  child: Text(
-                                    containerName,
-                                    textAlign: TextAlign.end,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: Theme.of(context).textTheme.bodySmall
-                                        ?.copyWith(
-                                          color: scheme.primary,
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                  ),
-                                ),
-                                const Gap(4),
-                                Icon(
-                                  AppIcons.externalLink,
-                                  size: 14,
-                                  color: scheme.primary,
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-            if (imageName.isNotEmpty)
-              DetailKeyValueRow(
-                label: 'Image',
-                value: imageName,
-                bottomPadding: 0,
-              ),
-          ],
-        ],
+      status: _serviceStatus(service),
+      details: ResourceUsageLine(
+        leading: image.isEmpty ? null : ResourceImageLabel(image: image),
+        cpu: running ? container?.cpuPerc ?? '' : '',
+        memory: running ? container?.memUsage ?? '' : '',
       ),
+      onTap: onOpenContainer,
+      menuBuilder: onAction == null
+          ? null
+          : () => _serviceMenuGroups(
+              state.toLowerCase(),
+              onAction,
+              notDeployed: service.notDeployed,
+            ),
     );
   }
+}
+
+/// State of the service's container in the web UI's colors; a pending image
+/// update turns a running service yellow.
+ResourceStatusSpec _serviceStatus(StackService service) {
+  final container = service.container;
+  final state = container?.state.trim().toLowerCase() ?? '';
+  if (service.notDeployed || state.isEmpty) {
+    return const ResourceStatusSpec(
+      label: 'Not deployed',
+      icon: AppIcons.pending,
+      tone: PillTone.info,
+    );
+  }
+  if (container?.health == ContainerHealth.unhealthy) {
+    return const ResourceStatusSpec(
+      label: 'Unhealthy',
+      icon: AppIcons.error,
+      tone: PillTone.alert,
+    );
+  }
+  final hasUpdate = service.updateAvailable;
+  return ResourceStatusSpec(
+    label: '${state[0].toUpperCase()}${state.substring(1)}',
+    icon: state == 'running' ? AppIcons.ok : AppIcons.stopped,
+    tone: switch (state) {
+      'running' => hasUpdate ? PillTone.warning : PillTone.success,
+      'paused' => PillTone.warning,
+      'unknown' || 'empty' => PillTone.unknown,
+      _ => PillTone.alert,
+    },
+    note: hasUpdate ? 'Update available' : null,
+  );
 }
 
 List<DetailActionGroup> _serviceMenuGroups(

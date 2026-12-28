@@ -1,8 +1,9 @@
-import 'package:gap/gap.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
 import 'package:komodo_go/core/widgets/detail/detail_action_bar.dart';
 import 'package:komodo_go/core/widgets/detail/detail_pills.dart';
 import 'package:komodo_go/core/widgets/resource_list/resource_card.dart';
+import 'package:komodo_go/core/widgets/surfaces/row_group.dart';
+import 'package:komodo_go/core/widgets/tag_color_scope.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 
@@ -110,7 +111,7 @@ List<Widget> resourceTagPills(List<String> tags, {int max = 2}) {
   final shown = tags.take(max).toList();
   final remaining = tags.length - shown.length;
   return [
-    for (final tag in shown) TextPill(label: tag),
+    for (final tag in shown) TagPill(label: tag),
     if (remaining > 0) TextPill(label: '+$remaining'),
   ];
 }
@@ -152,12 +153,12 @@ class ResourceCardSkeletonList extends StatelessWidget {
     return Skeletonizer(
       child: Padding(
         padding: padding,
-        child: Column(
+        child: RowGroup(
           children: [
-            for (var i = 0; i < count; i++) ...[
-              if (i > 0) const Gap(12),
+            for (var i = 0; i < count; i++)
               ResourceCard(
                 title: title,
+                icon: AppIcons.stacks,
                 subtitle: subtitle,
                 status: const ResourceStatusSpec(
                   label: 'Running',
@@ -185,7 +186,6 @@ class ResourceCardSkeletonList extends StatelessWidget {
                   ),
                 ],
               ),
-            ],
           ],
         ),
       ),

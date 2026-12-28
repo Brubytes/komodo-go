@@ -210,7 +210,6 @@ void main() {
           home: Scaffold(
             body: StackActionBar(
               state: StackState.paused,
-              needsDeploy: false,
               onAction: actions.add,
             ),
           ),
@@ -583,12 +582,15 @@ void main() {
         Finder chip(String name) => find.byKey(ValueKey('alerts_filter_$name'));
         int? count(String name) =>
             tester.widget<AppFilterChip>(chip(name)).count;
+        await tester.tap(
+          find.byKey(const ValueKey('notifications_filter_button')),
+        );
+        await tester.pumpAndSettle();
         expect(find.text('Open (2)'), findsOneWidget);
         expect(find.text('1 failed'), findsOneWidget);
         expect(count('critical'), 0);
         expect(count('warning'), 2);
         expect(find.text('WARNING'), findsNWidgets(2));
-        expect(find.text('Resolved'), findsNothing);
         await tester.tap(find.text('History'));
         await tester.pumpAndSettle();
         expect(count('critical'), 1);
@@ -596,7 +598,6 @@ void main() {
         await tester.tap(chip('critical'));
         await tester.pumpAndSettle();
         expect(find.text('CRITICAL'), findsOneWidget);
-        expect(find.text('Resolved'), findsOneWidget);
         expect(
           find.byKey(const ValueKey('alert_open_resource_past')),
           findsOneWidget,
@@ -736,14 +737,14 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
 
       expect(calls, 1);
-      expect(find.textContaining('Running'), findsWidgets);
+      expect(find.textContaining('RUNNING'), findsWidgets);
 
       // Advance past the 3s polling interval.
       await tester.pump(const Duration(seconds: 3));
       await tester.pump(const Duration(milliseconds: 50));
 
       expect(calls, 2);
-      expect(find.textContaining('Success'), findsWidgets);
+      expect(find.textContaining('SUCCESS'), findsWidgets);
 
       // No further polls after completion.
       await tester.pump(const Duration(seconds: 6));

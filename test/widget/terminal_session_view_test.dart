@@ -73,7 +73,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Primary Node'), findsOneWidget);
-      expect(find.text('Connected'), findsOneWidget);
+      expect(find.text('CONNECTED'), findsOneWidget);
       expect(find.text('main'), findsOneWidget);
       expect(find.text('ops'), findsOneWidget);
 

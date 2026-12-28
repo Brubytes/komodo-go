@@ -464,10 +464,9 @@ class _ImageTile extends StatelessWidget {
     ];
 
     return AppCardSurface(
-      radius: 18,
       padding: EdgeInsets.zero,
       child: InkWell(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(AppTokens.radiusLg),
         onTap: onInspect,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(
@@ -569,10 +568,9 @@ class _VolumeTile extends StatelessWidget {
     ];
 
     return AppCardSurface(
-      radius: 18,
       padding: EdgeInsets.zero,
       child: InkWell(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(AppTokens.radiusLg),
         onTap: onInspect,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(
@@ -688,10 +686,9 @@ class _NetworkTile extends StatelessWidget {
     ];
 
     return AppCardSurface(
-      radius: 18,
       padding: EdgeInsets.zero,
       child: InkWell(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(AppTokens.radiusLg),
         onTap: onInspect,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(
@@ -1491,7 +1488,7 @@ class _InspectSheetScaffold extends StatelessWidget {
                     height: 36,
                     decoration: BoxDecoration(
                       color: scheme.primary.withValues(alpha: 0.14),
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(AppTokens.radiusMd),
                     ),
                     child: Icon(icon, size: 20, color: scheme.primary),
                   ),
@@ -1557,7 +1554,6 @@ class _RawJsonExpansion extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AppCardSurface(
-      radius: 18,
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
       child: IsolatedExpansionTile(
         tilePadding: EdgeInsets.zero,

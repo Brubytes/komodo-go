@@ -321,6 +321,13 @@ List<Map<String, dynamic>> _stackServices(String? id) {
     'redis': 'Up 12 days',
     'postgres': 'Up 12 days',
   };
+  const usage = {
+    'web': ('0.4%', '24MiB / 32GiB'),
+    'api': ('3.8%', '512MiB / 32GiB'),
+    'worker': ('1.9%', '352MiB / 32GiB'),
+    'redis': ('0.6%', '96MiB / 32GiB'),
+    'postgres': ('2.2%', '1.1GiB / 32GiB'),
+  };
   return [
     for (final service in services)
       <String, dynamic>{
@@ -335,6 +342,12 @@ List<Map<String, dynamic>> _stackServices(String? id) {
               !stopped && const {'web', 'api'}.contains(service['service'])
               ? 'healthy'
               : 'none',
+          if (usage[service['service']] case (final cpu, final memory)
+              when !stopped)
+            'stats': <String, dynamic>{
+              'cpu_perc': cpu,
+              'mem_usage': memory,
+            },
         },
       },
   ];

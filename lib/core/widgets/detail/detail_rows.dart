@@ -1,4 +1,5 @@
 import 'package:gap/gap.dart';
+import 'package:komodo_go/core/theme/app_tokens.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// A compact "label + value" row used in detail pages.
@@ -73,7 +74,7 @@ class DetailIconInfoRow extends StatelessWidget {
           height: 34,
           decoration: BoxDecoration(
             color: tint.withValues(alpha: 0.12),
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(AppTokens.radiusMd),
           ),
           child: Icon(icon, size: 18, color: valueColor),
         ),

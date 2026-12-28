@@ -8,6 +8,7 @@ import 'package:komodo_go/core/widgets/main_app_bar.dart';
 import 'package:komodo_go/core/widgets/menus/komodo_select_menu_field.dart';
 import 'package:komodo_go/features/builders/data/models/builder_list_item.dart';
 import 'package:komodo_go/features/builds/data/models/build.dart';
+import 'package:komodo_go/features/builds/presentation/widgets/build_card.dart';
 import 'package:komodo_go/features/providers/data/models/docker_registry_account.dart';
 import 'package:komodo_go/features/repos/data/models/repo.dart';
 import 'package:material_ui/material_ui.dart';
@@ -20,22 +21,12 @@ MainAppBarStatus? buildAppBarStatus({
   if (listItem == null) return null;
   final state = listItem.info.state;
   final builtAt = build?.info.lastBuiltAt ?? listItem.info.lastBuiltAt;
-  final ago = builtAt > 0 ? ' · built ${formatTimeAgo(builtAt)}' : '';
-  return switch (state) {
-    BuildState.ok => MainAppBarStatus(
-      label: 'Ok$ago',
-      tone: PillTone.success,
-    ),
-    BuildState.failed => MainAppBarStatus(
-      label: 'Failed$ago',
-      tone: PillTone.alert,
-    ),
-    BuildState.building => const MainAppBarStatus(
-      label: 'Building',
-      tone: PillTone.warning,
-    ),
-    BuildState.unknown => const MainAppBarStatus(label: 'Unknown'),
-  };
+  final settled = state == BuildState.ok || state == BuildState.failed;
+  return MainAppBarStatus(
+    label: state.displayName,
+    detail: settled && builtAt > 0 ? 'Built ${formatTimeAgo(builtAt)}' : null,
+    tone: buildStateTone(state),
+  );
 }
 
 class BuildHeader extends StatelessWidget {
@@ -45,7 +36,6 @@ class BuildHeader extends StatelessWidget {
     required this.builderLabel,
     this.onBuilderTap,
     this.onRepoTap,
-    this.onRunBuild,
     super.key,
   });
 
@@ -54,14 +44,13 @@ class BuildHeader extends StatelessWidget {
   final String? builderLabel;
   final VoidCallback? onBuilderTap;
   final VoidCallback? onRepoTap;
-  final VoidCallback? onRunBuild;
 
   @override
   Widget build(BuildContext context) {
     final config = buildResource.config;
     final info = buildResource.info;
-    final state = listItem?.info.state;
     final outOfDate =
+        listItem?.info.state != BuildState.building &&
         info.latestHash != null &&
         info.builtHash != null &&
         info.latestHash != info.builtHash;
@@ -72,35 +61,8 @@ class BuildHeader extends StatelessWidget {
     final branch = config.branch.isNotEmpty
         ? config.branch
         : (listItem?.info.branch ?? '');
-    final repoValue = [
-      if (repo.isNotEmpty) repo,
-      if (branch.isNotEmpty) branch,
-    ].join(' · ');
-
-    DetailAttentionBanner? banner;
-    if (state == BuildState.failed) {
-      banner = const DetailAttentionBanner(
-        icon: AppIcons.error,
-        tone: PillTone.alert,
-        message: 'Last build failed',
-      );
-    } else if (outOfDate && state != BuildState.building) {
-      banner = DetailAttentionBanner(
-        icon: AppIcons.warning,
-        message: 'Source is out of date',
-        actionLabel: onRunBuild == null ? null : 'Build',
-        onAction: onRunBuild,
-      );
-    }
-
     return DetailResourceHeader(
-      banner: banner,
       facts: [
-        DetailFact(
-          icon: AppIcons.tag,
-          label: 'Version',
-          value: config.version.label,
-        ),
         if ((builderLabel ?? '').trim().isNotEmpty)
           DetailFact(
             icon: AppIcons.factory,
@@ -108,13 +70,31 @@ class BuildHeader extends StatelessWidget {
             value: builderLabel!,
             onTap: onBuilderTap,
           ),
-        if (repoValue.isNotEmpty)
+        if (repo.isNotEmpty)
           DetailFact(
             icon: AppIcons.repos,
             label: 'Repo',
-            value: repoValue,
-            fullValue: repoValue,
+            value: repo,
+            fullValue: repo,
             onTap: onRepoTap,
+          ),
+        if (branch.isNotEmpty)
+          DetailFact(
+            icon: AppIcons.branch,
+            label: 'Branch',
+            value: branch,
+          ),
+        DetailFact(
+          icon: AppIcons.tag,
+          label: 'Version',
+          value: 'v${config.version.label}',
+        ),
+        if (outOfDate)
+          const DetailFact(
+            icon: AppIcons.updateAvailable,
+            label: 'Source',
+            value: 'New commits',
+            tone: PillTone.warning,
           ),
       ],
       tags: buildResource.tags,
@@ -1051,7 +1031,7 @@ class BuildConfigEditorContentState extends State<BuildConfigEditorContent> {
         DetailSubCard(
           key: const ValueKey('build_pre_build_card'),
           title: 'Pre-build Command',
-          icon: AppIcons.bolt,
+          icon: AppIcons.config,
           collapsible: true,
           initiallyExpanded: false,
           summary: _preBuildCommand.text.trim().isEmpty

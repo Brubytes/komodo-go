@@ -188,6 +188,13 @@ Material 3 theme unified across iOS and Android:
 - Avoid platform-adaptive widgets/styles when the goal is consistent UI across platforms.
 - Avoid too heavy android styles, should not feel and look like an android app on ios but rather a consistent compromise of ios and android design patterns.
 
+The app follows the Komodo web UI (names, icons, state colors, tab order) and only diverges where a phone needs it. Check the web UI before inventing a new pattern.
+
+### Lists
+
+- Rows are `ResourceCard`s inside a `RowGroup` / `SliverRowGroup` (one bordered card, hairlines between rows), with `GroupHeader` above a group.
+- Containers and services show image, CPU and memory with `ResourceUsageLine`.
+
 ### Detail Pages (Reusable UI Kit)
 
 Detail screens should follow the same layout and components so we can apply a consistent, branded style across the app.
@@ -196,12 +203,14 @@ Detail screens should follow the same layout and components so we can apply a co
 - Components live in: `lib/core/widgets/detail/`
 
 **Layout pattern**
-- Header: `MainAppBar(status: MainAppBarStatus(...))` for state + recency ("Ok · built 5m ago"), then `DetailResourceHeader` in the body:
-  - `banner`: at most one `DetailAttentionBanner`, only when the user should act (out of date, failed, unreachable), with an action button when a handler exists
-  - `facts`: `DetailFact` rows for identity/relationships (server, repo, branch, path); linked resources get `onTap` via `resourceDetailRoute`
-  - `stats`: optional `DetailStat` strip, only for real numbers (stack counts, server load/memory/disk)
+- Header: `MainAppBar(status: MainAppBarStatus(...))` for state + recency ("RUNNING Up 3 days"). Its `tone` tints the bar and must also be passed to `DetailTabScaffold(tone: ...)`, which colors the tab indicator. Then `DetailResourceHeader` in the body:
+  - `facts`: `DetailFact` entries for identity/relationships (server, repo, branch, path), shown as icon + value in a wrapping line; linked resources get `onTap` via `resourceDetailRoute` and a `tone` for their state
+  - `banner`: at most one `DetailAttentionBanner`, only when the state in the app bar doesn't already say it
   - Never repeat config toggles or healthy states ("Up to date") in the header
   - Reference: `lib/features/stacks/presentation/views/stack_detail/stack_header.dart`
+- Tabs: open on what people come for (Services, Log, Stats, Updates), not on Config.
+- Actions: `DetailActionBar(primary, secondary, moreGroups)` as the scaffold's `bottomNavigationBar`. Detail screens hide the bottom navigation (`hidesBottomNavigation` in `app_router.dart`).
+- Usage numbers: `DetailUsageRow` / `DetailValueRow` inside a `RowGroup`.
 - Timestamps: use `formatTimeAgo`/`formatTimeUntil` from `lib/core/utils/relative_time.dart` (handles ms vs s)
 - Sections: `DetailSection` for primary blocks (e.g. Stats / Config / System)
 - Inner grouping: `DetailSubCard` to break up long info into digestible chunks
@@ -212,7 +221,8 @@ Detail screens should follow the same layout and components so we can apply a co
 - Keep light mode clean (no gradients); allow subtle depth in dark mode only.
 
 **Pills / badges**
-- Use only these tones: `PillTone.success`, `PillTone.warning`, `PillTone.alert`, `PillTone.neutral`.
+- State colors follow the web UI: `PillTone.success` (good), `warning` (in progress, update available), `alert` (critical, including stopped), `info` (neutral, e.g. not deployed), `unknown`. `PillTone.neutral` is for things without a state. Each resource card file has the mapping (`stackStateTone`, `serverStateTone`, …); reuse it, never map states again.
+- State of a resource: `StatePill` (uppercase badge) plus the resource icon in the same color.
 - Prefer `StatusPill` for boolean/on-off state, `ValuePill` for small key/value facts, `TextPill` for tags/labels.
 
 **Charts**

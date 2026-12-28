@@ -38,7 +38,6 @@ class _VariablesViewState extends ConsumerState<VariablesView> {
       appBar: const MainAppBar(
         title: 'Variables',
         icon: AppIcons.key,
-        centerTitle: true,
       ),
       floatingActionButton: AppSecondaryFab.extended(
         onPressed: actionsState.isLoading

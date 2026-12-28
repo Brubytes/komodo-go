@@ -36,7 +36,6 @@ class _TagsViewState extends ConsumerState<TagsView> {
       appBar: const MainAppBar(
         title: 'Tags',
         icon: AppIcons.tag,
-        centerTitle: true,
       ),
       floatingActionButton: AppSecondaryFab.extended(
         key: const ValueKey('tags_add'),
@@ -183,7 +182,7 @@ class _TagTile extends StatelessWidget {
                 height: 36,
                 decoration: BoxDecoration(
                   color: tag.color.swatch.withValues(alpha: 0.18),
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(AppTokens.radiusMd),
                 ),
                 child: Icon(AppIcons.tag, color: tag.color.swatch, size: 18),
               ),

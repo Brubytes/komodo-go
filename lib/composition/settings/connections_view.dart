@@ -39,7 +39,6 @@ class _ConnectionsViewState extends ConsumerState<ConnectionsView> {
       appBar: MainAppBar(
         title: 'Connections',
         icon: AppIcons.network,
-        centerTitle: true,
         onTitleLongPress: () => _showDemoEnableSheet(context, ref),
       ),
       floatingActionButton: AppSecondaryFab.extended(

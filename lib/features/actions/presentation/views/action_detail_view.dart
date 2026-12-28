@@ -24,6 +24,7 @@ import 'package:komodo_go/core/widgets/menus/komodo_select_menu_field.dart';
 import 'package:komodo_go/features/actions/data/models/action.dart';
 import 'package:komodo_go/features/actions/presentation/providers/actions_provider.dart';
 import 'package:komodo_go/features/actions/presentation/utils/action_args_parser.dart';
+import 'package:komodo_go/features/actions/presentation/widgets/action_card.dart';
 import 'package:komodo_go/shared/widgets/automation_toggles_block.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:syntax_highlight/syntax_highlight.dart';
@@ -120,16 +121,44 @@ class _ActionDetailViewState extends ConsumerState<ActionDetailView>
       }
     }
 
+    final action = actionAsync.value;
+    final running = listItem?.info.state == ActionState.running;
+    final canCancel = running && capabilities.supportsActionCancellation;
+    final onRun = action == null || actionsState.isLoading || running
+        ? null
+        : () => unawaited(_runAction(context, action));
+    final status = actionAppBarStatus(listItem: listItem);
+
     return Scaffold(
       appBar: MainAppBar(
         title: widget.actionName,
         icon: AppIcons.actions,
-        markColor: AppTokens.resourceActions,
-        markUseGradient: true,
-        centerTitle: true,
-        status: actionAppBarStatus(listItem: listItem),
+        status: status,
         actions: widget.appBarActions,
       ),
+      bottomNavigationBar: action == null
+          ? null
+          : DetailActionBar(
+              primary: DetailActionButton(
+                label: running ? 'Running…' : 'Run',
+                icon: AppIcons.play,
+                loading: running || actionsState.isLoading,
+                onPressed: onRun,
+              ),
+              secondary: [
+                if (canCancel)
+                  DetailActionButton(
+                    label: 'Cancel',
+                    icon: AppIcons.canceled,
+                    onPressed: actionsState.isLoading
+                        ? null
+                        : () => unawaited(
+                            _cancelAction(context, action),
+                          ),
+                  ),
+              ],
+              moreGroups: widget.manageGroups,
+            ),
       body: Stack(
         children: [
           NestedScrollView(
@@ -157,14 +186,6 @@ class _ActionDetailViewState extends ConsumerState<ActionDetailView>
                             title: 'Action not found',
                           );
                         }
-
-                        final running =
-                            listItem?.info.state == ActionState.running;
-                        final canCancel =
-                            running && capabilities.supportsActionCancellation;
-                        final onRun = actionsState.isLoading || running
-                            ? null
-                            : () => unawaited(_runAction(context, action));
                         return Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
@@ -173,27 +194,7 @@ class _ActionDetailViewState extends ConsumerState<ActionDetailView>
                               listItem: listItem,
                               onRun: onRun,
                             ),
-                            const SizedBox(height: AppSpacing.md),
-                            DetailActionBar(
-                              primary: DetailActionButton(
-                                label: running ? 'Running…' : 'Run',
-                                icon: AppIcons.play,
-                                loading: running || actionsState.isLoading,
-                                onPressed: onRun,
-                              ),
-                              secondary: canCancel
-                                  ? DetailActionButton(
-                                      label: 'Cancel',
-                                      icon: AppIcons.canceled,
-                                      onPressed: actionsState.isLoading
-                                          ? null
-                                          : () => unawaited(
-                                              _cancelAction(context, action),
-                                            ),
-                                    )
-                                  : null,
-                              moreGroups: widget.manageGroups,
-                            ),
+
                             if (_lastUpdateId != null &&
                                 _lastUpdateId!.isNotEmpty)
                               Align(
@@ -228,9 +229,15 @@ class _ActionDetailViewState extends ConsumerState<ActionDetailView>
                         context: context,
                         controller: _tabController,
                         nestedScrollKey: _nestedScrollKey,
+                        indicatorColor: status == null
+                            ? null
+                            : pillToneAccent(
+                                Theme.of(context).colorScheme,
+                                status.tone,
+                              ),
                         tabs: const [
                           Tab(
-                            icon: Icon(AppIcons.bolt),
+                            icon: Icon(AppIcons.config),
                             text: 'Config',
                           ),
                           Tab(
@@ -910,7 +917,6 @@ class _PinnedTabBarHeaderDelegate extends SliverPersistentHeaderDelegate {
     bool overlapsContent,
   ) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
       decoration: BoxDecoration(
         color: backgroundColor,
         border: Border(
@@ -956,17 +962,12 @@ MainAppBarStatus? actionAppBarStatus({required ActionListItem? listItem}) {
   final state = info?.state;
   if (info == null || state == null) return null;
   final lastRun = info.lastRunAt;
-  final ran = state == ActionState.running || lastRun == null
-      ? ''
-      : ' · ran ${formatTimeAgo(lastRun)}';
   return MainAppBarStatus(
-    label: '${state.displayName}$ran',
-    tone: switch (state) {
-      ActionState.ok => PillTone.success,
-      ActionState.failed => PillTone.alert,
-      ActionState.running => PillTone.warning,
-      ActionState.unknown => PillTone.neutral,
-    },
+    label: state.displayName,
+    detail: state == ActionState.running || lastRun == null
+        ? null
+        : 'Ran ${formatTimeAgo(lastRun)}',
+    tone: actionStateTone(state),
   );
 }
 

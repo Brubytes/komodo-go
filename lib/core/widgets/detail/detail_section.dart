@@ -11,7 +11,7 @@ class DetailSection extends StatelessWidget {
     this.tintColor,
     this.trailing,
     this.baseColor,
-    this.showBorder = false,
+    this.showBorder = true,
     this.enableShadow = false,
   });
 
@@ -28,47 +28,22 @@ class DetailSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
-    final tint = tintColor ?? scheme.primary;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final titleColor = isDark ? scheme.onPrimary : scheme.onSurface;
-    final baseColor = this.baseColor;
-
-    final trailingWithHeaderColor = trailing == null
-        ? null
-        : IconTheme.merge(
-            data: IconThemeData(color: titleColor),
-            child: DefaultTextStyle.merge(
-              style: TextStyle(color: titleColor),
-              child: trailing!,
-            ),
-          );
 
     return DetailSurface(
-      tintColor: tint,
+      tintColor: tintColor,
       baseColor: baseColor,
       showBorder: showBorder,
       enableShadow: enableShadow,
+      padding: const EdgeInsets.all(14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            decoration: BoxDecoration(
-              color: scheme.secondary.withValues(alpha: isDark ? 0.6 : 0.9),
-              borderRadius: BorderRadius.circular(14),
-            ),
+          ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 32),
             child: Row(
               children: [
-                Container(
-                  width: 34,
-                  height: 34,
-                  decoration: BoxDecoration(
-                    color: titleColor.withValues(alpha: 0.18),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Icon(icon, size: 18, color: titleColor),
-                ),
-                const Gap(12),
+                Icon(icon, size: 20, color: scheme.onSurfaceVariant),
+                const Gap(10),
                 Expanded(
                   child: Text(
                     title,
@@ -76,17 +51,15 @@ class DetailSection extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     softWrap: false,
                     style: textTheme.titleMedium?.copyWith(
-                      color: titleColor,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: -0.3,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),
-                trailingWithHeaderColor ?? const SizedBox.shrink(),
+                ?trailing,
               ],
             ),
           ),
-          const Gap(16),
+          const Gap(12),
           child,
         ],
       ),

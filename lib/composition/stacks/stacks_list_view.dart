@@ -2,7 +2,6 @@ import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:komodo_go/composition/resources/resource_tag_options_provider.dart';
 import 'package:komodo_go/core/router/app_router.dart';
-import 'package:komodo_go/core/theme/app_tokens.dart';
 import 'package:komodo_go/core/theme/status_colors.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
 import 'package:komodo_go/core/ui/app_snack_bar.dart';
@@ -15,6 +14,7 @@ import 'package:komodo_go/core/widgets/resource_list/resource_view_controls.dart
 import 'package:komodo_go/core/widgets/surfaces/app_card_surface.dart';
 import 'package:komodo_go/features/servers/data/models/server.dart';
 import 'package:komodo_go/features/servers/presentation/providers/servers_provider.dart';
+import 'package:komodo_go/features/servers/presentation/widgets/server_card.dart';
 import 'package:komodo_go/features/stacks/data/models/stack.dart';
 import 'package:komodo_go/features/stacks/presentation/providers/stack_bulk_redeploy_provider.dart';
 import 'package:komodo_go/features/stacks/presentation/providers/stacks_filters_provider.dart';
@@ -249,7 +249,6 @@ class _StacksListViewState extends ConsumerState<StacksListView> {
       title: 'Stacks',
       resourceName: 'stacks',
       icon: AppIcons.stacks,
-      markColor: AppTokens.resourceStacks,
       searchFieldKey: const ValueKey('stacks_search'),
       skeletonTitle: 'Stack name',
       skeletonSubtitle: 'owner/repository · main',
@@ -461,6 +460,10 @@ class _StacksListViewState extends ConsumerState<StacksListView> {
         return StackCard(
           stack: item,
           serverName: serverNames[item.info.serverId],
+          serverTone: serverToneOf(
+            servers ?? const [],
+            item.info.serverId,
+          ),
           displayTags: displayTags,
           selectionMode: _selectionMode,
           selected: !deploying && _selectedIds.contains(item.id),
@@ -511,7 +514,6 @@ class _StacksUpdatesBanner extends StatelessWidget {
     return AppCardSurface(
       key: const ValueKey('stacks_updates_banner'),
       padding: const EdgeInsets.all(14),
-      showBorder: true,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -634,7 +636,6 @@ class _StacksSelectionHeader extends StatelessWidget {
     return AppCardSurface(
       key: const ValueKey('stacks_selection_header'),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      showBorder: true,
       child: Wrap(
         spacing: 8,
         runSpacing: 8,

@@ -23,7 +23,6 @@ void main() {
                 appBar: MainAppBar(
                   title: 'TT Matchday staging deployment action',
                   icon: AppIcons.actions,
-                  centerTitle: true,
                   actions: [
                     IconButton(
                       onPressed: () {},

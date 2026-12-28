@@ -28,10 +28,12 @@ import 'package:komodo_go/core/widgets/detail/detail_widgets.dart';
 import 'package:komodo_go/core/widgets/dialogs/confirm_destructive_dialog.dart';
 import 'package:komodo_go/core/widgets/empty_state_view.dart';
 import 'package:komodo_go/core/widgets/main_app_bar.dart';
+import 'package:komodo_go/core/widgets/surfaces/row_group.dart';
 import 'package:komodo_go/features/providers/presentation/providers/docker_registry_provider.dart';
 import 'package:komodo_go/features/repos/data/models/repo.dart';
 import 'package:komodo_go/features/repos/presentation/providers/repos_provider.dart';
 import 'package:komodo_go/features/servers/presentation/providers/servers_provider.dart';
+import 'package:komodo_go/features/servers/presentation/widgets/server_card.dart';
 import 'package:komodo_go/features/stacks/data/models/stack.dart';
 import 'package:komodo_go/features/stacks/data/repositories/stack_repository.dart';
 import 'package:komodo_go/features/stacks/presentation/providers/stacks_provider.dart';
@@ -151,6 +153,7 @@ class _StackDetailViewState extends PollingRouteAwareState<StackDetailView>
     final tagsAsync = ref.watch(tagsProvider);
     final actionsState = ref.watch(stackActionsProvider);
 
+    final stack = stackAsync.value;
     final services = servicesAsync.value;
     final serviceCount = services?.length;
     final updateCount = services?.where((e) => e.updateAvailable).length;
@@ -173,6 +176,11 @@ class _StackDetailViewState extends PollingRouteAwareState<StackDetailView>
           if (tag.name.trim().isNotEmpty) tag.id: tag.name.trim(),
     };
 
+    final appBarStatus = stackAppBarStatus(
+      listItem: listItem,
+      updateCount: updateCount,
+    );
+
     return UnsavedChangesGuard(
       dirty: _dirty,
       onDiscarded: hideDirtySnackBar,
@@ -180,19 +188,51 @@ class _StackDetailViewState extends PollingRouteAwareState<StackDetailView>
         appBar: MainAppBar(
           title: widget.stackName,
           icon: AppIcons.stacks,
-          markColor: AppTokens.resourceStacks,
-          markUseGradient: true,
-          centerTitle: true,
-          status: stackAppBarStatus(
-            listItem: listItem,
-            serviceCount: serviceCount,
-          ),
+          status: appBarStatus,
         ),
+        bottomNavigationBar: stack == null
+            ? null
+            : StackActionBar(
+                state: listItem?.info.state,
+                busy: _openingProgress,
+                onViewProgress: _openingProgress ? null : _viewProgress,
+                canCancelDeploy: ref
+                    .watch(komodoApiCapabilitiesProvider)
+                    .isAtLeastV24,
+                onAction: (action) => _handleAction(
+                  action,
+                  confirmDeploy:
+                      (listItem?.info.state.isRunning ?? false) &&
+                      !stackNeedsDeploy(
+                        stack: stack,
+                        listItem: listItem,
+                        updateCount: updateCount,
+                      ),
+                ),
+                manageGroup: buildResourceManageGroup(
+                  context: context,
+                  ref: ref,
+                  metadata: ResourceMetadata(
+                    kind: ResourceKind.stacks,
+                    id: stack.id,
+                    name: stack.name,
+                    description: stack.description,
+                    template: stack.template,
+                    tags: stack.tags,
+                  ),
+                  onMutated: () {
+                    ref
+                      ..invalidate(stacksProvider)
+                      ..invalidate(stackDetailProvider(widget.stackId));
+                  },
+                ),
+              ),
         body: Stack(
           children: [
             DetailTabScaffold(
               key: _tabsKey,
               initialTabId: _tabServices,
+              tone: appBarStatus?.tone,
               onRefresh: _pullAll,
               onTabChanged: (id) => setState(() => _activeTabId = id),
               headerSlivers: [
@@ -221,8 +261,11 @@ class _StackDetailViewState extends PollingRouteAwareState<StackDetailView>
                                   stack: stack,
                                   listItem: listItem,
                                   serviceCount: serviceCount,
-                                  updateCount: updateCount,
                                   serverName: serverNameForId(
+                                    stack.config.serverId,
+                                  ),
+                                  serverTone: serverToneOf(
+                                    servers,
                                     stack.config.serverId,
                                   ),
                                   sourceIcon: _sourceIcon(
@@ -261,42 +304,6 @@ class _StackDetailViewState extends PollingRouteAwareState<StackDetailView>
                                           ),
                                         ),
                                 ),
-                                const Gap(AppSpacing.md),
-                                StackActionBar(
-                                  state: listItem?.info.state,
-                                  busy: _openingProgress,
-                                  onViewProgress: _openingProgress
-                                      ? null
-                                      : _viewProgress,
-                                  canCancelDeploy: ref
-                                      .watch(komodoApiCapabilitiesProvider)
-                                      .isAtLeastV24,
-                                  needsDeploy: stackNeedsDeploy(
-                                    stack: stack,
-                                    listItem: listItem,
-                                    updateCount: updateCount,
-                                  ),
-                                  onAction: _handleAction,
-                                  manageGroup: buildResourceManageGroup(
-                                    context: context,
-                                    ref: ref,
-                                    metadata: ResourceMetadata(
-                                      kind: ResourceKind.stacks,
-                                      id: stack.id,
-                                      name: stack.name,
-                                      description: stack.description,
-                                      template: stack.template,
-                                      tags: stack.tags,
-                                    ),
-                                    onMutated: () {
-                                      ref
-                                        ..invalidate(stacksProvider)
-                                        ..invalidate(
-                                          stackDetailProvider(widget.stackId),
-                                        );
-                                    },
-                                  ),
-                                ),
                               ],
                             )
                           : const StackMessageSurface(
@@ -310,7 +317,7 @@ class _StackDetailViewState extends PollingRouteAwareState<StackDetailView>
                 DetailTabSpec(
                   id: _tabServices,
                   label: 'Services',
-                  icon: AppIcons.toolbox,
+                  icon: AppIcons.services,
                   body: DetailTabScrollView.box(
                     scrollKey: PageStorageKey(
                       'stack_${widget.stackId}_services',
@@ -336,52 +343,84 @@ class _StackDetailViewState extends PollingRouteAwareState<StackDetailView>
                                   'the stack is deployed.',
                             )
                           : Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                for (final service in services) ...[
-                                  () {
-                                    final serverId =
-                                        (stackAsync.value?.config.serverId ??
-                                                listItem?.info.serverId ??
-                                                '')
-                                            .trim();
-                                    final containerName =
-                                        service.container?.name.trim() ?? '';
-                                    return StackServiceCard(
-                                      service: service,
-                                      onAction:
-                                          listItem?.info.state ==
-                                              StackState.deploying
-                                          ? null
-                                          : (action) => unawaited(
-                                              _handleServiceAction(
-                                                service.service,
-                                                action,
-                                              ),
-                                            ),
-                                      onOpenContainer:
-                                          serverId.isNotEmpty &&
-                                              containerName.isNotEmpty
-                                          ? () => unawaited(
-                                              context.push(
-                                                '${AppRoutes.containers}/'
-                                                '${Uri.encodeComponent(serverId)}/'
-                                                '${Uri.encodeComponent(containerName)}',
-                                              ),
-                                            )
-                                          : null,
-                                    );
-                                  }(),
-                                  const Gap(AppSpacing.md),
-                                ],
+                                RowGroup(
+                                  children: [
+                                    for (final service in services)
+                                      _serviceRow(
+                                        service,
+                                        serverId:
+                                            (stack?.config.serverId ??
+                                                    listItem?.info.serverId ??
+                                                    '')
+                                                .trim(),
+                                        deploying:
+                                            listItem?.info.state ==
+                                            StackState.deploying,
+                                      ),
+                                  ],
+                                ),
+                                RecentStackUpdates(
+                                  stackId: widget.stackId,
+                                  onShowAll: () => _tabsKey.currentState
+                                      ?.selectTab(_tabUpdates),
+                                ),
                               ],
                             ),
                     ),
                   ),
                 ),
                 DetailTabSpec(
+                  id: _tabLogs,
+                  collapseHeaderOnSelect: true,
+                  label: 'Log',
+                  icon: AppIcons.log,
+                  body: DetailTabFillBody(
+                    child: ServerLogExplorer(
+                      title: '${widget.stackName} · Log',
+                      services: [
+                        for (final service
+                            in services ?? const <StackService>[])
+                          if (service.service.isNotEmpty) service.service,
+                      ],
+                      key: ValueKey('stack_log_explorer_${widget.stackId}'),
+                      fillHeight: true,
+                      autoRefresh: logsPolling,
+                      onAutoRefreshChanged: (value) =>
+                          setState(() => _autoRefreshLogs = value),
+                      loader: (request) async {
+                        final repository = ref.read(stackRepositoryProvider);
+                        if (repository == null) {
+                          throw StateError('No active Komodo connection.');
+                        }
+                        final result = request.isSearch
+                            ? await repository.searchServerLog(
+                                services: request.services,
+                                stackIdOrName: widget.stackId,
+                                terms: request.terms,
+                                combinator: request.combinator,
+                                invert: request.invert,
+                                timestamps: request.timestamps,
+                              )
+                            : await repository.loadServerLog(
+                                services: request.services,
+                                stackIdOrName: widget.stackId,
+                                tail: request.tail,
+                                timestamps: request.timestamps,
+                              );
+                        return result.fold(
+                          (failure) => throw StateError(failure.displayMessage),
+                          (log) => log,
+                        );
+                      },
+                    ),
+                  ),
+                ),
+                DetailTabSpec(
                   id: _tabConfig,
                   label: 'Config',
-                  icon: AppIcons.bolt,
+                  icon: AppIcons.config,
                   body: DetailTabScrollView.box(
                     scrollKey: PageStorageKey(
                       'stack_${widget.stackId}_config',
@@ -450,56 +489,10 @@ class _StackDetailViewState extends PollingRouteAwareState<StackDetailView>
                 DetailTabSpec(
                   id: _tabUpdates,
                   label: 'Updates',
-                  icon: AppIcons.history,
+                  icon: AppIcons.notifications,
                   body: StackUpdatesTab(
                     stackId: widget.stackId,
                     enablePullRefresh: false,
-                  ),
-                ),
-                DetailTabSpec(
-                  id: _tabLogs,
-                  collapseHeaderOnSelect: true,
-                  label: 'Logs',
-                  icon: AppIcons.logs,
-                  body: DetailTabFillBody(
-                    child: ServerLogExplorer(
-                      title: '${widget.stackName} · Logs',
-                      services: [
-                        for (final service
-                            in services ?? const <StackService>[])
-                          if (service.service.isNotEmpty) service.service,
-                      ],
-                      key: ValueKey('stack_log_explorer_${widget.stackId}'),
-                      fillHeight: true,
-                      autoRefresh: logsPolling,
-                      onAutoRefreshChanged: (value) =>
-                          setState(() => _autoRefreshLogs = value),
-                      loader: (request) async {
-                        final repository = ref.read(stackRepositoryProvider);
-                        if (repository == null) {
-                          throw StateError('No active Komodo connection.');
-                        }
-                        final result = request.isSearch
-                            ? await repository.searchServerLog(
-                                services: request.services,
-                                stackIdOrName: widget.stackId,
-                                terms: request.terms,
-                                combinator: request.combinator,
-                                invert: request.invert,
-                                timestamps: request.timestamps,
-                              )
-                            : await repository.loadServerLog(
-                                services: request.services,
-                                stackIdOrName: widget.stackId,
-                                tail: request.tail,
-                                timestamps: request.timestamps,
-                              );
-                        return result.fold(
-                          (failure) => throw StateError(failure.displayMessage),
-                          (log) => log,
-                        );
-                      },
-                    ),
                   ),
                 ),
               ],
@@ -508,6 +501,29 @@ class _StackDetailViewState extends PollingRouteAwareState<StackDetailView>
           ],
         ),
       ),
+    );
+  }
+
+  Widget _serviceRow(
+    StackService service, {
+    required String serverId,
+    required bool deploying,
+  }) {
+    final containerName = service.container?.name.trim() ?? '';
+    return StackServiceCard(
+      service: service,
+      onAction: deploying
+          ? null
+          : (action) =>
+                unawaited(_handleServiceAction(service.service, action)),
+      onOpenContainer: serverId.isEmpty || containerName.isEmpty
+          ? null
+          : () => unawaited(
+              context.push(
+                '${AppRoutes.containers}/${Uri.encodeComponent(serverId)}/'
+                '${Uri.encodeComponent(containerName)}',
+              ),
+            ),
     );
   }
 
@@ -622,7 +638,12 @@ class _StackDetailViewState extends PollingRouteAwareState<StackDetailView>
     await context.push('${AppRoutes.updateDetails}/${Uri.encodeComponent(id)}');
   }
 
-  Future<void> _handleAction(StackAction action) async {
+  /// [confirmDeploy] asks before replacing a running stack that has nothing
+  /// new to deploy.
+  Future<void> _handleAction(
+    StackAction action, {
+    bool confirmDeploy = false,
+  }) async {
     final stackId = widget.stackId;
     final name = widget.stackName;
     final actions = ref.read(stackActionsProvider.notifier);
@@ -666,6 +687,18 @@ class _StackDetailViewState extends PollingRouteAwareState<StackDetailView>
         tone: ok ? AppSnackBarTone.success : AppSnackBarTone.error,
       );
       return;
+    }
+    if (action == StackAction.redeploy && confirmDeploy) {
+      final confirmed = await confirmDestructive(
+        context,
+        title: 'Deploy $name?',
+        message:
+            'The stack is running and has nothing new to deploy. Containers '
+            'may be recreated.',
+        confirmLabel: 'Deploy',
+        destructive: false,
+      );
+      if (!confirmed || !mounted) return;
     }
     if (action == StackAction.stop) {
       final confirmed = await confirmDestructive(

@@ -1,6 +1,7 @@
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:komodo_go/core/error/failures.dart';
+import 'package:komodo_go/core/ui/app_icons.dart';
 import 'package:komodo_go/core/ui/app_motion.dart';
 import 'package:komodo_go/shared/resources/data/resource_batch_repository.dart';
 import 'package:komodo_go/shared/resources/models/resource_batch.dart';
@@ -50,7 +51,7 @@ class ResourceListActionsMenu extends StatelessWidget {
   Widget build(BuildContext context) => PopupMenuButton<Object>(
     key: ValueKey('resource_operations_${kind.name}'),
     tooltip: 'More actions',
-    icon: const Icon(Icons.more_vert),
+    icon: const Icon(AppIcons.moreVertical),
     onSelected: (action) async {
       if (action is int) {
         if (action >= 0 && action < extraActions.length) {

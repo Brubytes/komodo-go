@@ -137,9 +137,6 @@ class _ResourceCreationViewState extends ConsumerState<ResourceCreationView> {
       appBar: MainAppBar(
         title: 'Create ${widget.kind.singularLabel}',
         icon: widget.kind.icon,
-        markColor: widget.kind.color,
-        markUseGradient: true,
-        centerTitle: true,
       ),
       body: ListView(
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
@@ -515,7 +512,6 @@ class _ResourceCreationViewState extends ConsumerState<ResourceCreationView> {
       padding: const EdgeInsets.only(top: AppSpacing.sm),
       child: DetailSurface(
         padding: const EdgeInsets.all(14),
-        radius: 16,
         child: Column(
           children: [
             SwitchListTile.adaptive(
@@ -591,7 +587,6 @@ class _ResourceCreationViewState extends ConsumerState<ResourceCreationView> {
       padding: const EdgeInsets.only(top: AppSpacing.sm),
       child: DetailSurface(
         padding: const EdgeInsets.all(14),
-        radius: 16,
         child: switch (_builderType) {
           'Server' => Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -115,7 +115,7 @@ class _ResourceTargetsEditorSheetState
             textInputAction: TextInputAction.search,
             decoration: InputDecoration(
               labelText: 'Search resources',
-              prefixIcon: const Icon(Icons.search),
+              prefixIcon: const Icon(AppIcons.search),
               suffixIcon: _searchController.text.trim().isEmpty
                   ? null
                   : IconButton(
@@ -168,7 +168,6 @@ class _ResourceTargetsEditorSheetState
           const Gap(12),
           DetailSurface(
             padding: EdgeInsets.zero,
-            radius: 16,
             child: Column(
               children: [
                 Padding(
@@ -297,7 +296,6 @@ class _ResourceTargetsEditorSheetState
             const Gap(12),
             DetailSurface(
               padding: const EdgeInsets.all(12),
-              radius: 16,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [

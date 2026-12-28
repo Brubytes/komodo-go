@@ -12,8 +12,10 @@ import 'package:komodo_go/core/widgets/async/async_content.dart';
 import 'package:komodo_go/core/widgets/async/detail_skeletons.dart';
 import 'package:komodo_go/core/widgets/detail/detail_pills.dart';
 import 'package:komodo_go/core/widgets/main_app_bar.dart';
+import 'package:komodo_go/core/widgets/resource_list/resource_card.dart';
 import 'package:komodo_go/core/widgets/segmented/app_segmented_control.dart';
 import 'package:komodo_go/core/widgets/surfaces/app_card_surface.dart';
+import 'package:komodo_go/core/widgets/surfaces/row_group.dart';
 import 'package:komodo_go/features/schedules/data/models/schedule.dart';
 import 'package:komodo_go/features/schedules/presentation/providers/schedules_provider.dart';
 import 'package:komodo_go/shared/resources/providers/resource_view_prefs_provider.dart';
@@ -49,10 +51,7 @@ class _SchedulesViewState extends ConsumerState<SchedulesView> {
     return Scaffold(
       appBar: const MainAppBar(
         title: 'Schedules',
-        icon: AppIcons.clock,
-        markColor: AppTokens.resourceSchedules,
-        markUseGradient: true,
-        centerTitle: true,
+        icon: AppIcons.schedules,
       ),
       body: RefreshIndicator(
         onRefresh: () => ref.read(schedulesProvider.notifier).refresh(),
@@ -143,13 +142,15 @@ class _SchedulesViewState extends ConsumerState<SchedulesView> {
                         ),
                       )
                     else
-                      for (final item in filtered) ...[
-                        _ScheduleCard(
-                          item: item,
-                          onTap: () => _openTarget(context, item),
-                        ),
-                        const Gap(AppSpacing.sm),
-                      ],
+                      RowGroup(
+                        children: [
+                          for (final item in filtered)
+                            _ScheduleCard(
+                              item: item,
+                              onTap: () => _openTarget(context, item),
+                            ),
+                        ],
+                      ),
                   ],
                 );
               },
@@ -211,125 +212,50 @@ class _ScheduleCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
     final isProcedure = item.targetType == ScheduleTargetType.procedure;
-    final accent = isProcedure
-        ? AppTokens.resourceProcedures
-        : AppTokens.resourceActions;
-    final icon = isProcedure ? AppIcons.procedures : AppIcons.actions;
-
-    return AppCardSurface(
-      radius: 20,
-      padding: EdgeInsets.zero,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(20),
-        onTap: item.targetType == ScheduleTargetType.unknown ? null : onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.md),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    width: 34,
-                    height: 34,
-                    decoration: BoxDecoration(
-                      color: accent.withValues(alpha: 0.14),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Icon(icon, size: 18, color: accent),
-                  ),
-                  const Gap(AppSpacing.sm),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          item.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                        const Gap(2),
-                        Text(
-                          item.schedule.isNotEmpty
-                              ? item.schedule
-                              : 'No schedule expression',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: textTheme.bodySmall?.copyWith(
-                            color: scheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const Gap(AppSpacing.xs),
-                  TextPill(
-                    label: item.hasError
-                        ? 'Error'
-                        : (item.enabled ? 'Active' : 'Paused'),
-                    tone: item.hasError
-                        ? PillTone.alert
-                        : (item.enabled ? PillTone.success : PillTone.neutral),
-                  ),
-                ],
-              ),
-              const Gap(AppSpacing.sm),
-              Wrap(
-                spacing: AppSpacing.xs,
-                runSpacing: AppSpacing.xs,
-                children: [
-                  ValuePill(label: 'Type', value: item.targetType.label),
-                  ValuePill(label: 'Format', value: item.scheduleFormat),
-                  if (item.nextScheduledRun != null && item.enabled)
-                    ValuePill(
-                      label: 'Next',
-                      value: formatTimeUntil(item.nextScheduledRun!),
-                    ),
-                  if (item.lastRunAt != null)
-                    ValuePill(
-                      label: 'Last',
-                      value: formatTimeAgo(item.lastRunAt!),
-                    ),
-                  if (item.scheduleTimezone.isNotEmpty)
-                    ValuePill(label: 'TZ', value: item.scheduleTimezone),
-                ],
-              ),
-              if (item.hasError) ...[
-                const Gap(AppSpacing.sm),
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(AppSpacing.sm),
-                  decoration: BoxDecoration(
-                    color: scheme.errorContainer.withValues(alpha: 0.45),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Icon(AppIcons.error, size: 16, color: scheme.error),
-                      const Gap(AppSpacing.xs),
-                      Expanded(
-                        child: Text(
-                          item.scheduleError!,
-                          style: textTheme.bodySmall?.copyWith(
-                            color: scheme.onErrorContainer,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
+    final next = item.nextScheduledRun;
+    final last = item.lastRunAt;
+    return ResourceCard(
+      title: item.name,
+      icon: isProcedure ? AppIcons.procedures : AppIcons.actions,
+      status: ResourceStatusSpec(
+        label: item.statusLabel,
+        icon: item.hasError ? AppIcons.error : AppIcons.clock,
+        tone: item.hasError
+            ? PillTone.alert
+            : item.enabled
+            ? PillTone.success
+            : PillTone.info,
       ),
+      meta: [
+        ResourceIconLabel(
+          icon: AppIcons.clock,
+          label: [
+            if (item.schedule.isEmpty)
+              'No schedule expression'
+            else
+              item.schedule,
+            if (item.scheduleTimezone.isNotEmpty) item.scheduleTimezone,
+          ].join(' · '),
+        ),
+        if (next != null && item.enabled)
+          ResourceIconLabel(
+            icon: AppIcons.play,
+            label: 'Next ${formatTimeUntil(next)}',
+          ),
+        if (last != null)
+          ResourceIconLabel(
+            icon: AppIcons.history,
+            label: 'Ran ${formatTimeAgo(last)}',
+          ),
+        if (item.hasError)
+          ResourceIconLabel(
+            icon: AppIcons.warning,
+            label: item.scheduleError!,
+            tone: PillTone.alert,
+          ),
+      ],
+      onTap: item.targetType == ScheduleTargetType.unknown ? null : onTap,
     );
   }
 }

@@ -10,8 +10,8 @@ import 'package:komodo_go/core/router/app_router.dart';
 import 'package:komodo_go/core/router/resource_routes.dart';
 import 'package:komodo_go/core/theme/app_tokens.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
-import 'package:komodo_go/core/ui/app_motion.dart';
 import 'package:komodo_go/core/ui/app_snack_bar.dart';
+import 'package:komodo_go/core/utils/relative_time.dart';
 import 'package:komodo_go/core/widgets/async/action_busy_overlay.dart';
 import 'package:komodo_go/core/widgets/async/async_content.dart';
 import 'package:komodo_go/core/widgets/async/detail_skeletons.dart';
@@ -20,6 +20,7 @@ import 'package:komodo_go/core/widgets/async/refresh_helpers.dart';
 import 'package:komodo_go/core/widgets/detail/detail_widgets.dart';
 import 'package:komodo_go/core/widgets/dialogs/confirm_destructive_dialog.dart';
 import 'package:komodo_go/core/widgets/main_app_bar.dart';
+import 'package:komodo_go/core/widgets/surfaces/row_group.dart';
 import 'package:komodo_go/features/builders/presentation/providers/builders_provider.dart';
 import 'package:komodo_go/features/builds/data/models/build.dart';
 import 'package:komodo_go/features/builds/presentation/providers/builds_provider.dart';
@@ -131,20 +132,7 @@ class _BuildDetailViewState extends ConsumerState<BuildDetailView>
     }
     final isBuilding = listItem?.info.state == BuildState.building;
     final failed = listItem?.info.state == BuildState.failed;
-    // Dashboard navigation has a warm list. A direct link may load it later.
-    if (list == null) {
-      ref.listen(buildsProvider, (_, next) {
-        if (!_dirty &&
-            next.value?.any(
-                  (item) =>
-                      item.id == buildId &&
-                      item.info.state == BuildState.failed,
-                ) ==
-                true) {
-          _tabsKey.currentState?.selectTab('logs', animate: false);
-        }
-      });
-    }
+    final status = buildAppBarStatus(listItem: listItem, build: build);
 
     return UnsavedChangesGuard(
       dirty: _dirty,
@@ -153,16 +141,49 @@ class _BuildDetailViewState extends ConsumerState<BuildDetailView>
         appBar: MainAppBar(
           title: widget.buildName,
           icon: AppIcons.builds,
-          markColor: AppTokens.resourceBuilds,
-          markUseGradient: true,
-          centerTitle: true,
-          status: buildAppBarStatus(listItem: listItem, build: build),
+          status: status,
         ),
+        bottomNavigationBar: build == null
+            ? null
+            : DetailActionBar(
+                primary: isBuilding
+                    ? DetailActionButton(
+                        label: 'Cancel build',
+                        icon: AppIcons.stop,
+                        onPressed: () => _confirmAndCancel(buildId),
+                      )
+                    : DetailActionButton(
+                        label: 'Run build',
+                        icon: AppIcons.play,
+                        onPressed: () =>
+                            _handleAction(buildId, BuildAction.run),
+                      ),
+                moreGroups: [
+                  buildResourceManageGroup(
+                    context: context,
+                    ref: ref,
+                    metadata: ResourceMetadata(
+                      kind: ResourceKind.builds,
+                      id: build.id,
+                      name: build.name,
+                      description: build.description,
+                      template: build.template,
+                      tags: build.tags,
+                    ),
+                    onMutated: () {
+                      ref
+                        ..invalidate(buildsProvider)
+                        ..invalidate(buildDetailProvider(buildId));
+                    },
+                  ),
+                ],
+              ),
         body: Stack(
           children: [
             DetailTabScaffold(
               key: _tabsKey,
-              initialTabId: failed ? 'logs' : 'config',
+              initialTabId: 'updates',
+              tone: status?.tone,
               onRefresh: _pullAll,
               headerSlivers: [
                 SliverToBoxAdapter(
@@ -213,49 +234,8 @@ class _BuildDetailViewState extends ConsumerState<BuildDetailView>
                                         linkedRepo,
                                       ),
                                     ),
-                              onRunBuild: isBuilding
-                                  ? null
-                                  : () => _handleAction(
-                                      buildId,
-                                      BuildAction.run,
-                                    ),
                             );
                           },
-                        ),
-                        const Gap(AppSpacing.md),
-                        DetailActionBar(
-                          primary: isBuilding
-                              ? DetailActionButton(
-                                  label: 'Cancel build',
-                                  icon: AppIcons.stop,
-                                  onPressed: () => _confirmAndCancel(buildId),
-                                )
-                              : DetailActionButton(
-                                  label: failed ? 'Run again' : 'Run build',
-                                  icon: AppIcons.play,
-                                  onPressed: () =>
-                                      _handleAction(buildId, BuildAction.run),
-                                ),
-                          moreGroups: [
-                            if (build != null)
-                              buildResourceManageGroup(
-                                context: context,
-                                ref: ref,
-                                metadata: ResourceMetadata(
-                                  kind: ResourceKind.builds,
-                                  id: build.id,
-                                  name: build.name,
-                                  description: build.description,
-                                  template: build.template,
-                                  tags: build.tags,
-                                ),
-                                onMutated: () {
-                                  ref
-                                    ..invalidate(buildsProvider)
-                                    ..invalidate(buildDetailProvider(buildId));
-                                },
-                              ),
-                          ],
                         ),
                       ],
                     ),
@@ -264,9 +244,80 @@ class _BuildDetailViewState extends ConsumerState<BuildDetailView>
               ],
               tabs: [
                 DetailTabSpec(
+                  id: 'updates',
+                  label: 'Updates',
+                  icon: AppIcons.notifications,
+                  body: DetailTabScrollView.box(
+                    scrollKey: PageStorageKey(
+                      'build_${widget.buildId}_updates',
+                    ),
+                    child: BuildExecutionLogsSection(
+                      buildId: widget.buildId,
+                      failed: failed,
+                    ),
+                  ),
+                ),
+                DetailTabSpec(
+                  id: 'info',
+                  label: 'Info',
+                  icon: AppIcons.info,
+                  body: DetailTabScrollView.box(
+                    scrollKey: PageStorageKey('build_${widget.buildId}_info'),
+                    maxContentWidth: 1100,
+                    child: AsyncContent<KomodoBuild?>(
+                      value: buildAsync,
+                      errorTitle: 'Failed to load build',
+                      onRetry: _retry,
+                      showProgress: false,
+                      showStaleBanner: false,
+                      skeletonBuilder: (_) => const DetailTabSkeleton(count: 2),
+                      builder: (context, build) {
+                        if (build == null) {
+                          return const BuildMessageSurface(
+                            message: 'Build not found',
+                          );
+                        }
+
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            RowGroup(
+                              children: [
+                                DetailValueRow(
+                                  label: 'Version',
+                                  value: build.config.version.label,
+                                ),
+                                if (build.info.lastBuiltAt > 0)
+                                  DetailValueRow(
+                                    label: 'Last built',
+                                    value: formatTimeAgo(
+                                      build.info.lastBuiltAt,
+                                    ),
+                                  ),
+                              ],
+                            ),
+                            const Gap(AppSpacing.md),
+                            BuildObservabilityCard(buildId: build.id),
+                            if (build.info.latestHash != null ||
+                                build.info.builtHash != null) ...[
+                              const Gap(AppSpacing.md),
+                              BuildHashesContent(buildResource: build),
+                            ],
+                            const Gap(AppSpacing.lg),
+                            BuildLogsContent(
+                              buildResource: build,
+                              onEditDockerfile: () => _editDockerfile(build),
+                            ),
+                          ],
+                        );
+                      },
+                    ),
+                  ),
+                ),
+                DetailTabSpec(
                   id: 'config',
                   label: 'Config',
-                  icon: AppIcons.bolt,
+                  icon: AppIcons.config,
                   body: DetailTabScrollView.box(
                     scrollKey: PageStorageKey(
                       'build_${widget.buildId}_config',
@@ -299,60 +350,6 @@ class _BuildDetailViewState extends ConsumerState<BuildDetailView>
                               registryAccounts: registries,
                               onDirtyChanged: (dirty) =>
                                   _onDirtyChanged(dirty, build),
-                            ),
-                            const Gap(AppSpacing.md),
-                            BuildObservabilityCard(buildId: build.id),
-                            AppExpand(
-                              expanded:
-                                  build.info.latestHash != null ||
-                                  build.info.builtHash != null,
-                              child: Padding(
-                                padding: const EdgeInsets.only(
-                                  top: AppSpacing.md,
-                                ),
-                                child: BuildHashesContent(
-                                  buildResource: build,
-                                ),
-                              ),
-                            ),
-                          ],
-                        );
-                      },
-                    ),
-                  ),
-                ),
-                DetailTabSpec(
-                  id: 'logs',
-                  label: 'Logs',
-                  icon: AppIcons.logs,
-                  body: DetailTabScrollView.box(
-                    scrollKey: PageStorageKey('build_${widget.buildId}_logs'),
-                    maxContentWidth: 1100,
-                    child: AsyncContent<KomodoBuild?>(
-                      value: buildAsync,
-                      errorTitle: 'Failed to load build',
-                      onRetry: _retry,
-                      showProgress: false,
-                      showStaleBanner: false,
-                      skeletonBuilder: (_) => const DetailTabSkeleton(count: 2),
-                      builder: (context, build) {
-                        if (build == null) {
-                          return const BuildMessageSurface(
-                            message: 'Build not found',
-                          );
-                        }
-
-                        return Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            BuildExecutionLogsSection(
-                              buildId: build.id,
-                              failed: failed,
-                            ),
-                            const Gap(AppSpacing.md),
-                            BuildLogsContent(
-                              buildResource: build,
-                              onEditDockerfile: () => _editDockerfile(build),
                             ),
                           ],
                         );

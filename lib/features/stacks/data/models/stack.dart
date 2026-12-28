@@ -350,10 +350,23 @@ sealed class StackContainerListItem with _$StackContainerListItem {
     )
     @Default(ContainerHealth.none)
     ContainerHealth health,
+
+    /// Live usage from `stats`, as formatted by Docker.
+    @JsonKey(name: 'cpu_perc', readValue: _readStat)
+    @Default('')
+    String cpuPerc,
+    @JsonKey(name: 'mem_usage', readValue: _readStat)
+    @Default('')
+    String memUsage,
   }) = _StackContainerListItem;
 
   factory StackContainerListItem.fromJson(Map<String, dynamic> json) =>
       _$StackContainerListItemFromJson(json);
+}
+
+Object? _readStat(Map<dynamic, dynamic> json, String key) {
+  final stats = json['stats'];
+  return stats is Map ? stats[key] : json[key];
 }
 
 /// Service info returned by `ListStackServices` (`StackService` in `komodo_client`).

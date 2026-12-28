@@ -5,8 +5,8 @@ abstract class AppIcons {
   const AppIcons._();
 
   // Navigation
-  static const IconData home = LucideIcons.house;
-  static const IconData resources = LucideIcons.layoutGrid;
+  static const IconData home = LucideIcons.layoutDashboard;
+  static const IconData resources = LucideIcons.layoutList;
   static const IconData containers = LucideIcons.box;
   static const IconData notifications = LucideIcons.bell;
   static const IconData notificationsActive = LucideIcons.bellRing;
@@ -78,6 +78,7 @@ abstract class AppIcons {
   static const IconData heart = LucideIcons.heart;
   static const IconData externalLink = LucideIcons.externalLink;
   static const IconData github = LucideIcons.code;
+  static const IconData mapPin = LucideIcons.mapPin;
   static const IconData globe = LucideIcons.globe;
   static const IconData code = LucideIcons.code;
   static const IconData terminal = LucideIcons.terminal;
@@ -87,17 +88,28 @@ abstract class AppIcons {
   static const IconData mail = LucideIcons.mail;
 
   // Resources
-  static const IconData swarms = LucideIcons.boxes;
+  static const IconData swarms = LucideIcons.component;
   static const IconData deployments = LucideIcons.rocket;
   static const IconData stacks = LucideIcons.layers;
-  static const IconData repos = LucideIcons.gitBranch;
-  static const IconData notepadText = LucideIcons.notepadText;
+  static const IconData repos = LucideIcons.folderGit;
+  static const IconData notepadText = LucideIcons.notebookText;
   static const IconData builds = LucideIcons.hammer;
   static const IconData procedures = LucideIcons.route;
-  static const IconData actions = LucideIcons.zap;
-  static const IconData syncs = LucideIcons.refreshCw;
+  static const IconData actions = LucideIcons.clapperboard;
+  static const IconData syncs = LucideIcons.folderSync;
+  static const IconData schedules = LucideIcons.calendarDays;
+  static const IconData services = LucideIcons.layers2;
+  static const IconData image = LucideIcons.hardDrive;
+  static const IconData branch = LucideIcons.gitBranch;
+  static const IconData folder = LucideIcons.folder;
+  static const IconData config = LucideIcons.settings;
+  static const IconData log = LucideIcons.fileText;
+  static const IconData stats = LucideIcons.chartLine;
+  static const IconData execute = LucideIcons.zap;
+  static const IconData restart = LucideIcons.refreshCcw;
+  static const IconData alert = LucideIcons.triangleAlert;
   static const IconData maintenance = LucideIcons.wrench;
-  static const IconData updateAvailable = LucideIcons.cloudDownload;
+  static const IconData updateAvailable = LucideIcons.circleArrowUp;
   static const IconData widgets = LucideIcons.blocks;
   static const IconData dot = LucideIcons.dot;
   static const IconData expand = LucideIcons.maximize2;

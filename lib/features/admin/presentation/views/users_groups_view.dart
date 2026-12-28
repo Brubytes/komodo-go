@@ -45,7 +45,6 @@ class _UsersGroupsViewState extends ConsumerState<UsersGroupsView> {
       appBar: MainAppBar(
         title: 'Users & Groups',
         icon: AppIcons.users,
-        centerTitle: true,
         actions: [
           IconButton(
             tooltip: _tab == _UsersGroupsTab.users
@@ -256,10 +255,9 @@ class _UserCard extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
 
     return AppCardSurface(
-      radius: 18,
       padding: EdgeInsets.zero,
       child: InkWell(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(AppTokens.radiusLg),
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.all(AppSpacing.md),
@@ -348,7 +346,6 @@ class _GroupCard extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
     return AppCardSurface(
-      radius: 18,
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.md,
         AppSpacing.sm,
@@ -441,7 +438,7 @@ class _UserDetailSheet extends ConsumerWidget {
                   height: 38,
                   decoration: BoxDecoration(
                     color: scheme.primary.withValues(alpha: 0.14),
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(AppTokens.radiusMd),
                   ),
                   child: Icon(
                     user.isServiceUser ? AppIcons.key : AppIcons.user,

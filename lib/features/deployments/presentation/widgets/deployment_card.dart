@@ -12,6 +12,7 @@ class DeploymentCard extends StatelessWidget {
     required this.deployment,
     required this.displayTags,
     this.serverName,
+    this.serverTone,
     this.onTap,
     this.onAction,
     super.key,
@@ -20,6 +21,9 @@ class DeploymentCard extends StatelessWidget {
   final Deployment deployment;
   final List<String> displayTags;
   final String? serverName;
+
+  /// State of the server; colors its icon.
+  final PillTone? serverTone;
   final VoidCallback? onTap;
   final void Function(DeploymentAction action)? onAction;
 
@@ -32,20 +36,27 @@ class DeploymentCard extends StatelessWidget {
                 deployment.config?.serverId ??
                 '')
             .trim();
+    final image = stripHashes(deployment.imageLabel);
     final onAction = this.onAction;
 
     return ResourceCard(
       key: ValueKey('deployment_card_${deployment.id}'),
       menuKey: ValueKey('deployment_card_menu_${deployment.id}'),
       title: deployment.name,
-      subtitle: stripHashes(deployment.imageLabel),
+      icon: AppIcons.deployments,
       status: deploymentStatusSpec(
         state,
         updateAvailable: deployment.info?.updateAvailable ?? false,
       ),
       meta: [
         if (serverLabel.isNotEmpty)
-          ResourceIconLabel(icon: AppIcons.server, label: serverLabel),
+          ResourceIconLabel(
+            icon: AppIcons.server,
+            label: serverLabel,
+            tone: serverTone,
+          ),
+        if (image.isNotEmpty)
+          ResourceIconLabel(icon: AppIcons.image, label: image),
       ],
       pills: [
         if (deployment.template) const TextPill(label: 'Template'),
@@ -63,35 +74,52 @@ class DeploymentCard extends StatelessWidget {
   }
 }
 
-/// Status pill/accent for a deployment. A running deployment with a newer
-/// image available surfaces the update as the (warning) status.
+/// State of a deployment in the web UI's colors. A newer image turns a
+/// running deployment yellow and is spelled out in the note.
 ResourceStatusSpec deploymentStatusSpec(
   DeploymentState state, {
   bool updateAvailable = false,
 }) {
-  if (state == DeploymentState.running && updateAvailable) {
-    return const ResourceStatusSpec(
-      label: 'Update available',
-      icon: AppIcons.updateAvailable,
-      tone: PillTone.warning,
-    );
-  }
-  final (tone, icon) = switch (state) {
-    DeploymentState.running => (PillTone.success, AppIcons.ok),
-    DeploymentState.deploying => (PillTone.warning, AppIcons.loading),
-    DeploymentState.restarting => (PillTone.warning, AppIcons.loading),
-    DeploymentState.stopping => (PillTone.warning, AppIcons.loading),
-    DeploymentState.unhealthy => (PillTone.alert, AppIcons.error),
-    DeploymentState.removing => (PillTone.warning, AppIcons.waiting),
-    DeploymentState.dead => (PillTone.alert, AppIcons.canceled),
-    DeploymentState.created => (PillTone.neutral, AppIcons.pending),
-    DeploymentState.exited => (PillTone.neutral, AppIcons.stopped),
-    DeploymentState.paused => (PillTone.neutral, AppIcons.paused),
-    DeploymentState.notDeployed => (PillTone.neutral, AppIcons.pending),
-    DeploymentState.unknown => (PillTone.neutral, AppIcons.unknown),
-  };
-  return ResourceStatusSpec(label: state.displayName, icon: icon, tone: tone);
+  final hasUpdate = state == DeploymentState.running && updateAvailable;
+  return ResourceStatusSpec(
+    label: state.displayName,
+    icon: hasUpdate ? AppIcons.updateAvailable : _stateIcon(state),
+    tone: deploymentStateTone(state, hasUpdate: hasUpdate),
+    note: hasUpdate ? 'Update available' : null,
+  );
 }
+
+/// Same mapping as the web UI.
+PillTone deploymentStateTone(DeploymentState state, {bool hasUpdate = false}) =>
+    switch (state) {
+      DeploymentState.running =>
+        hasUpdate ? PillTone.warning : PillTone.success,
+      DeploymentState.deploying => PillTone.warning,
+      DeploymentState.notDeployed => PillTone.info,
+      DeploymentState.unknown => PillTone.unknown,
+      DeploymentState.restarting ||
+      DeploymentState.stopping ||
+      DeploymentState.unhealthy ||
+      DeploymentState.removing ||
+      DeploymentState.dead ||
+      DeploymentState.created ||
+      DeploymentState.exited ||
+      DeploymentState.paused => PillTone.alert,
+    };
+
+IconData _stateIcon(DeploymentState state) => switch (state) {
+  DeploymentState.running => AppIcons.ok,
+  DeploymentState.deploying ||
+  DeploymentState.restarting ||
+  DeploymentState.stopping => AppIcons.loading,
+  DeploymentState.unhealthy => AppIcons.error,
+  DeploymentState.removing => AppIcons.waiting,
+  DeploymentState.dead => AppIcons.canceled,
+  DeploymentState.exited => AppIcons.stopped,
+  DeploymentState.paused => AppIcons.paused,
+  DeploymentState.created || DeploymentState.notDeployed => AppIcons.pending,
+  DeploymentState.unknown => AppIcons.unknown,
+};
 
 /// Menu groups (Lifecycle, Maintenance, Danger) valid for [state].
 List<DetailActionGroup> deploymentMenuGroups(

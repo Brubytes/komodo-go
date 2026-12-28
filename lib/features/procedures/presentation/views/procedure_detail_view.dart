@@ -19,6 +19,7 @@ import 'package:komodo_go/core/widgets/main_app_bar.dart';
 import 'package:komodo_go/core/widgets/menus/komodo_select_menu_field.dart';
 import 'package:komodo_go/features/procedures/data/models/procedure.dart';
 import 'package:komodo_go/features/procedures/presentation/providers/procedures_provider.dart';
+import 'package:komodo_go/features/procedures/presentation/widgets/procedure_card.dart';
 import 'package:komodo_go/features/procedures/presentation/widgets/procedure_stages_timeline.dart';
 import 'package:komodo_go/shared/resources/models/resource_option.dart';
 import 'package:komodo_go/shared/widgets/automation_toggles_block.dart';
@@ -120,16 +121,47 @@ class _ProcedureDetailViewState extends ConsumerState<ProcedureDetailView>
       }
     }
 
+    final procedure = procedureAsync.value;
+    final running = listItem?.info.state == ProcedureState.running;
+    final canCancel = running && capabilities.supportsActionCancellation;
+    final onRun = procedure == null || actionsState.isLoading || running
+        ? null
+        : () => unawaited(_runProcedure(context, procedure));
+    final status = procedureAppBarStatus(listItem: listItem);
+
     return Scaffold(
       appBar: MainAppBar(
         title: widget.procedureName,
         icon: AppIcons.procedures,
-        markColor: AppTokens.resourceProcedures,
-        markUseGradient: true,
-        centerTitle: true,
-        status: procedureAppBarStatus(listItem: listItem),
+        status: status,
         actions: widget.appBarActions,
       ),
+      bottomNavigationBar: procedure == null
+          ? null
+          : DetailActionBar(
+              primary: DetailActionButton(
+                label: running ? 'Running…' : 'Run',
+                icon: AppIcons.play,
+                loading: running || actionsState.isLoading,
+                onPressed: onRun,
+              ),
+              secondary: [
+                if (canCancel)
+                  DetailActionButton(
+                    label: 'Cancel',
+                    icon: AppIcons.canceled,
+                    onPressed: actionsState.isLoading
+                        ? null
+                        : () => unawaited(
+                            _cancelProcedure(
+                              context,
+                              procedure,
+                            ),
+                          ),
+                  ),
+              ],
+              moreGroups: widget.manageGroups,
+            ),
       body: Stack(
         children: [
           NestedScrollView(
@@ -157,15 +189,6 @@ class _ProcedureDetailViewState extends ConsumerState<ProcedureDetailView>
                             title: 'Procedure not found',
                           );
                         }
-
-                        final running =
-                            listItem?.info.state == ProcedureState.running;
-                        final canCancel =
-                            running && capabilities.supportsActionCancellation;
-                        final onRun = actionsState.isLoading || running
-                            ? null
-                            : () =>
-                                  unawaited(_runProcedure(context, procedure));
                         return Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
@@ -173,30 +196,6 @@ class _ProcedureDetailViewState extends ConsumerState<ProcedureDetailView>
                               procedure: procedure,
                               listItem: listItem,
                               onRun: onRun,
-                            ),
-                            const SizedBox(height: AppSpacing.md),
-                            DetailActionBar(
-                              primary: DetailActionButton(
-                                label: running ? 'Running…' : 'Run',
-                                icon: AppIcons.play,
-                                loading: running || actionsState.isLoading,
-                                onPressed: onRun,
-                              ),
-                              secondary: canCancel
-                                  ? DetailActionButton(
-                                      label: 'Cancel',
-                                      icon: AppIcons.canceled,
-                                      onPressed: actionsState.isLoading
-                                          ? null
-                                          : () => unawaited(
-                                              _cancelProcedure(
-                                                context,
-                                                procedure,
-                                              ),
-                                            ),
-                                    )
-                                  : null,
-                              moreGroups: widget.manageGroups,
                             ),
                           ],
                         );
@@ -216,8 +215,14 @@ class _ProcedureDetailViewState extends ConsumerState<ProcedureDetailView>
                         context: context,
                         controller: _tabController,
                         nestedScrollKey: _nestedScrollKey,
+                        indicatorColor: status == null
+                            ? null
+                            : pillToneAccent(
+                                Theme.of(context).colorScheme,
+                                status.tone,
+                              ),
                         tabs: const [
-                          Tab(icon: Icon(AppIcons.bolt), text: 'Config'),
+                          Tab(icon: Icon(AppIcons.config), text: 'Config'),
                           Tab(icon: Icon(AppIcons.procedures), text: 'Stages'),
                         ],
                       ),
@@ -505,7 +510,6 @@ class _PinnedTabBarHeaderDelegate extends SliverPersistentHeaderDelegate {
     bool overlapsContent,
   ) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
       decoration: BoxDecoration(
         color: backgroundColor,
         border: Border(
@@ -809,17 +813,12 @@ MainAppBarStatus? procedureAppBarStatus({
   final state = info?.state;
   if (info == null || state == null) return null;
   final lastRun = info.lastRunAt;
-  final ran = state == ProcedureState.running || lastRun == null
-      ? ''
-      : ' · ran ${formatTimeAgo(lastRun)}';
   return MainAppBarStatus(
-    label: '${state.displayName}$ran',
-    tone: switch (state) {
-      ProcedureState.ok => PillTone.success,
-      ProcedureState.failed => PillTone.alert,
-      ProcedureState.running => PillTone.warning,
-      ProcedureState.unknown => PillTone.neutral,
-    },
+    label: state.displayName,
+    detail: state == ProcedureState.running || lastRun == null
+        ? null
+        : 'Ran ${formatTimeAgo(lastRun)}',
+    tone: procedureStateTone(state),
   );
 }
 

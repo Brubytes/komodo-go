@@ -1,7 +1,6 @@
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:komodo_go/composition/resources/resource_tag_options_provider.dart';
 import 'package:komodo_go/core/router/app_router.dart';
-import 'package:komodo_go/core/theme/app_tokens.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
 import 'package:komodo_go/core/ui/app_snack_bar.dart';
 import 'package:komodo_go/core/widgets/async/refresh_helpers.dart';
@@ -14,6 +13,7 @@ import 'package:komodo_go/features/deployments/presentation/providers/deployment
 import 'package:komodo_go/features/deployments/presentation/widgets/deployment_card.dart';
 import 'package:komodo_go/features/servers/data/models/server.dart';
 import 'package:komodo_go/features/servers/presentation/providers/servers_provider.dart';
+import 'package:komodo_go/features/servers/presentation/widgets/server_card.dart';
 import 'package:komodo_go/shared/resources/models/resource_batch.dart';
 import 'package:komodo_go/shared/resources/models/resource_kind.dart';
 import 'package:komodo_go/shared/resources/models/resource_list_config.dart';
@@ -51,7 +51,6 @@ ResourceListConfig<Deployment> _deploymentsListConfig(
     title: 'Deployments',
     resourceName: 'deployments',
     icon: AppIcons.deployments,
-    markColor: AppTokens.resourceDeployments,
     searchFieldKey: const ValueKey('deployments_search'),
     skeletonTitle: 'Deployment name',
     skeletonSubtitle: 'registry/image:latest',
@@ -92,6 +91,7 @@ ResourceListConfig<Deployment> _deploymentsListConfig(
     cardBuilder: (context, ref, item, displayTags) => DeploymentCard(
       deployment: item,
       serverName: serverNames[item.info?.serverId],
+      serverTone: serverToneOf(servers ?? const [], item.info?.serverId),
       displayTags: displayTags,
       onTap: () => context.openDetail(
         '${AppRoutes.deployments}/${item.id}?name=${Uri.encodeComponent(item.name)}',

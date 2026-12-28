@@ -44,7 +44,6 @@ class _BuildersViewState extends ConsumerState<BuildersView> {
       appBar: MainAppBar(
         title: 'Builders',
         icon: AppIcons.factory,
-        centerTitle: true,
         actions: [
           IconButton(
             key: const ValueKey('builders_create_button'),

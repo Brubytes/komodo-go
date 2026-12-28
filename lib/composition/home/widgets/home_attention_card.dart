@@ -6,11 +6,17 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:komodo_go/composition/home/dismissed_updates_provider.dart';
 import 'package:komodo_go/composition/home/home_attention_provider.dart';
 import 'package:komodo_go/composition/home/widgets/home_sections.dart';
+import 'package:komodo_go/core/router/app_router.dart';
 import 'package:komodo_go/core/theme/status_colors.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
 import 'package:komodo_go/core/ui/app_snack_bar.dart';
+import 'package:komodo_go/core/utils/relative_time.dart';
+import 'package:komodo_go/core/widgets/detail/detail_pills.dart';
+import 'package:komodo_go/core/widgets/resource_list/resource_card.dart';
 import 'package:komodo_go/core/widgets/surfaces/app_card_surface.dart';
+import 'package:komodo_go/core/widgets/surfaces/row_group.dart';
 import 'package:komodo_go/features/notifications/presentation/providers/target_display_name_provider.dart';
+import 'package:komodo_go/features/notifications/presentation/views/notifications/notifications_sections.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Maximum rows shown before collapsing behind "Show all".
@@ -38,67 +44,36 @@ class _HomeAttentionCardState extends ConsumerState<HomeAttentionCard> {
       data: (snapshot) {
         if (snapshot.isClear) return const _AllClearRow();
 
-        final scheme = Theme.of(context).colorScheme;
         final items = snapshot.items;
         final visible = _expanded
             ? items
             : items.take(homeAttentionVisibleRows).toList();
-        final hidden = items.length - visible.length;
 
-        return AppCardSurface(
-          padding: EdgeInsets.zero,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
-                child: Row(
-                  children: [
-                    Icon(AppIcons.warning, size: 20, color: scheme.error),
-                    const Gap(8),
-                    Expanded(
-                      child: Text(
-                        'Needs attention',
-                        style: Theme.of(context).textTheme.titleMedium
-                            ?.copyWith(fontWeight: FontWeight.bold),
-                      ),
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: scheme.error.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: Text(
-                        '${snapshot.total}',
-                        style: Theme.of(context).textTheme.labelMedium
-                            ?.copyWith(
-                              color: scheme.error,
-                              fontWeight: FontWeight.w700,
-                            ),
-                      ),
-                    ),
-                  ],
-                ),
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            GroupHeader(
+              title: 'Needs attention',
+              icon: AppIcons.alert,
+              padding: const EdgeInsets.only(left: 4, bottom: 2),
+              trailing: TextButton(
+                onPressed: () => context.go(AppRoutes.notifications),
+                child: const Text('View all'),
               ),
-              for (final item in visible) _AttentionRow(item: item),
-              if (hidden > 0 || _expanded)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(8, 0, 8, 6),
-                  child: TextButton(
+            ),
+            RowGroup(
+              children: [
+                for (final item in visible) _AttentionRow(item: item),
+                if (items.length > homeAttentionVisibleRows)
+                  TextButton(
                     onPressed: () => setState(() => _expanded = !_expanded),
                     child: Text(
                       _expanded ? 'Show less' : 'Show all ${items.length}',
                     ),
                   ),
-                )
-              else
-                const Gap(6),
-            ],
-          ),
+              ],
+            ),
+          ],
         );
       },
     );
@@ -151,58 +126,53 @@ class _AttentionRow extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
-    final color = item.isCritical ? scheme.error : scheme.statusWarning;
+    final detail = Theme.of(context).textTheme.bodyMedium?.copyWith(
+      fontSize: 13,
+      color: scheme.onSurfaceVariant,
+    );
     final route = item.route;
 
     var title = item.title;
+    var reason = item.reason;
     final target = item.updateTarget;
     if (target != null) {
-      final name = ref
+      title = ref
           .watch(targetDisplayNameProvider(target))
           .maybeWhen(data: (v) => v, orElse: () => target.displayName);
-      title = '${item.title} · $name';
+      reason = '${item.reason} · ${item.title}';
     }
 
-    final row = InkWell(
+    final time = item.timestamp;
+    final row = ResourceCard(
       key: ValueKey('home_attention_${item.kind.name}_${item.title}'),
-      onTap: route == null ? null : () => unawaited(context.push(route)),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
-        child: Row(
-          children: [
-            Icon(_iconFor(item.kind), size: 20, color: color),
-            const Gap(12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: textTheme.bodyLarge?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  Text(
-                    item.reason,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: textTheme.bodySmall?.copyWith(color: color),
-                  ),
-                ],
-              ),
-            ),
-            if (route != null)
-              Icon(
-                AppIcons.chevron,
-                size: 18,
-                color: scheme.onSurfaceVariant,
-              ),
-          ],
-        ),
+      title: title,
+      icon: _iconFor(item),
+      status: ResourceStatusSpec(
+        label: item.kind == HomeAttentionKind.failedUpdate
+            ? 'Failed'
+            : item.isCritical
+            ? 'Critical'
+            : 'Warning',
+        icon: AppIcons.alert,
+        tone: item.isCritical ? PillTone.alert : PillTone.warning,
       ),
+      details: Row(
+        children: [
+          Expanded(
+            child: Text(
+              reason,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: detail,
+            ),
+          ),
+          if (time != null) ...[
+            const Gap(8),
+            Text(formatTimeAgo(time.millisecondsSinceEpoch), style: detail),
+          ],
+        ],
+      ),
+      onTap: route == null ? null : () => unawaited(context.push(route)),
     );
 
     final updateId = item.updateId;
@@ -232,7 +202,7 @@ class _AttentionRow extends ConsumerWidget {
   }
 }
 
-IconData _iconFor(HomeAttentionKind kind) => switch (kind) {
+IconData _iconFor(HomeAttentionItem item) => switch (item.kind) {
   HomeAttentionKind.server => AppIcons.server,
   HomeAttentionKind.stack => AppIcons.stacks,
   HomeAttentionKind.deployment => AppIcons.deployments,
@@ -241,6 +211,8 @@ IconData _iconFor(HomeAttentionKind kind) => switch (kind) {
   HomeAttentionKind.procedure => AppIcons.procedures,
   HomeAttentionKind.action => AppIcons.actions,
   HomeAttentionKind.sync => AppIcons.syncs,
-  HomeAttentionKind.alert => AppIcons.error,
-  HomeAttentionKind.failedUpdate => AppIcons.updateAvailable,
+  HomeAttentionKind.alert => notificationTargetIcon(item.targetType),
+  HomeAttentionKind.failedUpdate => notificationTargetIcon(
+    item.updateTarget?.type,
+  ),
 };

@@ -10,24 +10,21 @@ const double homeDashboardMaxWidth = 1200;
 
 /// Arranges the dashboard sections as a scrolling page.
 ///
-/// Compact widths keep the single column: attention, server overview,
-/// alerts, ops pulse. From [homeDashboardTwoColumnMinWidth] the server
-/// overview spans the top and the rest sits in two columns (attention and
-/// alerts beside the ops pulse). The decision uses the local width, so it
-/// follows window resizes and works beside a navigation rail or list pane.
+/// Compact widths keep the single column: attention, resources, server stats.
+/// From [homeDashboardTwoColumnMinWidth] the server stats sit beside the
+/// rest. The decision uses the local width, so it follows window resizes and
+/// works beside a navigation rail or list pane.
 class HomeDashboardLayout extends StatelessWidget {
   const HomeDashboardLayout({
     required this.attention,
-    required this.serverOverview,
-    required this.alerts,
-    required this.opsPulse,
+    required this.resources,
+    required this.serverStats,
     super.key,
   });
 
   final Widget attention;
-  final Widget serverOverview;
-  final Widget alerts;
-  final Widget opsPulse;
+  final Widget resources;
+  final Widget serverStats;
 
   static const double _columnGap = 16;
 
@@ -41,7 +38,7 @@ class HomeDashboardLayout extends StatelessWidget {
       builder: (context, constraints) {
         final width = constraints.maxWidth;
         final twoColumn = isTwoColumn(width);
-        final side = twoColumn ? 16.0 : 12.0;
+        const side = 16.0;
         // Centers the capped content without a nested Center/ConstrainedBox.
         final extra = math.max(
           0,
@@ -49,7 +46,7 @@ class HomeDashboardLayout extends StatelessWidget {
         );
         final padding = EdgeInsets.fromLTRB(
           side + extra,
-          twoColumn ? 16 : 12,
+          16,
           side + extra,
           20 + MediaQuery.paddingOf(context).bottom,
         );
@@ -58,7 +55,7 @@ class HomeDashboardLayout extends StatelessWidget {
           return ListView(
             physics: const AlwaysScrollableScrollPhysics(),
             padding: padding,
-            children: [attention, serverOverview, alerts, opsPulse],
+            children: [attention, resources, serverStats],
           );
         }
 
@@ -66,7 +63,6 @@ class HomeDashboardLayout extends StatelessWidget {
           physics: const AlwaysScrollableScrollPhysics(),
           padding: padding,
           children: [
-            serverOverview,
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -74,7 +70,7 @@ class HomeDashboardLayout extends StatelessWidget {
                   child: Column(
                     key: const ValueKey('home_column_primary'),
                     crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [attention, alerts],
+                    children: [attention, resources],
                   ),
                 ),
                 const SizedBox(width: _columnGap),
@@ -82,7 +78,7 @@ class HomeDashboardLayout extends StatelessWidget {
                   child: Column(
                     key: const ValueKey('home_column_secondary'),
                     crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [opsPulse],
+                    children: [serverStats],
                   ),
                 ),
               ],

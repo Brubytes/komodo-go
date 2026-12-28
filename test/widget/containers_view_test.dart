@@ -70,43 +70,71 @@ Future<ProviderContainer> _pump(
   return ProviderScope.containerOf(tester.element(find.byType(ContainersView)));
 }
 
+Future<void> _showFilters(WidgetTester tester) async {
+  await tester.tap(find.byTooltip('Search'));
+  await tester.pumpAndSettle();
+}
+
+/// Picks an entry of the view and sort menu.
+Future<void> _choose(WidgetTester tester, String label) async {
+  await tester.tap(find.byKey(const ValueKey('containers_view_menu')));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(label).last, warnIfMissed: false);
+  await tester.pumpAndSettle();
+}
+
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  testWidgets('lists containers by server, with the image and usage', (
+    tester,
+  ) async {
+    await _pump(tester, const ContainersResult(items: [_db, _web], errors: []));
+
+    double top(Finder finder) => tester.getTopLeft(finder).dy;
+    final alpha = find.text('Alpha');
+    final beta = find.text('Beta');
+    expect(top(alpha), lessThan(top(find.text('web'))));
+    expect(top(find.text('web')), lessThan(top(beta)));
+    expect(top(beta), lessThan(top(find.text('db'))));
+    expect(find.text('postgres:17'), findsOneWidget);
+    expect(find.text('5%'), findsOneWidget);
+
+    // Comparing across servers needs one list, which then names the server.
+    await _choose(tester, 'CPU');
+    expect(
+      find.byKey(const ValueKey('containers_group_a')),
+      findsNothing,
+    );
+    expect(find.text('Beta'), findsOneWidget);
+    expect(top(find.text('db')), lessThan(top(find.text('web'))));
+  });
 
   testWidgets('layout survives reopening and keeps filters and metrics', (
     tester,
   ) async {
     const result = ContainersResult(items: [_web, _db], errors: []);
     await _pump(tester, result);
-    expect(find.text('postgres:17'), findsNothing);
+    await _showFilters(tester);
     await tester.tap(find.text('Problems'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Show detailed cards'));
-    await tester.pumpAndSettle();
+    await _choose(tester, 'Detailed');
     expect(find.text('web'), findsNothing);
-    expect(find.text('postgres:17'), findsOneWidget);
-    expect(find.byType(ContainerIconTile), findsOneWidget);
     expect(
       tester
           .widget<ContainerMetricsGrid>(find.byType(ContainerMetricsGrid))
           .showIo,
       isTrue,
     );
-    expect(find.byTooltip('Expand details'), findsNothing);
 
     await tester.pumpWidget(const SizedBox.shrink());
     await _pump(tester, result);
-    expect(find.byType(ContainerIconTile), findsNWidgets(2));
-    await tester.tap(find.byTooltip('Show compact list'));
-    await tester.pumpAndSettle();
-    expect(find.byType(ContainerIconTile), findsNothing);
-    expect(find.text('postgres:17'), findsNothing);
-    await tester.tap(find.byTooltip('Expand details'));
-    await tester.pumpAndSettle();
-    expect(find.text('postgres:17'), findsOneWidget);
+    expect(find.byType(ContainerMetricsGrid), findsOneWidget);
+    await _choose(tester, 'Compact');
+    expect(find.byType(ContainerMetricsGrid), findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
     await _pump(tester, result);
-    expect(find.byTooltip('Show detailed cards'), findsOneWidget);
+    expect(find.byType(ContainerMetricsGrid), findsNothing);
   });
 
   testWidgets('clear restores the selected server and keeps the sort order', (
@@ -116,6 +144,7 @@ void main() {
       tester,
       const ContainersResult(items: [_web, _db], errors: []),
     );
+    await _showFilters(tester);
     await tester.tap(find.text('Problems'));
     await tester.pumpAndSettle();
     expect(find.text('db'), findsOneWidget);
@@ -126,10 +155,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(_noMatches), findsOneWidget);
     expect(find.text('Retry'), findsNothing);
-    await tester.tap(find.byKey(const ValueKey('containers_sort_field')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('CPU'));
-    await tester.pumpAndSettle();
+    await _choose(tester, 'CPU');
     await tester.tap(find.text('Clear filters'));
     await tester.pumpAndSettle();
     expect(scope.read(containersServerFilterProvider), 'a');
@@ -164,6 +190,7 @@ void main() {
     );
     scope.read(containersServerFilterProvider.notifier).serverId = 'b';
     await tester.pumpAndSettle();
+    await _showFilters(tester);
     await tester.tap(find.text('Problems'));
     await tester.pumpAndSettle();
     expect(find.text('Retry'), findsOneWidget);

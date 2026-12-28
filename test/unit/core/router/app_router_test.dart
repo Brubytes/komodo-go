@@ -143,6 +143,22 @@ void main() {
     });
   });
 
+  test('detail screens hide the bottom navigation, lists keep it', () {
+    for (final (location, hidden) in [
+      ('/', false),
+      (AppRoutes.resources, false),
+      (AppRoutes.stacks, false),
+      ('${AppRoutes.stacks}/abc', true),
+      ('${AppRoutes.servers}/abc?name=Node', true),
+      (AppRoutes.containers, false),
+      ('${AppRoutes.containers}/server/web', true),
+      (AppRoutes.notifications, false),
+      (AppRoutes.settings, false),
+    ]) {
+      expect(hidesBottomNavigation(location), hidden, reason: location);
+    }
+  });
+
   group('appRouter', () {
     test('keeps the same router instance across auth emissions', () async {
       final container = ProviderContainer(

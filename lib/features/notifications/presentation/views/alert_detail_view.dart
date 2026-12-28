@@ -6,6 +6,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:komodo_go/core/theme/app_tokens.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
 import 'package:komodo_go/core/ui/app_snack_bar.dart';
+import 'package:komodo_go/core/utils/relative_time.dart';
 import 'package:komodo_go/core/widgets/async/action_busy_overlay.dart';
 import 'package:komodo_go/core/widgets/detail/detail_widgets.dart';
 import 'package:komodo_go/core/widgets/dialogs/confirm_destructive_dialog.dart';
@@ -18,6 +19,7 @@ import 'package:komodo_go/features/notifications/presentation/providers/alerts_p
 import 'package:komodo_go/features/notifications/presentation/providers/notification_filters_provider.dart';
 import 'package:komodo_go/features/notifications/presentation/providers/target_display_name_provider.dart';
 import 'package:komodo_go/features/notifications/presentation/utils/alert_navigation_utils.dart';
+import 'package:komodo_go/features/notifications/presentation/views/notifications/notifications_sections.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Detail screen for one alert, shown next to the alert list on wide windows.
@@ -59,9 +61,6 @@ class AlertDetailView extends ConsumerWidget {
       appBar: MainAppBar(
         title: 'Alert details',
         icon: AppIcons.notifications,
-        markColor: AppTokens.resourceStacks,
-        markUseGradient: true,
-        centerTitle: true,
         status: alert == null ? null : _status(alert),
       ),
       body: Stack(
@@ -273,12 +272,8 @@ MainAppBarStatus _status(Alert alert) {
   }
   return MainAppBarStatus(
     label: _levelLabel(alert),
-    tone: switch (alert.level) {
-      SeverityLevel.critical => PillTone.alert,
-      SeverityLevel.warning => PillTone.warning,
-      SeverityLevel.ok => PillTone.success,
-      SeverityLevel.unknown => PillTone.neutral,
-    },
+    detail: formatTimeAgo(alert.timestamp.millisecondsSinceEpoch),
+    tone: severityTone(alert.level),
   );
 }
 

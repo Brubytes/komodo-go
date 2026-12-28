@@ -147,7 +147,7 @@ class _TagFilterSheetState extends State<TagFilterSheet> {
                 textInputAction: TextInputAction.search,
                 decoration: InputDecoration(
                   labelText: 'Search tags',
-                  prefixIcon: const Icon(Icons.search),
+                  prefixIcon: const Icon(AppIcons.search),
                   suffixIcon: _searchController.text.trim().isEmpty
                       ? null
                       : IconButton(
@@ -178,7 +178,6 @@ class _TagFilterSheetState extends State<TagFilterSheet> {
               const Gap(12),
               DetailSurface(
                 padding: EdgeInsets.zero,
-                radius: 16,
                 child: Column(
                   children: [
                     if (filtered.isEmpty)

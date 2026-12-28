@@ -47,7 +47,6 @@ class _ProvidersViewState extends ConsumerState<ProvidersView> {
       appBar: const MainAppBar(
         title: 'Providers',
         icon: AppIcons.repos,
-        centerTitle: true,
       ),
       floatingActionButton: AppSecondaryFab.extended(
         onPressed: isBusy ? null : () => _createProvider(context, ref),
@@ -578,7 +577,7 @@ class _ProviderTile extends StatelessWidget {
             height: 36,
             decoration: BoxDecoration(
               color: scheme.primary.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(AppTokens.radiusMd),
             ),
             child: Icon(AppIcons.repos, color: scheme.primary, size: 18),
           ),
@@ -669,7 +668,7 @@ class _RegistryTile extends StatelessWidget {
             height: 36,
             decoration: BoxDecoration(
               color: scheme.tertiary.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(AppTokens.radiusMd),
             ),
             child: Icon(AppIcons.package, color: scheme.tertiary, size: 18),
           ),

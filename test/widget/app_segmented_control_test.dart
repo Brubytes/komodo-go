@@ -60,7 +60,7 @@ class _TabHarnessState extends State<_TabHarness>
   Widget build(BuildContext context) {
     return Column(
       children: [
-        AppSegmentedTabBar(
+        AppUnderlineTabBar(
           controller: controller,
           segments: [
             AppSegment(

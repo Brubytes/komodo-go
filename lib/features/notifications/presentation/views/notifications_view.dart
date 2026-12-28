@@ -39,6 +39,7 @@ class _NotificationsViewState extends ConsumerState<NotificationsView>
     with SingleTickerProviderStateMixin {
   late final TabController _tabController;
   var _didAutoSwitchOnAlertsError = false;
+  var _showFilters = false;
 
   @override
   void initState() {
@@ -149,8 +150,14 @@ class _NotificationsViewState extends ConsumerState<NotificationsView>
         tabRoot: true,
         title: 'Notifications',
         icon: AppIcons.notifications,
-        showBottomBorder: false,
         actions: [
+          IconButton(
+            key: const ValueKey('notifications_filter_button'),
+            tooltip: _showFilters ? 'Hide filters' : 'Filters',
+            isSelected: _showFilters,
+            icon: const Icon(AppIcons.filters),
+            onPressed: () => setState(() => _showFilters = !_showFilters),
+          ),
           IconButton(
             key: const ValueKey('notifications_send_alert_button'),
             tooltip: 'Send custom alert',
@@ -158,17 +165,18 @@ class _NotificationsViewState extends ConsumerState<NotificationsView>
             onPressed: () => unawaited(SendAlertSheet.show(context)),
           ),
         ],
-        bottom: AppSegmentedTabBar(
+        bottom: AppUnderlineTabBar(
           controller: _tabController,
           segments: [
             AppSegment(
               label: 'Alerts',
-              icon: alertsUnavailable ? AppIcons.warning : null,
+              icon: alertsUnavailable ? AppIcons.warning : AppIcons.alert,
               badgeCount: unresolvedAlerts,
-              badgeTone: PillTone.warning,
+              badgeTone: PillTone.alert,
             ),
             AppSegment(
               label: 'Updates',
+              icon: AppIcons.notifications,
               badgeCount: failedUpdates,
               badgeSuffix: 'failed',
               badgeTone: PillTone.warning,
@@ -184,8 +192,12 @@ class _NotificationsViewState extends ConsumerState<NotificationsView>
             AlertsTab(
               onOpenUpdates: _goToUpdates,
               selectedAlertId: widget.selectedAlertId,
+              showFilters: _showFilters,
             ),
-            UpdatesTab(selectedUpdateId: widget.selectedUpdateId),
+            UpdatesTab(
+              selectedUpdateId: widget.selectedUpdateId,
+              showFilters: _showFilters,
+            ),
           ],
         ),
       ),

@@ -1,7 +1,6 @@
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:komodo_go/composition/resources/resource_tag_options_provider.dart';
 import 'package:komodo_go/core/router/app_router.dart';
-import 'package:komodo_go/core/theme/app_tokens.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
 import 'package:komodo_go/core/ui/app_snack_bar.dart';
 import 'package:komodo_go/core/widgets/dialogs/confirm_destructive_dialog.dart';
@@ -37,7 +36,6 @@ final _buildsListConfig = ResourceListConfig<BuildListItem>(
   title: 'Builds',
   resourceName: 'builds',
   icon: AppIcons.builds,
-  markColor: AppTokens.resourceBuilds,
   searchFieldKey: const ValueKey('builds_search'),
   skeletonTitle: 'Build name',
   skeletonSubtitle: 'Repo • Commit • Builder',

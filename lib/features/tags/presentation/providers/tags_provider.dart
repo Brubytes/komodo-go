@@ -3,6 +3,7 @@ import 'package:komodo_go/core/error/failures.dart';
 import 'package:komodo_go/core/error/provider_error.dart';
 import 'package:komodo_go/features/tags/data/models/tag.dart';
 import 'package:komodo_go/features/tags/data/repositories/tag_repository.dart';
+import 'package:material_ui/material_ui.dart' show Color;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'tags_provider.g.dart';
@@ -28,6 +29,13 @@ class Tags extends _$Tags {
     }
   }
 }
+
+/// Tag colors by lowercase name; empty until the tags are loaded.
+@riverpod
+Map<String, Color> tagColors(Ref ref) => {
+  for (final tag in ref.watch(tagsProvider).value ?? const <KomodoTag>[])
+    tag.name.trim().toLowerCase(): tag.color.swatch,
+};
 
 @riverpod
 class TagActions extends _$TagActions {

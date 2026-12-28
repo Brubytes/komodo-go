@@ -32,6 +32,7 @@ import 'package:komodo_go/core/ui/breakpoints.dart';
 import 'package:komodo_go/core/widgets/adaptive_bottom_navigation_bar.dart';
 import 'package:komodo_go/core/widgets/adaptive_navigation_rail.dart';
 import 'package:komodo_go/core/widgets/layout/list_detail_layout.dart';
+import 'package:komodo_go/core/widgets/tag_color_scope.dart';
 import 'package:komodo_go/features/actions/presentation/views/actions_list_view.dart';
 import 'package:komodo_go/features/admin/presentation/views/core_maintenance_view.dart';
 import 'package:komodo_go/features/admin/presentation/views/onboarding_keys_view.dart';
@@ -57,6 +58,7 @@ import 'package:komodo_go/features/settings/presentation/views/credits_view.dart
 import 'package:komodo_go/features/swarms/presentation/views/swarm_detail_view.dart';
 import 'package:komodo_go/features/swarms/presentation/views/swarms_list_view.dart';
 import 'package:komodo_go/features/syncs/presentation/views/syncs_list_view.dart';
+import 'package:komodo_go/features/tags/presentation/providers/tags_provider.dart';
 import 'package:komodo_go/features/tags/presentation/views/tags_view.dart';
 import 'package:komodo_go/features/terminals/data/models/terminal_models.dart';
 import 'package:komodo_go/features/terminals/presentation/views/terminal_session_view.dart';
@@ -739,6 +741,18 @@ class _NotificationsPlaceholder extends ConsumerWidget {
   }
 }
 
+/// Whether [location] is a detail or terminal screen that uses the bottom of
+/// a compact window for its own actions instead of the app navigation.
+bool hidesBottomNavigation(String location) {
+  final segments = Uri.parse(location).pathSegments;
+  return switch (segments) {
+    ['resources', _, 'new', ...] => false,
+    ['resources', _, _, ...] => true,
+    ['containers', _, _, ...] => true,
+    _ => false,
+  };
+}
+
 /// Main shell: bottom navigation on compact windows, a left navigation rail
 /// on wider ones.
 ///
@@ -785,7 +799,7 @@ class _MainShellState extends ConsumerState<MainShell> {
         key: ValueKey('bottom_nav_home'),
         icon: Icon(AppIcons.home),
         activeIcon: Icon(AppIcons.home),
-        label: 'Home',
+        label: 'Dashboard',
       ),
       const AdaptiveNavigationItem(
         key: ValueKey('bottom_nav_resources'),
@@ -814,9 +828,37 @@ class _MainShellState extends ConsumerState<MainShell> {
       ),
     ];
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final width = constraints.maxWidth;
+    return TagColorScope(
+      colors: ref.watch(tagColorsProvider),
+      child: ListenableBuilder(
+        listenable: GoRouter.of(context).routerDelegate,
+        builder: (context, _) => LayoutBuilder(
+          builder: (context, constraints) => _buildLayout(
+            context,
+            constraints.maxWidth,
+            items: items,
+            // Detail screens have their own action bar at the bottom, so the
+            // navigation steps back until the user returns to a list.
+            showBottomBar: !hidesBottomNavigation(
+              GoRouter.of(
+                context,
+              ).routerDelegate.currentConfiguration.last.matchedLocation,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildLayout(
+    BuildContext context,
+    double width, {
+    required List<AdaptiveNavigationItem> items,
+    required bool showBottomBar,
+  }) {
+    final currentIndex = _shell.currentIndex;
+    return Builder(
+      builder: (context) {
         // The system may reserve a vertical bar strip (foldable iPhone inner
         // display). The app root leaves that inset to us: with a rail it is
         // the rail's home, otherwise it is padded here.
@@ -851,6 +893,7 @@ class _MainShellState extends ConsumerState<MainShell> {
         final content = MediaQuery(
           data: media
               .removePadding(
+                removeBottom: !useRail && showBottomBar,
                 removeLeft: railInStrip && !stripOnRight,
                 removeRight: railInStrip && stripOnRight,
               )
@@ -887,7 +930,7 @@ class _MainShellState extends ConsumerState<MainShell> {
                     ],
                   )
                 : content,
-            bottomNavigationBar: useRail
+            bottomNavigationBar: useRail || !showBottomBar
                 ? null
                 : AdaptiveBottomNavigationBar(
                     selectedIndex: currentIndex,

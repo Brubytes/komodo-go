@@ -32,13 +32,20 @@ class RepoCard extends StatelessWidget {
       key: ValueKey('repo_card_${repo.id}'),
       menuKey: ValueKey('repo_card_menu_${repo.id}'),
       title: repo.name,
-      subtitle: repoPath.isEmpty
-          ? 'No repo'
-          : (branch.isEmpty ? repoPath : '$repoPath · $branch'),
+      icon: AppIcons.repos,
+      subtitle: repoPath.isEmpty ? 'No repo' : null,
       status: _status(repo.info.state),
       meta: [
-        if (gitProvider.isNotEmpty)
-          ResourceIconLabel(icon: AppIcons.repos, label: gitProvider),
+        if (repoPath.isNotEmpty)
+          ResourceIconLabel(
+            icon: AppIcons.repos,
+            // The provider only matters when it isn't the usual one.
+            label: gitProvider.isEmpty || gitProvider == 'github.com'
+                ? repoPath
+                : '$gitProvider/$repoPath',
+          ),
+        if (branch.isNotEmpty)
+          ResourceIconLabel(icon: AppIcons.branch, label: branch),
       ],
       pills: [
         if (repo.template) const TextPill(label: 'Template'),
@@ -79,17 +86,31 @@ class RepoCard extends StatelessWidget {
   }
 
   ResourceStatusSpec _status(RepoState state) {
-    final (tone, icon) = switch (state) {
-      RepoState.ok => (PillTone.success, AppIcons.ok),
-      RepoState.failed => (PillTone.alert, AppIcons.error),
+    final icon = switch (state) {
+      RepoState.ok => AppIcons.ok,
+      RepoState.failed => AppIcons.error,
       RepoState.cloning ||
       RepoState.pulling ||
-      RepoState.building => (PillTone.warning, AppIcons.loading),
-      RepoState.unknown => (PillTone.neutral, AppIcons.unknown),
+      RepoState.building => AppIcons.loading,
+      RepoState.unknown => AppIcons.unknown,
     };
-    return ResourceStatusSpec(label: state.displayName, icon: icon, tone: tone);
+    return ResourceStatusSpec(
+      label: state.displayName,
+      icon: icon,
+      tone: repoStateTone(state),
+    );
   }
 }
 
 /// Actions available for a repo.
 enum RepoAction { clone, pull, build, cancelBuild }
+
+/// State color as in the web UI.
+PillTone repoStateTone(RepoState state) => switch (state) {
+  RepoState.ok => PillTone.success,
+  RepoState.cloning ||
+  RepoState.pulling ||
+  RepoState.building => PillTone.warning,
+  RepoState.failed => PillTone.alert,
+  RepoState.unknown => PillTone.unknown,
+};

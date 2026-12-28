@@ -96,7 +96,7 @@ class _TagEditorSheetState extends State<TagEditorSheet> {
           const SizedBox(height: AppSpacing.md),
           InkWell(
             key: const ValueKey('tag_editor_color'),
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(AppTokens.radiusMd),
             onTap: () => _pickColor(context),
             child: InputDecorator(
               decoration: const InputDecoration(

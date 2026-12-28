@@ -24,9 +24,8 @@ void main() {
     Widget layout() => _app(
       HomeDashboardLayout(
         attention: _box('attention'),
-        serverOverview: _box('overview'),
-        alerts: _box('alerts'),
-        opsPulse: _box('ops'),
+        resources: _box('resources'),
+        serverStats: _box('stats'),
       ),
     );
 
@@ -36,7 +35,7 @@ void main() {
 
       expect(find.byKey(const ValueKey('home_column_primary')), findsNothing);
       final order = [
-        for (final k in ['attention', 'overview', 'alerts', 'ops'])
+        for (final k in ['attention', 'resources', 'stats'])
           tester.getTopLeft(find.byKey(ValueKey(k))),
       ];
       for (final p in order) {
@@ -56,14 +55,13 @@ void main() {
       final attention = tester.getTopLeft(
         find.byKey(const ValueKey('attention')),
       );
-      final alerts = tester.getTopLeft(find.byKey(const ValueKey('alerts')));
-      final ops = tester.getTopLeft(find.byKey(const ValueKey('ops')));
-      final overview = tester.getSize(find.byKey(const ValueKey('overview')));
-      expect(attention.dx, alerts.dx);
-      expect(ops.dx, greaterThan(attention.dx + 300));
-      expect(ops.dy, attention.dy);
-      // Stats span the full content width above the columns.
-      expect(overview.width, greaterThan(900));
+      final resources = tester.getTopLeft(
+        find.byKey(const ValueKey('resources')),
+      );
+      final stats = tester.getTopLeft(find.byKey(const ValueKey('stats')));
+      expect(attention.dx, resources.dx);
+      expect(stats.dx, greaterThan(attention.dx + 300));
+      expect(stats.dy, attention.dy);
     });
 
     testWidgets('switches at 720 (iPad portrait yes, mini portrait no)', (
@@ -80,12 +78,10 @@ void main() {
       _setWidth(tester, 1600);
       await tester.pumpWidget(layout());
 
-      final size = tester.getSize(find.byKey(const ValueKey('overview')));
-      expect(size.width, homeDashboardMaxWidth);
-      expect(
-        tester.getTopLeft(find.byKey(const ValueKey('overview'))).dx,
-        (1600 - homeDashboardMaxWidth) / 2,
-      );
+      final attention = tester.getRect(find.byKey(const ValueKey('attention')));
+      final stats = tester.getRect(find.byKey(const ValueKey('stats')));
+      expect(stats.right - attention.left, homeDashboardMaxWidth);
+      expect(attention.left, (1600 - homeDashboardMaxWidth) / 2);
     });
 
     testWidgets('follows the local width, not the window', (tester) async {
@@ -98,9 +94,8 @@ void main() {
                 width: 400,
                 child: HomeDashboardLayout(
                   attention: _box('attention'),
-                  serverOverview: _box('overview'),
-                  alerts: _box('alerts'),
-                  opsPulse: _box('ops'),
+                  resources: _box('resources'),
+                  serverStats: _box('stats'),
                 ),
               ),
             ],
@@ -146,39 +141,33 @@ void main() {
     });
   });
 
-  group('DetailResourceHeader facts', () {
-    Widget header() => _app(
-      SingleChildScrollView(
-        child: DetailResourceHeader(
-          facts: [
-            for (var i = 0; i < 4; i++)
-              DetailFact(icon: AppIcons.server, label: 'Fact $i', value: 'v$i'),
-          ],
+  testWidgets('DetailResourceHeader facts share a line and wrap', (
+    tester,
+  ) async {
+    Future<void> pump(double width) async {
+      _setWidth(tester, width);
+      await tester.pumpWidget(
+        _app(
+          DetailResourceHeader(
+            facts: [
+              for (var i = 0; i < 4; i++)
+                DetailFact(
+                  icon: AppIcons.server,
+                  label: 'Fact $i',
+                  value: 'value-$i',
+                ),
+            ],
+          ),
         ),
-      ),
-    );
+      );
+    }
 
-    testWidgets('single column at 400', (tester) async {
-      _setWidth(tester, 400);
-      await tester.pumpWidget(header());
-      expect(
-        find.byKey(const ValueKey('detail_header_fact_columns')),
-        findsNothing,
-      );
-    });
-
-    testWidgets('two columns at 1000', (tester) async {
-      _setWidth(tester, 1000);
-      await tester.pumpWidget(header());
-      expect(
-        find.byKey(const ValueKey('detail_header_fact_columns')),
-        findsOneWidget,
-      );
-      expect(
-        tester.getTopLeft(find.text('Fact 2')).dy,
-        tester.getTopLeft(find.text('Fact 0')).dy,
-      );
-    });
+    double top(int i) => tester.getTopLeft(find.text('value-$i')).dy;
+    await pump(1000);
+    expect(top(3), top(0));
+    await pump(400);
+    expect(top(1), top(0));
+    expect(top(3), greaterThan(top(0)));
   });
 
   group('DetailTabScrollView', () {

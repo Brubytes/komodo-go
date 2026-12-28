@@ -10,7 +10,7 @@ appId: com.brubytes.komodoGo
     text: "(?s).*Komodo Demo.*"
     optional: true
 - extendedWaitUntil:
-    visible: "Home"
+    visible: "Dashboard"
     timeout: 20000
 - waitForAnimationToEnd
 

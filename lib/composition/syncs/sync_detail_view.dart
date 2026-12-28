@@ -27,6 +27,7 @@ import 'package:komodo_go/features/repos/data/models/repo.dart';
 import 'package:komodo_go/features/repos/presentation/providers/repos_provider.dart';
 import 'package:komodo_go/features/syncs/data/models/sync.dart';
 import 'package:komodo_go/features/syncs/presentation/providers/syncs_provider.dart';
+import 'package:komodo_go/features/syncs/presentation/widgets/sync_card.dart';
 import 'package:komodo_go/shared/resources/models/resource_kind.dart';
 import 'package:komodo_go/shared/resources/models/resource_metadata.dart';
 import 'package:material_ui/material_ui.dart';
@@ -148,6 +149,8 @@ class _SyncDetailViewState extends ConsumerState<SyncDetailView>
 
     final pendingCount = sync == null ? 0 : _pendingChangeCount(sync);
 
+    final status = sync == null ? null : _syncAppBarStatus(sync, listState);
+
     return UnsavedChangesGuard(
       dirty: _dirty,
       onDiscarded: hideDirtySnackBar,
@@ -155,14 +158,51 @@ class _SyncDetailViewState extends ConsumerState<SyncDetailView>
         appBar: MainAppBar(
           title: widget.syncName,
           icon: AppIcons.syncs,
-          markColor: AppTokens.resourceSyncs,
-          markUseGradient: true,
-          centerTitle: true,
-          status: sync == null ? null : _syncAppBarStatus(sync, listState),
+          status: status,
         ),
+        bottomNavigationBar: sync == null
+            ? null
+            : DetailActionBar(
+                primary: DetailActionButton(
+                  label: pendingCount > 0
+                      ? 'Execute sync ($pendingCount)'
+                      : 'Execute sync',
+                  icon: AppIcons.play,
+                  onPressed: () => _confirmAndExecute(sync),
+                ),
+                secondary: [
+                  DetailActionButton(
+                    label: 'Refresh plan',
+                    icon: AppIcons.refresh,
+                    onPressed: () => _previewSync(widget.syncId),
+                  ),
+                ],
+                moreGroups: [
+                  buildResourceManageGroup(
+                    context: context,
+                    ref: ref,
+                    metadata: ResourceMetadata(
+                      kind: ResourceKind.syncs,
+                      id: sync.id,
+                      name: sync.name,
+                      description: sync.description,
+                      template: sync.template,
+                      tags: sync.tags,
+                    ),
+                    onMutated: () {
+                      ref
+                        ..invalidate(syncsProvider)
+                        ..invalidate(
+                          syncDetailProvider(widget.syncId),
+                        );
+                    },
+                  ),
+                ],
+              ),
         body: Stack(
           children: [
             DetailTabScaffold(
+              tone: status?.tone,
               onRefresh: _pullAll,
               headerSlivers: [
                 SliverToBoxAdapter(
@@ -211,45 +251,6 @@ class _SyncDetailViewState extends ConsumerState<SyncDetailView>
                               : const _MessageSurface(
                                   message: 'Sync not found',
                                 ),
-                        ),
-                        const Gap(AppSpacing.md),
-                        DetailActionBar(
-                          primary: DetailActionButton(
-                            label: pendingCount > 0
-                                ? 'Execute sync ($pendingCount)'
-                                : 'Execute sync',
-                            icon: AppIcons.play,
-                            onPressed: sync == null
-                                ? null
-                                : () => _confirmAndExecute(sync),
-                          ),
-                          secondary: DetailActionButton(
-                            label: 'Refresh plan',
-                            icon: AppIcons.refresh,
-                            onPressed: () => _previewSync(widget.syncId),
-                          ),
-                          moreGroups: [
-                            if (sync != null)
-                              buildResourceManageGroup(
-                                context: context,
-                                ref: ref,
-                                metadata: ResourceMetadata(
-                                  kind: ResourceKind.syncs,
-                                  id: sync.id,
-                                  name: sync.name,
-                                  description: sync.description,
-                                  template: sync.template,
-                                  tags: sync.tags,
-                                ),
-                                onMutated: () {
-                                  ref
-                                    ..invalidate(syncsProvider)
-                                    ..invalidate(
-                                      syncDetailProvider(widget.syncId),
-                                    );
-                                },
-                              ),
-                          ],
                         ),
                       ],
                     ),
@@ -320,7 +321,7 @@ class _SyncDetailViewState extends ConsumerState<SyncDetailView>
                 DetailTabSpec(
                   id: 'config',
                   label: 'Config',
-                  icon: AppIcons.bolt,
+                  icon: AppIcons.config,
                   body: DetailTabScrollView.box(
                     scrollKey: PageStorageKey('sync_${widget.syncId}_config'),
                     child: EditorHost<KomodoResourceSync>(
@@ -452,13 +453,6 @@ class _SyncDetailViewState extends ConsumerState<SyncDetailView>
 }
 
 // Header
-PillTone _syncStateTone(ResourceSyncState state) => switch (state) {
-  ResourceSyncState.ok => PillTone.success,
-  ResourceSyncState.failed => PillTone.alert,
-  ResourceSyncState.pending || ResourceSyncState.syncing => PillTone.warning,
-  ResourceSyncState.unknown => PillTone.neutral,
-};
-
 int _pendingChangeCount(KomodoResourceSync sync) =>
     sync.info.resourceUpdates.length +
     sync.info.variableUpdates.length +
@@ -485,12 +479,11 @@ MainAppBarStatus? _syncAppBarStatus(
   ResourceSyncState? listState,
 ) {
   final state = _effectiveSyncState(sync, listState);
-  final synced = sync.info.lastSyncTs > 0
-      ? ' · synced ${formatTimeAgo(sync.info.lastSyncTs)}'
-      : '';
+  final syncedAt = sync.info.lastSyncTs;
   return MainAppBarStatus(
-    label: '${state.displayName}$synced',
-    tone: _syncStateTone(state),
+    label: state.displayName,
+    detail: syncedAt > 0 ? 'Synced ${formatTimeAgo(syncedAt)}' : null,
+    tone: syncStateTone(state),
   );
 }
 
@@ -521,12 +514,18 @@ class _SyncHeader extends StatelessWidget {
           DetailFact(
             icon: AppIcons.repos,
             label: 'Repository',
-            value: branch.isNotEmpty ? '$repoLabel · $branch' : repoLabel,
+            value: repoLabel,
             onTap: onRepoTap,
+          ),
+        if (branch.isNotEmpty)
+          DetailFact(
+            icon: AppIcons.branch,
+            label: 'Branch',
+            value: branch,
           ),
         if (path.isNotEmpty)
           DetailFact(
-            icon: AppIcons.package,
+            icon: AppIcons.folder,
             label: 'Path',
             value: path,
             fullValue: path,
@@ -630,7 +629,7 @@ class _ErrorContent extends StatelessWidget {
       width: double.infinity,
       child: AppCardSurface(
         padding: const EdgeInsets.all(12),
-        radius: 12,
+        radius: AppTokens.radiusMd,
         child: SelectableText(
           error.trim(),
           style: theme.textTheme.bodySmall?.copyWith(fontFamily: 'monospace'),

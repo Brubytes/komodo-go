@@ -79,7 +79,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.widgetWithText(AppBar, 'Stacks'), findsOneWidget);
 
-      await tester.tap(find.text('Home'));
+      await tester.tap(find.text('Dashboard'));
       await tester.pumpAndSettle();
       expect(find.widgetWithText(AppBar, 'Dashboard'), findsOneWidget);
 

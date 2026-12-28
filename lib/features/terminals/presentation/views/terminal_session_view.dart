@@ -406,7 +406,6 @@ class _TerminalSessionViewState extends ConsumerState<TerminalSessionView> {
       appBar: MainAppBar(
         title: widget.title,
         icon: AppIcons.terminal,
-        centerTitle: true,
         status: appBarStatus,
         actions: [
           IconButton(

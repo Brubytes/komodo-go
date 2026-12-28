@@ -599,7 +599,7 @@ class RepoConfigEditorContentState extends State<RepoConfigEditorContent> {
         DetailSubCard(
           key: const ValueKey('repo_hooks_card'),
           title: 'Hooks',
-          icon: AppIcons.bolt,
+          icon: AppIcons.config,
           collapsible: true,
           initiallyExpanded: false,
           summary: _hooksSummary(),

@@ -19,10 +19,13 @@ import 'package:komodo_go/core/widgets/detail/detail_widgets.dart';
 import 'package:komodo_go/core/widgets/dialogs/confirm_destructive_dialog.dart';
 import 'package:komodo_go/core/widgets/filters/tag_filter_sheet.dart';
 import 'package:komodo_go/core/widgets/main_app_bar.dart';
+import 'package:komodo_go/core/widgets/resource_list/resource_card.dart';
 import 'package:komodo_go/core/widgets/segmented/app_segmented_control.dart';
 import 'package:komodo_go/core/widgets/surfaces/app_card_surface.dart';
+import 'package:komodo_go/core/widgets/surfaces/row_group.dart';
 import 'package:komodo_go/features/swarms/data/models/swarm.dart';
 import 'package:komodo_go/features/swarms/presentation/providers/swarms_provider.dart';
+import 'package:komodo_go/features/swarms/presentation/views/swarms_list_view.dart';
 import 'package:komodo_go/shared/resources/models/resource_kind.dart';
 import 'package:komodo_go/shared/resources/models/resource_ref.dart';
 import 'package:komodo_go/shared/resources/providers/resource_name_resolver_provider.dart';
@@ -88,12 +91,7 @@ class _SwarmDetailViewState extends ConsumerState<SwarmDetailView> {
     final state = listItem?.state ?? SwarmState.unknown;
     final appBarStatus = MainAppBarStatus(
       label: state.label,
-      tone: switch (state) {
-        SwarmState.healthy => PillTone.success,
-        SwarmState.unhealthy => PillTone.warning,
-        SwarmState.down => PillTone.alert,
-        SwarmState.unknown => PillTone.neutral,
-      },
+      tone: swarmStateTone(state),
     );
 
     final nodes = nodesAsync.value;
@@ -120,13 +118,46 @@ class _SwarmDetailViewState extends ConsumerState<SwarmDetailView> {
             ? detail!.name
             : widget.swarmName,
         icon: AppIcons.swarms,
-        markColor: AppTokens.resourceSwarms,
-        markUseGradient: true,
-        centerTitle: true,
         status: appBarStatus,
+      ),
+      bottomNavigationBar: DetailActionBar(
+        primary: DetailActionButton(
+          label: 'Refresh',
+          icon: AppIcons.refresh,
+          loading: _pulling,
+          onPressed: () => unawaited(_refreshAll()),
+        ),
+        secondary: [
+          DetailActionButton(
+            label: 'New config',
+            icon: AppIcons.add,
+            loading: busy,
+            onPressed: busy
+                ? null
+                : () => unawaited(
+                    _createConfigOrSecret(isSecret: false),
+                  ),
+          ),
+        ],
+        moreGroups: [
+          DetailActionGroup(
+            label: 'Swarm',
+            items: [
+              DetailActionItem(
+                label: 'New secret',
+                icon: AppIcons.lock,
+                enabled: !busy,
+                onSelected: () => unawaited(
+                  _createConfigOrSecret(isSecret: true),
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
       body: DetailTabScaffold(
         initialTabId: _tabServices,
+        tone: appBarStatus.tone,
         onRefresh: _refreshAll,
         headerSlivers: [
           SliverToBoxAdapter(
@@ -153,56 +184,26 @@ class _SwarmDetailViewState extends ConsumerState<SwarmDetailView> {
                           serverId,
                           ref.watch(_swarmServerNameProvider(serverId)).value,
                         ),
-                    ],
-                    stats: [
-                      DetailStat(
-                        label: 'Nodes',
-                        value: nodes == null ? '—' : '${nodes.length}',
-                      ),
-                      DetailStat(
-                        label: 'Services',
-                        value: services == null ? '—' : '${services.length}',
-                      ),
-                      DetailStat(
-                        label: 'Tasks',
-                        value: tasks == null ? '—' : '${tasks.length}',
-                      ),
+                      if (nodes != null)
+                        DetailFact(
+                          icon: AppIcons.network,
+                          label: 'Nodes',
+                          value: _count(nodes.length, 'node'),
+                        ),
+                      if (services != null)
+                        DetailFact(
+                          icon: AppIcons.containers,
+                          label: 'Services',
+                          value: _count(services.length, 'service'),
+                        ),
+                      if (tasks != null)
+                        DetailFact(
+                          icon: AppIcons.activity,
+                          label: 'Tasks',
+                          value: _count(tasks.length, 'task'),
+                        ),
                     ],
                     tags: displayTags,
-                  ),
-                  const Gap(AppSpacing.md),
-                  DetailActionBar(
-                    primary: DetailActionButton(
-                      label: 'Refresh',
-                      icon: AppIcons.refresh,
-                      loading: _pulling,
-                      onPressed: () => unawaited(_refreshAll()),
-                    ),
-                    secondary: DetailActionButton(
-                      label: 'New config',
-                      icon: AppIcons.add,
-                      loading: busy,
-                      onPressed: busy
-                          ? null
-                          : () => unawaited(
-                              _createConfigOrSecret(isSecret: false),
-                            ),
-                    ),
-                    moreGroups: [
-                      DetailActionGroup(
-                        label: 'Swarm',
-                        items: [
-                          DetailActionItem(
-                            label: 'New secret',
-                            icon: AppIcons.lock,
-                            enabled: !busy,
-                            onSelected: () => unawaited(
-                              _createConfigOrSecret(isSecret: true),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
                   ),
                 ],
               ),
@@ -216,34 +217,30 @@ class _SwarmDetailViewState extends ConsumerState<SwarmDetailView> {
             icon: AppIcons.containers,
             body: DetailTabScrollView.box(
               scrollKey: PageStorageKey('swarm_${widget.swarmId}_services'),
-              child: DetailSurface(
-                child: AsyncContent<List<SwarmServiceItem>>(
-                  value: servicesAsync,
-                  errorTitle: 'Swarm services unavailable',
-                  onRetry: () =>
-                      ref.invalidate(swarmServicesProvider(widget.swarmId)),
-                  showProgress: !_pulling,
-                  skeletonBuilder: (_) => const DetailTabSkeleton(count: 2),
-                  builder: (context, items) {
-                    if (items.isEmpty) {
-                      return const _SwarmEmptyNotice(
-                        icon: AppIcons.containers,
-                        message: 'No Swarm services deployed.',
-                      );
-                    }
-                    return Column(
-                      children: [
-                        for (final service in items) ...[
-                          _ServiceCard(
-                            service: service,
-                            onTap: () => _openServiceSheet(service),
-                          ),
-                          const Gap(AppSpacing.sm),
-                        ],
-                      ],
+              child: AsyncContent<List<SwarmServiceItem>>(
+                value: servicesAsync,
+                errorTitle: 'Swarm services unavailable',
+                onRetry: () =>
+                    ref.invalidate(swarmServicesProvider(widget.swarmId)),
+                showProgress: !_pulling,
+                skeletonBuilder: (_) => const DetailTabSkeleton(count: 2),
+                builder: (context, items) {
+                  if (items.isEmpty) {
+                    return const _SwarmEmptyNotice(
+                      icon: AppIcons.containers,
+                      message: 'No Swarm services deployed.',
                     );
-                  },
-                ),
+                  }
+                  return RowGroup(
+                    children: [
+                      for (final service in items)
+                        _ServiceCard(
+                          service: service,
+                          onTap: () => _openServiceSheet(service),
+                        ),
+                    ],
+                  );
+                },
               ),
             ),
           ),
@@ -253,37 +250,33 @@ class _SwarmDetailViewState extends ConsumerState<SwarmDetailView> {
             icon: AppIcons.server,
             body: DetailTabScrollView.box(
               scrollKey: PageStorageKey('swarm_${widget.swarmId}_nodes'),
-              child: DetailSurface(
-                child: AsyncContent<List<SwarmNodeItem>>(
-                  value: nodesAsync,
-                  errorTitle: 'Swarm nodes unavailable',
-                  onRetry: () =>
-                      ref.invalidate(swarmNodesProvider(widget.swarmId)),
-                  showProgress: !_pulling,
-                  skeletonBuilder: (_) => const DetailTabSkeleton(count: 2),
-                  builder: (context, items) {
-                    if (items.isEmpty) {
-                      return const _SwarmEmptyNotice(
-                        icon: AppIcons.server,
-                        message: 'No Swarm nodes reported.',
-                      );
-                    }
-                    return Column(
-                      children: [
-                        for (final node in items) ...[
-                          _NodeCard(
-                            node: node,
-                            busy: busy,
-                            onChangeAvailability: (avail) => unawaited(
-                              _changeNodeAvailability(node, avail),
-                            ),
-                          ),
-                          const Gap(AppSpacing.sm),
-                        ],
-                      ],
+              child: AsyncContent<List<SwarmNodeItem>>(
+                value: nodesAsync,
+                errorTitle: 'Swarm nodes unavailable',
+                onRetry: () =>
+                    ref.invalidate(swarmNodesProvider(widget.swarmId)),
+                showProgress: !_pulling,
+                skeletonBuilder: (_) => const DetailTabSkeleton(count: 2),
+                builder: (context, items) {
+                  if (items.isEmpty) {
+                    return const _SwarmEmptyNotice(
+                      icon: AppIcons.server,
+                      message: 'No Swarm nodes reported.',
                     );
-                  },
-                ),
+                  }
+                  return RowGroup(
+                    children: [
+                      for (final node in items)
+                        _NodeCard(
+                          node: node,
+                          busy: busy,
+                          onChangeAvailability: (avail) => unawaited(
+                            _changeNodeAvailability(node, avail),
+                          ),
+                        ),
+                    ],
+                  );
+                },
               ),
             ),
           ),
@@ -293,44 +286,40 @@ class _SwarmDetailViewState extends ConsumerState<SwarmDetailView> {
             icon: AppIcons.activity,
             body: DetailTabScrollView.box(
               scrollKey: PageStorageKey('swarm_${widget.swarmId}_tasks'),
-              child: DetailSurface(
-                child: AsyncContent<List<SwarmTaskItem>>(
-                  value: tasksAsync,
-                  errorTitle: 'Swarm tasks unavailable',
-                  onRetry: () =>
-                      ref.invalidate(swarmTasksProvider(widget.swarmId)),
-                  showProgress: !_pulling,
-                  skeletonBuilder: (_) => const DetailTabSkeleton(count: 2),
-                  builder: (context, items) {
-                    if (items.isEmpty) {
-                      return const _SwarmEmptyNotice(
-                        icon: AppIcons.activity,
-                        message: 'No Swarm tasks found.',
-                      );
-                    }
-                    final serviceNames = {
-                      for (final s in services ?? const <SwarmServiceItem>[])
-                        s.id: s.name,
-                    };
-                    final nodeNames = {
-                      for (final n in nodes ?? const <SwarmNodeItem>[])
-                        n.id: n.displayName,
-                    };
-                    return Column(
-                      children: [
-                        for (final task in items) ...[
-                          _TaskCard(
-                            task: task,
-                            serviceName:
-                                serviceNames[task.serviceId] ?? task.serviceId,
-                            nodeName: nodeNames[task.nodeId] ?? task.nodeId,
-                          ),
-                          const Gap(AppSpacing.sm),
-                        ],
-                      ],
+              child: AsyncContent<List<SwarmTaskItem>>(
+                value: tasksAsync,
+                errorTitle: 'Swarm tasks unavailable',
+                onRetry: () =>
+                    ref.invalidate(swarmTasksProvider(widget.swarmId)),
+                showProgress: !_pulling,
+                skeletonBuilder: (_) => const DetailTabSkeleton(count: 2),
+                builder: (context, items) {
+                  if (items.isEmpty) {
+                    return const _SwarmEmptyNotice(
+                      icon: AppIcons.activity,
+                      message: 'No Swarm tasks found.',
                     );
-                  },
-                ),
+                  }
+                  final serviceNames = {
+                    for (final s in services ?? const <SwarmServiceItem>[])
+                      s.id: s.name,
+                  };
+                  final nodeNames = {
+                    for (final n in nodes ?? const <SwarmNodeItem>[])
+                      n.id: n.displayName,
+                  };
+                  return RowGroup(
+                    children: [
+                      for (final task in items)
+                        _TaskCard(
+                          task: task,
+                          serviceName:
+                              serviceNames[task.serviceId] ?? task.serviceId,
+                          nodeName: nodeNames[task.nodeId] ?? task.nodeId,
+                        ),
+                    ],
+                  );
+                },
               ),
             ),
           ),
@@ -378,9 +367,9 @@ class _SwarmDetailViewState extends ConsumerState<SwarmDetailView> {
                               message: 'No Swarm configs created.',
                             );
                           }
-                          return Column(
+                          return RowGroup(
                             children: [
-                              for (final cfg in items) ...[
+                              for (final cfg in items)
                                 _ConfigSecretCard(
                                   icon: AppIcons.code,
                                   name: cfg.name,
@@ -390,8 +379,6 @@ class _SwarmDetailViewState extends ConsumerState<SwarmDetailView> {
                                     _removeConfig(cfg.name),
                                   ),
                                 ),
-                                const Gap(AppSpacing.sm),
-                              ],
                             ],
                           );
                         },
@@ -413,9 +400,9 @@ class _SwarmDetailViewState extends ConsumerState<SwarmDetailView> {
                               message: 'No Swarm secrets created.',
                             );
                           }
-                          return Column(
+                          return RowGroup(
                             children: [
-                              for (final sec in items) ...[
+                              for (final sec in items)
                                 _ConfigSecretCard(
                                   icon: AppIcons.lock,
                                   name: sec.name,
@@ -425,8 +412,6 @@ class _SwarmDetailViewState extends ConsumerState<SwarmDetailView> {
                                     _removeSecret(sec.name),
                                   ),
                                 ),
-                                const Gap(AppSpacing.sm),
-                              ],
                             ],
                           );
                         },
@@ -654,6 +639,9 @@ class _SwarmDetailViewState extends ConsumerState<SwarmDetailView> {
   }
 }
 
+String _count(int count, String noun) =>
+    '$count ${count == 1 ? noun : '${noun}s'}';
+
 class _ServiceCard extends StatelessWidget {
   const _ServiceCard({required this.service, required this.onTap});
 
@@ -661,86 +649,22 @@ class _ServiceCard extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
-    final tone = switch (service.state) {
-      SwarmState.healthy => PillTone.success,
-      SwarmState.unhealthy => PillTone.warning,
-      SwarmState.down => PillTone.alert,
-      SwarmState.unknown => PillTone.neutral,
-    };
-
-    return AppCardSurface(
-      radius: 18,
-      padding: EdgeInsets.zero,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(18),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.md),
-          child: Row(
-            children: [
-              Container(
-                width: 34,
-                height: 34,
-                decoration: BoxDecoration(
-                  color: AppTokens.resourceSwarms.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: const Icon(
-                  AppIcons.containers,
-                  size: 18,
-                  color: AppTokens.resourceSwarms,
-                ),
-              ),
-              const Gap(AppSpacing.sm),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      service.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    const Gap(2),
-                    Text(
-                      service.shortImage,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: textTheme.bodySmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
-                    const Gap(6),
-                    Wrap(
-                      spacing: AppSpacing.xs,
-                      runSpacing: AppSpacing.xs,
-                      children: [
-                        TextPill(label: service.state.label, tone: tone),
-                        ValuePill(
-                          label: 'Replicas',
-                          value:
-                              '${service.runningTasks}/${service.desiredTasks}',
-                        ),
-                        if (service.mode.isNotEmpty)
-                          TextPill(label: service.mode),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              Icon(AppIcons.chevron, size: 18, color: scheme.onSurfaceVariant),
-            ],
-          ),
-        ),
+  Widget build(BuildContext context) => ResourceCard(
+    title: service.name,
+    icon: AppIcons.containers,
+    status: swarmStatusSpec(service.state),
+    meta: [
+      if (service.shortImage.isNotEmpty)
+        ResourceIconLabel(icon: AppIcons.image, label: service.shortImage),
+      ResourceIconLabel(
+        icon: AppIcons.activity,
+        label:
+            '${service.runningTasks}/${service.desiredTasks} replicas'
+            '${service.mode.isEmpty ? '' : ' · ${service.mode}'}',
       ),
-    );
-  }
+    ],
+    onTap: onTap,
+  );
 }
 
 class _NodeCard extends StatelessWidget {
@@ -755,87 +679,37 @@ class _NodeCard extends StatelessWidget {
   final ValueChanged<String> onChangeAvailability;
 
   @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
-
-    return AppCardSurface(
-      radius: 18,
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.md,
-        AppSpacing.sm,
-        AppSpacing.xs,
-        AppSpacing.sm,
+  Widget build(BuildContext context) => ResourceCard(
+    title: node.displayName,
+    icon: AppIcons.server,
+    status: ResourceStatusSpec(
+      label: node.state.isNotEmpty ? node.state : 'unknown',
+      icon: node.isReady ? AppIcons.ok : AppIcons.error,
+      tone: node.isReady ? PillTone.success : PillTone.alert,
+    ),
+    meta: [
+      if (node.managerAddr case final address?)
+        ResourceIconLabel(icon: AppIcons.network, label: address),
+      ResourceIconLabel(
+        icon: AppIcons.swarms,
+        label: [
+          if (node.isManager) 'Manager' else 'Worker',
+          if (node.availability.isNotEmpty) node.availability,
+        ].join(' · '),
       ),
-      child: Row(
-        children: [
-          Container(
-            width: 34,
-            height: 34,
-            decoration: BoxDecoration(
-              color: scheme.primary.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Icon(AppIcons.server, size: 18, color: scheme.primary),
-          ),
-          const Gap(AppSpacing.sm),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  node.displayName,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                if (node.managerAddr != null) ...[
-                  const Gap(2),
-                  Text(
-                    node.managerAddr!,
-                    style: textTheme.bodySmall?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-                const Gap(6),
-                Wrap(
-                  spacing: AppSpacing.xs,
-                  runSpacing: AppSpacing.xs,
-                  children: [
-                    TextPill(
-                      label: node.state.isNotEmpty ? node.state : 'unknown',
-                      tone: node.isReady ? PillTone.success : PillTone.alert,
-                    ),
-                    TextPill(
-                      label: node.isManager ? 'Manager' : 'Worker',
-                      tone: node.isManager
-                          ? PillTone.warning
-                          : PillTone.neutral,
-                    ),
-                    if (node.availability.isNotEmpty)
-                      ValuePill(label: 'Avail', value: node.availability),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          PopupMenuButton<String>(
-            tooltip: 'Change availability',
-            enabled: !busy,
-            onSelected: onChangeAvailability,
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: 'active', child: Text('Set Active')),
-              PopupMenuItem(value: 'pause', child: Text('Set Pause')),
-              PopupMenuItem(value: 'drain', child: Text('Drain node')),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
+    ],
+    trailing: PopupMenuButton<String>(
+      tooltip: 'Change availability',
+      enabled: !busy,
+      iconSize: 18,
+      onSelected: onChangeAvailability,
+      itemBuilder: (_) => const [
+        PopupMenuItem(value: 'active', child: Text('Set Active')),
+        PopupMenuItem(value: 'pause', child: Text('Set Pause')),
+        PopupMenuItem(value: 'drain', child: Text('Drain node')),
+      ],
+    ),
+  );
 }
 
 class _TaskCard extends StatelessWidget {
@@ -851,60 +725,28 @@ class _TaskCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
     final running = task.state.toLowerCase() == 'running';
-
-    return AppCardSurface(
-      radius: 18,
-      padding: const EdgeInsets.all(AppSpacing.md),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  serviceName,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
-              TextPill(
-                label: task.state.isNotEmpty ? task.state : 'unknown',
-                tone: running ? PillTone.success : PillTone.neutral,
-              ),
-            ],
-          ),
-          const Gap(6),
-          Wrap(
-            spacing: AppSpacing.xs,
-            runSpacing: AppSpacing.xs,
-            children: [
-              ValuePill(label: 'Node', value: nodeName),
-              if (task.desiredState.isNotEmpty)
-                ValuePill(label: 'Desired', value: task.desiredState),
-              if (task.shortContainerId.isNotEmpty)
-                ValuePill(label: 'Container', value: task.shortContainerId),
-            ],
-          ),
-          if (task.updatedAt != null) ...[
-            const Gap(4),
-            Text(
-              'ID: ${task.id}',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: textTheme.bodySmall?.copyWith(
-                color: scheme.onSurfaceVariant,
-                fontSize: 11,
-              ),
-            ),
-          ],
-        ],
+    return ResourceCard(
+      title: serviceName,
+      icon: AppIcons.activity,
+      status: ResourceStatusSpec(
+        label: task.state.isNotEmpty ? task.state : 'unknown',
+        icon: running ? AppIcons.ok : AppIcons.pending,
+        tone: running ? PillTone.success : PillTone.neutral,
       ),
+      meta: [
+        ResourceIconLabel(icon: AppIcons.server, label: nodeName),
+        if (task.desiredState.isNotEmpty && task.desiredState != task.state)
+          ResourceIconLabel(
+            icon: AppIcons.syncs,
+            label: 'Desired ${task.desiredState}',
+          ),
+        if (task.shortContainerId.isNotEmpty)
+          ResourceIconLabel(
+            icon: AppIcons.containers,
+            label: task.shortContainerId,
+          ),
+      ],
     );
   }
 }
@@ -927,72 +769,25 @@ class _ConfigSecretCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
-
-    return AppCardSurface(
-      radius: 18,
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.md,
-        AppSpacing.sm,
-        AppSpacing.xs,
-        AppSpacing.sm,
+    return ResourceCard(
+      title: name,
+      icon: icon,
+      status: ResourceStatusSpec(
+        label: inUse ? 'In use' : 'Unused',
+        icon: inUse ? AppIcons.ok : AppIcons.pending,
+        tone: inUse ? PillTone.success : PillTone.neutral,
       ),
-      child: Row(
-        children: [
-          Container(
-            width: 34,
-            height: 34,
-            decoration: BoxDecoration(
-              color: scheme.primary.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Icon(icon, size: 18, color: scheme.primary),
-          ),
-          const Gap(AppSpacing.sm),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const Gap(4),
-                Wrap(
-                  spacing: AppSpacing.xs,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    TextPill(
-                      label: inUse ? 'In use' : 'Unused',
-                      tone: inUse ? PillTone.success : PillTone.neutral,
-                    ),
-                    Text(
-                      subtitle,
-                      style: textTheme.bodySmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          IconButton(
-            tooltip: 'Remove',
-            icon: Icon(
-              AppIcons.delete,
-              size: 18,
-              color: inUse
-                  ? scheme.onSurfaceVariant.withValues(alpha: 0.45)
-                  : scheme.error,
-            ),
-            onPressed: inUse ? null : onDelete,
-          ),
-        ],
+      subtitle: subtitle,
+      trailing: IconButton(
+        tooltip: 'Remove',
+        icon: Icon(
+          AppIcons.delete,
+          size: 18,
+          color: inUse
+              ? scheme.onSurfaceVariant.withValues(alpha: 0.45)
+              : scheme.error,
+        ),
+        onPressed: inUse ? null : onDelete,
       ),
     );
   }
@@ -1036,18 +831,10 @@ class _SwarmServiceSheet extends ConsumerWidget {
             ),
             child: Row(
               children: [
-                Container(
-                  width: 36,
-                  height: 36,
-                  decoration: BoxDecoration(
-                    color: AppTokens.resourceSwarms.withValues(alpha: 0.14),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: const Icon(
-                    AppIcons.containers,
-                    size: 20,
-                    color: AppTokens.resourceSwarms,
-                  ),
+                Icon(
+                  AppIcons.containers,
+                  size: 24,
+                  color: pillToneAccent(scheme, swarmStateTone(service.state)),
                 ),
                 const Gap(AppSpacing.sm),
                 Expanded(
@@ -1146,7 +933,6 @@ class _SwarmServiceSheet extends ConsumerWidget {
                 const Gap(AppSpacing.sm),
                 if (inspectAsync.value != null)
                   AppCardSurface(
-                    radius: 18,
                     padding: const EdgeInsets.symmetric(
                       horizontal: AppSpacing.md,
                     ),

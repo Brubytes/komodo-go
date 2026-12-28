@@ -29,7 +29,6 @@ class CoreMaintenanceView extends ConsumerWidget {
       appBar: const MainAppBar(
         title: 'Core Maintenance',
         icon: AppIcons.maintenance,
-        centerTitle: true,
       ),
       body: RefreshIndicator(
         onRefresh: () async {
@@ -298,7 +297,6 @@ class _MaintenanceActionCard extends StatelessWidget {
     final accent = destructive ? scheme.error : scheme.primary;
 
     return AppCardSurface(
-      radius: 18,
       padding: const EdgeInsets.all(AppSpacing.md),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,

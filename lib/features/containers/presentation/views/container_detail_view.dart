@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:gap/gap.dart';
@@ -23,14 +24,18 @@ import 'package:komodo_go/core/widgets/async/stale_data_banner.dart';
 import 'package:komodo_go/core/widgets/detail/detail_widgets.dart';
 import 'package:komodo_go/core/widgets/dialogs/confirm_destructive_dialog.dart';
 import 'package:komodo_go/core/widgets/empty_error_state.dart';
+import 'package:komodo_go/core/widgets/empty_state_view.dart';
 import 'package:komodo_go/core/widgets/loading/app_skeleton.dart';
 import 'package:komodo_go/core/widgets/main_app_bar.dart';
 import 'package:komodo_go/core/widgets/resource_list/resource_card_support.dart';
+import 'package:komodo_go/core/widgets/resource_list/resource_usage_line.dart';
 import 'package:komodo_go/core/widgets/surfaces/app_card_surface.dart';
+import 'package:komodo_go/core/widgets/surfaces/row_group.dart';
 import 'package:komodo_go/features/containers/data/models/container.dart';
 import 'package:komodo_go/features/containers/data/repositories/container_repository.dart';
 import 'package:komodo_go/features/containers/presentation/providers/container_inspection_provider.dart';
 import 'package:komodo_go/features/containers/presentation/widgets/container_card.dart';
+import 'package:komodo_go/features/containers/presentation/widgets/container_card_parts.dart';
 import 'package:komodo_go/shared/logs/server_log_explorer.dart';
 import 'package:komodo_go/shared/resources/models/resource_kind.dart';
 import 'package:komodo_go/shared/resources/models/resource_ref.dart';
@@ -57,6 +62,7 @@ class ContainerDetailView extends ConsumerStatefulWidget {
 class _ContainerDetailViewState
     extends PollingRouteAwareState<ContainerDetailView> {
   static const _tabLogs = 'logs';
+  static const _tabStats = 'stats';
   static const _tabInspect = 'inspect';
 
   final _tabsKey = GlobalKey<DetailTabScaffoldState>();
@@ -134,8 +140,6 @@ class _ContainerDetailViewState
             padding: const EdgeInsets.only(bottom: AppSpacing.md),
           ),
           _buildHeader(context, item, resourceAsync.value),
-          const Gap(AppSpacing.md),
-          _buildActionBar(context, item),
         ],
       );
     } else if (containerSlice.hasError) {
@@ -153,28 +157,19 @@ class _ContainerDetailViewState
       );
     }
 
+    final status = item == null ? null : _appBarStatus(item.container);
+
     return Scaffold(
       appBar: MainAppBar(
         title: item?.container.name ?? container,
         icon: AppIcons.containers,
-        status: item == null ? null : _appBarStatus(item.container.state),
-        actions: [
-          if (item?.container.state == ContainerState.running)
-            IconButton(
-              tooltip: 'Open container shell',
-              icon: const Icon(AppIcons.terminal),
-              onPressed: () => context.push(
-                AppRoutes.containerTerminal(
-                  serverId,
-                  item?.container.name ?? container,
-                ),
-              ),
-            ),
-        ],
+        status: status,
       ),
+      bottomNavigationBar: item == null ? null : _buildActionBar(item),
       body: DetailTabScaffold(
         key: _tabsKey,
         initialTabId: _tabLogs,
+        tone: status?.tone,
         onTabChanged: (id) => setState(() => _activeTabId = id),
         onRefresh: () async {
           setState(() => _pulling = true);
@@ -211,11 +206,11 @@ class _ContainerDetailViewState
           DetailTabSpec(
             id: _tabLogs,
             collapseHeaderOnSelect: true,
-            label: 'Logs',
-            icon: AppIcons.logs,
+            label: 'Log',
+            icon: AppIcons.log,
             body: DetailTabFillBody(
               child: ServerLogExplorer(
-                title: '${item?.container.name ?? container} · Logs',
+                title: '${item?.container.name ?? container} · Log',
                 key: ValueKey('container_log_explorer_$container'),
                 fillHeight: true,
                 autoRefresh: logsPolling,
@@ -250,9 +245,20 @@ class _ContainerDetailViewState
             ),
           ),
           DetailTabSpec(
+            id: _tabStats,
+            label: 'Stats',
+            icon: AppIcons.stats,
+            body: DetailTabScrollView.box(
+              scrollKey: PageStorageKey('container_${container}_stats'),
+              child: item == null
+                  ? const _NotFound()
+                  : _ContainerStatsPanel(container: item.container),
+            ),
+          ),
+          DetailTabSpec(
             id: _tabInspect,
             label: 'Inspect',
-            icon: AppIcons.eye,
+            icon: AppIcons.search,
             body: DetailTabScrollView.box(
               scrollKey: PageStorageKey('container_${container}_inspect'),
               child: _ContainerInspectionPanel(
@@ -283,18 +289,14 @@ class _ContainerDetailViewState
     return null;
   }
 
-  MainAppBarStatus _appBarStatus(ContainerState state) {
-    final name = state.name;
+  MainAppBarStatus _appBarStatus(ContainerListItem container) {
+    final spec = containerStatusSpec(container);
+    // Docker repeats the state in its status text, e.g. "Up 3 days (healthy)".
+    final detail = container.status?.trim() ?? '';
     return MainAppBarStatus(
-      label: '${name[0].toUpperCase()}${name.substring(1)}',
-      tone: switch (state) {
-        ContainerState.running => PillTone.success,
-        ContainerState.dead => PillTone.alert,
-        ContainerState.restarting ||
-        ContainerState.paused ||
-        ContainerState.removing => PillTone.warning,
-        _ => PillTone.neutral,
-      },
+      label: spec.label,
+      detail: detail.isEmpty ? null : detail,
+      tone: spec.tone,
     );
   }
 
@@ -306,14 +308,6 @@ class _ContainerDetailViewState
     final info = item.container;
     final image = info.image ?? '';
     final stats = info.stats;
-    final ports =
-        info.ports
-            .map((port) => port.publicPort ?? port.privatePort)
-            .where((port) => port > 0)
-            .toSet()
-            .toList()
-          ..sort();
-
     DetailFact? linkedFact;
     if (resource != null) {
       final isStack = resource.type == ContainerResourceType.stack;
@@ -349,116 +343,93 @@ class _ContainerDetailViewState
               ),
             ),
           ),
+        ?linkedFact,
+        if (stats != null && stats.cpuPerc.trim().isNotEmpty)
+          DetailFact(
+            icon: AppIcons.cpu,
+            label: 'CPU',
+            value: stats.cpuPerc.trim(),
+          ),
+        if (stats != null && stats.memUsage.trim().isNotEmpty)
+          DetailFact(
+            icon: AppIcons.memory,
+            label: 'Memory',
+            value: formatDockerUsedMemory(stats.memUsage),
+          ),
         if (image.isNotEmpty)
           DetailFact(
-            icon: AppIcons.package,
+            icon: AppIcons.image,
             label: 'Image',
             value: image,
             fullValue: image,
-          ),
-        ?linkedFact,
-        if (info.networks.isNotEmpty)
-          DetailFact(
-            icon: AppIcons.network,
-            label: 'Networks',
-            value: info.networks.join(', '),
-          ),
-        if (ports.isNotEmpty)
-          DetailFact(
-            icon: AppIcons.plug,
-            label: 'Ports',
-            value: ports.join(', '),
-          ),
-      ],
-      stats: [
-        if (stats != null && stats.cpuPerc.trim().isNotEmpty)
-          DetailStat(
-            label: 'CPU',
-            value: stats.cpuPerc,
-            progress: stats.cpuPercentValue == null
-                ? null
-                : (stats.cpuPercentValue! / 100).clamp(0, 1),
-          ),
-        if (stats != null &&
-            (stats.memUsage.trim().isNotEmpty ||
-                stats.memPerc.trim().isNotEmpty))
-          DetailStat(
-            label: 'Memory',
-            value: stats.memUsage.trim().isNotEmpty
-                ? stats.memUsage
-                : stats.memPerc,
-            progress: stats.memPercentValue == null
-                ? null
-                : (stats.memPercentValue! / 100).clamp(0, 1),
           ),
       ],
     );
   }
 
-  Widget _buildActionBar(BuildContext context, ContainerOverviewItem item) {
+  void _openShell(ContainerOverviewItem item) => unawaited(
+    context.push(
+      AppRoutes.containerTerminal(widget.serverId, item.container.name),
+    ),
+  );
+
+  Widget _buildActionBar(ContainerOverviewItem item) {
     final state = item.container.state;
     final running = state == ContainerState.running;
     final paused = state == ContainerState.paused;
     final restarting = state == ContainerState.restarting;
-    final canStart =
+    final stopped =
         state == ContainerState.exited ||
         state == ContainerState.created ||
         state == ContainerState.dead;
-    final canRestart =
-        running ||
-        paused ||
-        restarting ||
-        state == ContainerState.exited ||
-        state == ContainerState.created;
-    final canStop = running || paused || restarting;
-    final removing = state == ContainerState.removing;
-
-    final ContainerAction? primaryAction;
-    final String primaryLabel;
-    final IconData primaryIcon;
-    if (canStart) {
-      primaryAction = ContainerAction.start;
-      primaryLabel = 'Start';
-      primaryIcon = AppIcons.play;
-    } else if (paused) {
-      primaryAction = ContainerAction.unpause;
-      primaryLabel = 'Resume';
-      primaryIcon = AppIcons.play;
-    } else if (canRestart) {
-      primaryAction = ContainerAction.restart;
-      primaryLabel = 'Restart';
-      primaryIcon = AppIcons.refresh;
-    } else {
-      primaryAction = null;
-      primaryLabel = 'Start';
-      primaryIcon = AppIcons.play;
-    }
 
     VoidCallback call(ContainerAction action) =>
         () => _handleAction(item, action);
 
+    final restart = DetailActionButton(
+      label: 'Restart',
+      icon: AppIcons.restart,
+      onPressed: call(ContainerAction.restart),
+    );
+
     return DetailActionBar(
-      padding: const EdgeInsets.only(bottom: AppSpacing.md),
-      primary: DetailActionButton(
-        label: primaryLabel,
-        icon: primaryIcon,
-        onPressed: primaryAction == null
-            ? null
-            : () => _handleAction(item, primaryAction!),
-      ),
+      primary: paused
+          ? DetailActionButton(
+              label: 'Resume',
+              icon: AppIcons.play,
+              onPressed: call(ContainerAction.unpause),
+            )
+          : running || restarting
+          ? restart
+          : DetailActionButton(
+              label: 'Start',
+              icon: AppIcons.play,
+              onPressed: stopped ? call(ContainerAction.start) : null,
+            ),
+      secondary: [
+        if (running)
+          DetailActionButton(
+            label: 'Exec',
+            icon: AppIcons.terminal,
+            onPressed: () => _openShell(item),
+          ),
+        if (running || paused || restarting)
+          DetailActionButton(
+            label: 'Stop',
+            icon: AppIcons.stop,
+            onPressed: call(ContainerAction.stop),
+          ),
+      ],
       moreGroups: resourceMenuGroups(
         lifecycle: [
-          if (canStart && primaryAction != ContainerAction.start)
-            ResourceMenuItems.start(call(ContainerAction.start)),
-          if (paused && primaryAction != ContainerAction.unpause)
-            ResourceMenuItems.unpause(call(ContainerAction.unpause)),
-          if (running) ResourceMenuItems.pause(call(ContainerAction.pause)),
-          if (canRestart && primaryAction != ContainerAction.restart)
+          if (paused ||
+              state == ContainerState.exited ||
+              state == ContainerState.created)
             ResourceMenuItems.restart(call(ContainerAction.restart)),
-          if (canStop) ResourceMenuItems.stop(call(ContainerAction.stop)),
+          if (running) ResourceMenuItems.pause(call(ContainerAction.pause)),
         ],
         danger: [
-          if (!removing)
+          if (state != ContainerState.removing)
             ResourceMenuItems.destroy(
               call(ContainerAction.remove),
               label: 'Remove',
@@ -569,6 +540,71 @@ _linkedResourceNameProvider = FutureProvider.autoDispose
         return null;
       }
     });
+
+/// Current usage and I/O as Docker reports them, plus networks and ports.
+class _ContainerStatsPanel extends StatelessWidget {
+  const _ContainerStatsPanel({required this.container});
+
+  final ContainerListItem container;
+
+  @override
+  Widget build(BuildContext context) {
+    final stats = container.stats;
+    final cpu = stats?.cpuPercentValue;
+    final memory = stats?.memPercentValue;
+    final ports = container.ports.map(formatContainerPort).toSet().toList();
+    final facts = [
+      ('Network in / out', stats?.netIo ?? ''),
+      ('Disk read / write', stats?.blockIo ?? ''),
+      ('Processes', stats?.pids ?? ''),
+      ('Networks', container.networks.join(', ')),
+      ('Ports', ports.join('\n')),
+    ].where((fact) => fact.$2.trim().isNotEmpty);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (cpu == null && memory == null)
+          const EmptyStateView.inline(
+            icon: AppIcons.activity,
+            title: 'No current stats',
+            message: 'Docker reports usage for running containers only.',
+          )
+        else
+          RowGroup(
+            children: [
+              if (cpu != null)
+                DetailUsageRow(
+                  icon: AppIcons.cpu,
+                  title: 'CPU Usage',
+                  value: stats!.cpuPerc.trim(),
+                  percent: cpu,
+                  tone: usageTone(cpu),
+                ),
+              if (memory != null)
+                DetailUsageRow(
+                  icon: AppIcons.memory,
+                  title: 'Memory Usage',
+                  value: '${memory.toStringAsFixed(1)}%',
+                  percent: memory,
+                  detail: stats!.memUsage.trim(),
+                  tone: usageTone(memory),
+                ),
+            ],
+          ),
+        if (facts.isNotEmpty) ...[
+          const Gap(AppSpacing.md),
+          RowGroup(
+            children: [
+              for (final (label, value) in facts)
+                DetailValueRow(label: label, value: value.trim()),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+}
 
 class _ContainerInspectionPanel extends StatelessWidget {
   const _ContainerInspectionPanel({

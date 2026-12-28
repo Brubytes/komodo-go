@@ -85,7 +85,7 @@ void main() {
         'Pull images',
         'Check for updates',
         'Deploy if changed',
-        'Redeploy',
+        'Deploy',
         'Destroy',
       ]) {
         expect(find.text(label), findsOneWidget, reason: label);
@@ -98,7 +98,7 @@ void main() {
         lessThan(tester.getTopLeft(find.text('Pull images')).dy),
       );
       expect(
-        tester.getTopLeft(find.text('Redeploy')).dy,
+        tester.getTopLeft(find.text('Deploy')).dy,
         lessThan(tester.getTopLeft(find.text('Destroy')).dy),
       );
     });
@@ -141,12 +141,8 @@ void main() {
       );
 
       expect(find.text('Update available'), findsOneWidget);
-      expect(
-        find.byKey(const ValueKey('resource_card_accent')),
-        findsOneWidget,
-      );
-      expect(find.text('org/repo · main'), findsOneWidget);
-      expect(find.text('org/repo'), findsNothing);
+      expect(find.text('RUNNING'), findsOneWidget);
+      expect(find.text('org/repo'), findsOneWidget);
       expect(find.text('a'), findsOneWidget);
       expect(find.text('b'), findsOneWidget);
       expect(find.text('c'), findsNothing);
@@ -165,11 +161,11 @@ void main() {
       );
       expect(
         stackStatusSpec(_stack(state: StackState.restarting)).tone,
-        PillTone.warning,
+        PillTone.alert,
       );
       expect(
         stackStatusSpec(_stack(state: StackState.stopped)).tone,
-        PillTone.neutral,
+        PillTone.alert,
       );
     });
   });
@@ -254,18 +250,11 @@ void main() {
         ),
       );
 
-      expect(find.text('Server One'), findsOneWidget);
-      expect(find.text('nginx:latest'), findsNothing);
-      expect(find.text('↓ 1kB  ↑ 2kB'), findsNothing);
-      expect(find.text('CPU'), findsOneWidget);
-      expect(find.text('1.5%'), findsOneWidget);
-      expect(find.text('MEM'), findsOneWidget);
-      expect(find.textContaining('10MiB/1GiB'), findsOneWidget);
-      await tester.tap(find.byTooltip('Expand details'));
-      await tester.pumpAndSettle();
       expect(find.text('nginx:latest'), findsOneWidget);
-      expect(find.text('↓ 1kB  ↑ 2kB'), findsOneWidget);
-      expect(find.byType(ContainerMetricsGrid), findsOneWidget);
+      expect(find.text('1.5%'), findsOneWidget);
+      expect(find.text('10 MiB'), findsOneWidget);
+      expect(find.text('↓ 1kB  ↑ 2kB'), findsNothing);
+      expect(find.byType(ContainerMetricsGrid), findsNothing);
     });
 
     testWidgets('exited container hides metrics', (tester) async {
@@ -338,10 +327,11 @@ void main() {
       tester.view.physicalSize = const Size(360, 800);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      await tester.pumpWidget(
+      Future<void> pump({required bool detailed}) => tester.pumpWidget(
         _wrap(
-          const ContainerCard(
-            item: ContainerOverviewItem(
+          ContainerCard(
+            detailed: detailed,
+            item: const ContainerOverviewItem(
               serverId: 'srv',
               serverName: 'a-really-long-server-name-for-the-home-lab',
               container: ContainerListItem(
@@ -370,13 +360,14 @@ void main() {
           ),
         ),
       );
+
+      await pump(detailed: false);
       expect(tester.takeException(), isNull);
-      expect(find.text('18765→8765'), findsNothing);
-      await tester.tap(find.byTooltip('Expand details'));
-      await tester.pumpAndSettle();
+      expect(find.textContaining('18765→8765'), findsNothing);
+      await pump(detailed: true);
       expect(tester.takeException(), isNull);
-      expect(find.text('18765→8765'), findsOneWidget);
-      expect(find.text('2222→22'), findsOneWidget);
+      expect(find.textContaining('18765→8765'), findsOneWidget);
+      expect(find.textContaining('+1'), findsOneWidget);
     });
   });
 }

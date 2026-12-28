@@ -255,7 +255,7 @@ class _ProcedureExecutionEditorSheetState
               decoration: const InputDecoration(
                 labelText: 'Execution type',
                 hintText: 'e.g. DeployStack, RunAction, Sleep',
-                prefixIcon: Icon(AppIcons.bolt),
+                prefixIcon: Icon(AppIcons.config),
               ),
             )
           else ...[
@@ -287,7 +287,7 @@ class _ProcedureExecutionEditorSheetState
               value: _executionType,
               decoration: const InputDecoration(
                 labelText: 'Execution',
-                prefixIcon: Icon(AppIcons.bolt),
+                prefixIcon: Icon(AppIcons.config),
               ),
               items: [
                 for (final item in _specsInCategory)

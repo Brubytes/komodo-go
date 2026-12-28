@@ -34,7 +34,6 @@ class OnboardingKeysView extends ConsumerWidget {
       appBar: MainAppBar(
         title: 'Onboarding & Keys',
         icon: AppIcons.key,
-        centerTitle: true,
         actions: [
           IconButton(
             tooltip: 'New onboarding key',
@@ -321,7 +320,6 @@ class _OnboardingKeyCard extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
 
     return AppCardSurface(
-      radius: 18,
       padding: const EdgeInsets.all(AppSpacing.md),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

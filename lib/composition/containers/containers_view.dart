@@ -16,6 +16,7 @@ import 'package:komodo_go/core/widgets/async/action_busy_overlay.dart';
 import 'package:komodo_go/core/widgets/async/pull_refresh_mixin.dart';
 import 'package:komodo_go/core/widgets/async/refresh_helpers.dart';
 import 'package:komodo_go/core/widgets/async/refresh_status_header.dart';
+import 'package:komodo_go/core/widgets/detail/detail_pills.dart';
 import 'package:komodo_go/core/widgets/dialogs/confirm_destructive_dialog.dart';
 import 'package:komodo_go/core/widgets/empty_error_state.dart';
 import 'package:komodo_go/core/widgets/layout/list_detail_layout.dart';
@@ -23,11 +24,13 @@ import 'package:komodo_go/core/widgets/main_app_bar.dart';
 import 'package:komodo_go/core/widgets/menus/komodo_select_menu_field.dart';
 import 'package:komodo_go/core/widgets/resource_list/resource_card_support.dart';
 import 'package:komodo_go/core/widgets/resource_list/resource_view_controls.dart';
+import 'package:komodo_go/core/widgets/surfaces/row_group.dart';
 import 'package:komodo_go/features/containers/data/models/container.dart';
 import 'package:komodo_go/features/containers/presentation/providers/containers_filters_provider.dart';
 import 'package:komodo_go/features/containers/presentation/widgets/container_card.dart';
 import 'package:komodo_go/features/servers/data/models/server.dart';
 import 'package:komodo_go/features/servers/presentation/providers/servers_provider.dart';
+import 'package:komodo_go/features/servers/presentation/widgets/server_card.dart';
 import 'package:komodo_go/shared/docker/container_health.dart';
 import 'package:komodo_go/shared/resources/providers/resource_view_prefs_provider.dart';
 import 'package:komodo_go/shared/resources/resource_sorting.dart';
@@ -199,8 +202,14 @@ class _ContainersViewState extends PollingRouteAwareState<ContainersView>
     final sortState = ref.watch(containersSortProvider);
     const listId = 'containers';
     final prefs = watchResourceViewPrefs(ref, listId);
-    final activeFilterCount =
+    // The server is a scope, not a filter "Clear filters" would drop.
+    final narrowingCount =
         (searchQuery.trim().isEmpty ? 0 : 1) + prefs.activeCount;
+    final activeFilterCount =
+        narrowingCount + (selectedServerId == null ? 0 : 1);
+    final selectedServerName =
+        servers.where((s) => s.id == selectedServerId).firstOrNull?.name ??
+        'Server';
     final derived = _derive(
       containersAsync.value?.items ?? const <ContainerOverviewItem>[],
       serverId: selectedServerId,
@@ -217,6 +226,9 @@ class _ContainersViewState extends PollingRouteAwareState<ContainersView>
       clearResourceViewFilters(ref, listId);
     }
 
+    // By name the servers structure the list; a metric ranks across them.
+    final grouped =
+        sortState.field == ContainersSortField.name && selectedServerId == null;
     final bottomPadding = 16 + MediaQuery.paddingOf(context).bottom;
     final data = containersAsync.value;
     final List<Widget> contentSlivers;
@@ -258,7 +270,7 @@ class _ContainersViewState extends PollingRouteAwareState<ContainersView>
               sliver: SliverToBoxAdapter(
                 child: _EmptyState(
                   key: const ValueKey('containers_empty'),
-                  onClear: activeFilterCount > 0 ? clearAllFilters : null,
+                  onClear: narrowingCount > 0 ? clearAllFilters : null,
                   hasServers: servers.isNotEmpty,
                   partial: errors.isNotEmpty,
                 ),
@@ -268,30 +280,30 @@ class _ContainersViewState extends PollingRouteAwareState<ContainersView>
             SliverPadding(
               key: const ValueKey('containers_data'),
               padding: EdgeInsets.fromLTRB(16, 0, 16, bottomPadding + 12),
-              sliver: SliverList.builder(
-                itemCount: filtered.length,
-                itemBuilder: (context, i) {
-                  final item = filtered[i];
+              sliver: _ContainerSlivers(
+                groups: grouped
+                    ? _groupByServer(filtered)
+                    : [(server: null, items: filtered)],
+                servers: servers,
+                itemBuilder: (context, item, i) {
                   final containerKey = item.container.id ?? item.container.name;
                   final fullId = '${item.serverId}/$containerKey';
-                  return Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: _intro.wrap(
-                      i,
-                      id: fullId,
-                      SelectionHighlight(
-                        selected: widget.selectedId == fullId,
-                        child: ContainerCard(
-                          key: ValueKey(fullId),
-                          detailed: detailed,
-                          item: item,
-                          onTap: () => context.openDetail(
-                            '${AppRoutes.containers}/${item.serverId}/${Uri.encodeComponent(containerKey)}',
-                            extra: item,
-                          ),
-                          onAction: (action) => unawaited(
-                            _handleAction(context, ref, item, action),
-                          ),
+                  return _intro.wrap(
+                    i,
+                    id: fullId,
+                    SelectionHighlight(
+                      selected: widget.selectedId == fullId,
+                      child: ContainerCard(
+                        key: ValueKey(fullId),
+                        detailed: detailed,
+                        showServer: !grouped && selectedServerId == null,
+                        item: item,
+                        onTap: () => context.openDetail(
+                          '${AppRoutes.containers}/${item.serverId}/${Uri.encodeComponent(containerKey)}',
+                          extra: item,
+                        ),
+                        onAction: (action) => unawaited(
+                          _handleAction(context, ref, item, action),
                         ),
                       ),
                     ),
@@ -336,31 +348,6 @@ class _ContainersViewState extends PollingRouteAwareState<ContainersView>
           title: 'Containers',
           icon: AppIcons.containers,
           actions: [
-            IconButton(
-              tooltip: detailed ? 'Show compact list' : 'Show detailed cards',
-              icon: Icon(
-                detailed
-                    ? Icons.view_headline_outlined
-                    : Icons.view_agenda_outlined,
-              ),
-              onPressed: () async {
-                setState(() => _detailedOverride = !detailed);
-                final prefs = await ref.read(sharedPreferencesProvider.future);
-                await prefs.setBool(_detailedKey, !detailed);
-              },
-            ),
-            _SortMenu(
-              sortState: sortState,
-              onFieldChanged: (value) =>
-                  ref
-                          .read(
-                            containersSortProvider.notifier,
-                          )
-                          .field =
-                      value,
-              onToggleDirection: () =>
-                  ref.read(containersSortProvider.notifier).toggleDirection(),
-            ),
             BadgeTheme(
               data: BadgeThemeData(
                 backgroundColor: Theme.of(context)
@@ -389,6 +376,20 @@ class _ContainersViewState extends PollingRouteAwareState<ContainersView>
                 },
               ),
             ),
+            _ViewMenu(
+              detailed: detailed,
+              onDetailedChanged: (value) => unawaited(_setDetailed(value)),
+              sortState: sortState,
+              onFieldChanged: (value) =>
+                  ref
+                          .read(
+                            containersSortProvider.notifier,
+                          )
+                          .field =
+                      value,
+              onToggleDirection: () =>
+                  ref.read(containersSortProvider.notifier).toggleDirection(),
+            ),
           ],
         ),
         body: ShellTabScrollToTop(
@@ -408,68 +409,99 @@ class _ContainersViewState extends PollingRouteAwareState<ContainersView>
                         physics: const AlwaysScrollableScrollPhysics(),
                         slivers: [
                           SliverPadding(
-                            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                            padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
                             sliver: SliverToBoxAdapter(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
-                                  _FiltersRow(
-                                    servers: servers,
-                                    selectedServerId: selectedServerId,
-                                    onServerChanged: (value) =>
-                                        ref
-                                                .read(
-                                                  containersServerFilterProvider
-                                                      .notifier,
-                                                )
-                                                .serverId =
-                                            value,
-                                    stateOptions: stateOptions,
-                                    problemsOnly: prefs.problemsOnly,
-                                    selectedStates: prefs.states,
-                                    onFilterChanged: (value) =>
-                                        _setQuickFilter(value, listId),
-                                  ),
                                   AppSwitcher(
                                     child: _isSearchVisible
                                         ? Padding(
                                             padding: const EdgeInsets.only(
                                               top: 12,
                                             ),
-                                            child: _SearchField(
-                                              focusNode: _searchFocusNode,
-                                              controller: _searchController,
-                                              onChanged: (value) =>
-                                                  ref
-                                                          .read(
-                                                            containersSearchQueryProvider
-                                                                .notifier,
-                                                          )
-                                                          .query =
-                                                      value,
-                                              onClear: () {
-                                                _searchController.clear();
-                                                ref
-                                                        .read(
-                                                          containersSearchQueryProvider
-                                                              .notifier,
-                                                        )
-                                                        .query =
-                                                    '';
-                                              },
+                                            child: Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.stretch,
+                                              children: [
+                                                _SearchField(
+                                                  focusNode: _searchFocusNode,
+                                                  controller: _searchController,
+                                                  onChanged: (value) =>
+                                                      ref
+                                                              .read(
+                                                                containersSearchQueryProvider
+                                                                    .notifier,
+                                                              )
+                                                              .query =
+                                                          value,
+                                                  onClear: () {
+                                                    _searchController.clear();
+                                                    ref
+                                                            .read(
+                                                              containersSearchQueryProvider
+                                                                  .notifier,
+                                                            )
+                                                            .query =
+                                                        '';
+                                                  },
+                                                ),
+                                                const Gap(12),
+                                                _FiltersRow(
+                                                  servers: servers,
+                                                  selectedServerId:
+                                                      selectedServerId,
+                                                  onServerChanged: (value) =>
+                                                      ref
+                                                              .read(
+                                                                containersServerFilterProvider
+                                                                    .notifier,
+                                                              )
+                                                              .serverId =
+                                                          value,
+                                                  stateOptions: stateOptions,
+                                                  problemsOnly:
+                                                      prefs.problemsOnly,
+                                                  selectedStates: prefs.states,
+                                                  onFilterChanged: (value) =>
+                                                      _setQuickFilter(
+                                                        value,
+                                                        listId,
+                                                      ),
+                                                ),
+                                              ],
                                             ),
                                           )
                                         : const SizedBox.shrink(),
                                   ),
-                                  if (prefs.states.isNotEmpty ||
-                                      (!_isSearchVisible &&
-                                          searchQuery.trim().isNotEmpty)) ...[
+                                  if (!_isSearchVisible &&
+                                      activeFilterCount > 0) ...[
                                     const Gap(8),
                                     ResourceActiveFilterChips(
                                       listId: listId,
                                       includeQuickFilters: false,
                                       onClearAll: clearAllFilters,
                                       extraChips: [
+                                        if (selectedServerId != null)
+                                          ActiveFilterChip(
+                                            label: selectedServerName,
+                                            onRemove: () =>
+                                                ref
+                                                        .read(
+                                                          containersServerFilterProvider
+                                                              .notifier,
+                                                        )
+                                                        .serverId =
+                                                    null,
+                                          ),
+                                        if (prefs.problemsOnly)
+                                          ActiveFilterChip(
+                                            label: 'Problems',
+                                            onRemove: () => _setQuickFilter(
+                                              _filterAll,
+                                              listId,
+                                            ),
+                                          ),
                                         for (final state in prefs.states)
                                           ActiveFilterChip(
                                             label: state,
@@ -478,8 +510,7 @@ class _ContainersViewState extends PollingRouteAwareState<ContainersView>
                                               listId,
                                             ),
                                           ),
-                                        if (!_isSearchVisible &&
-                                            searchQuery.trim().isNotEmpty)
+                                        if (searchQuery.trim().isNotEmpty)
                                           ActiveFilterChip(
                                             label:
                                                 'Search: ${searchQuery.trim()}',
@@ -520,6 +551,12 @@ class _ContainersViewState extends PollingRouteAwareState<ContainersView>
         ),
       ),
     );
+  }
+
+  Future<void> _setDetailed(bool value) async {
+    setState(() => _detailedOverride = value);
+    final prefs = await ref.read(sharedPreferencesProvider.future);
+    await prefs.setBool(_detailedKey, value);
   }
 
   void _setQuickFilter(String value, String listId) {
@@ -707,7 +744,7 @@ class _SearchField extends StatelessWidget {
       textInputAction: TextInputAction.search,
       decoration: InputDecoration(
         labelText: 'Search',
-        prefixIcon: const Icon(Icons.search),
+        prefixIcon: const Icon(AppIcons.search),
         suffixIcon: controller.text.trim().isEmpty
             ? null
             : IconButton(
@@ -720,13 +757,18 @@ class _SearchField extends StatelessWidget {
   }
 }
 
-class _SortMenu extends StatelessWidget {
-  const _SortMenu({
+/// Layout and order of the list behind one button.
+class _ViewMenu extends StatelessWidget {
+  const _ViewMenu({
+    required this.detailed,
+    required this.onDetailedChanged,
     required this.sortState,
     required this.onFieldChanged,
     required this.onToggleDirection,
   });
 
+  final bool detailed;
+  final ValueChanged<bool> onDetailedChanged;
   final ContainersSortState sortState;
   final ValueChanged<ContainersSortField> onFieldChanged;
   final VoidCallback onToggleDirection;
@@ -741,35 +783,120 @@ class _SortMenu extends StatelessWidget {
       ContainersSortField.blockIo: 'Drive I/O',
       ContainersSortField.pids: 'PIDs',
     };
-    final direction = sortState.descending ? 'Descending' : 'Ascending';
-    return PopupMenuButton<ContainersSortField>(
-      key: const ValueKey('containers_sort_field'),
-      tooltip: 'Sort by ${labels[sortState.field]} · $direction',
-      icon: const Icon(Icons.sort),
-      onSelected: onFieldChanged,
+    final scheme = Theme.of(context).colorScheme;
+
+    PopupMenuEntry<VoidCallback> heading(String text) => PopupMenuItem(
+      enabled: false,
+      height: 32,
+      child: Text(
+        text,
+        style: Theme.of(context).textTheme.labelMedium?.copyWith(
+          color: scheme.onSurfaceVariant,
+        ),
+      ),
+    );
+
+    return PopupMenuButton<VoidCallback>(
+      key: const ValueKey('containers_view_menu'),
+      tooltip: 'View and sort',
+      icon: const Icon(AppIcons.filters),
+      onSelected: (apply) => apply(),
       itemBuilder: (_) => [
+        heading('View'),
+        CheckedPopupMenuItem(
+          value: () => onDetailedChanged(false),
+          checked: !detailed,
+          child: const Text('Compact'),
+        ),
+        CheckedPopupMenuItem(
+          value: () => onDetailedChanged(true),
+          checked: detailed,
+          child: const Text('Detailed'),
+        ),
+        const PopupMenuDivider(),
+        heading('Sort by'),
         for (final entry in labels.entries)
           CheckedPopupMenuItem(
-            value: entry.key,
+            value: () => onFieldChanged(entry.key),
             checked: entry.key == sortState.field,
             child: Text(entry.value),
           ),
         const PopupMenuDivider(),
-        PopupMenuItem(
+        CheckedPopupMenuItem(
           key: const ValueKey('containers_sort_direction'),
-          onTap: onToggleDirection,
-          child: Row(
-            children: [
-              Icon(
-                sortState.descending
-                    ? Icons.arrow_upward_rounded
-                    : Icons.arrow_downward_rounded,
-              ),
-              const Gap(8),
-              Text(sortState.descending ? 'Sort ascending' : 'Sort descending'),
-            ],
-          ),
+          value: onToggleDirection,
+          checked: sortState.descending,
+          child: const Text('Descending'),
         ),
+      ],
+    );
+  }
+}
+
+typedef _ContainerGroup = ({
+  ({String id, String name})? server,
+  List<ContainerOverviewItem> items,
+});
+
+/// Splits [items] by server, servers by name, keeping the order within.
+List<_ContainerGroup> _groupByServer(List<ContainerOverviewItem> items) {
+  final groups = <String, _ContainerGroup>{};
+  for (final item in items) {
+    groups
+        .putIfAbsent(
+          item.serverId,
+          () => (
+            server: (id: item.serverId, name: item.serverName),
+            items: <ContainerOverviewItem>[],
+          ),
+        )
+        .items
+        .add(item);
+  }
+  return groups.values.toList()..sort(
+    (a, b) => a.server!.name.toLowerCase().compareTo(
+      b.server!.name.toLowerCase(),
+    ),
+  );
+}
+
+class _ContainerSlivers extends StatelessWidget {
+  const _ContainerSlivers({
+    required this.groups,
+    required this.servers,
+    required this.itemBuilder,
+  });
+
+  final List<_ContainerGroup> groups;
+  final List<Server> servers;
+  final Widget Function(BuildContext, ContainerOverviewItem, int index)
+  itemBuilder;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return SliverMainAxisGroup(
+      slivers: [
+        for (final (g, group) in groups.indexed) ...[
+          if (group.server case final server?)
+            SliverToBoxAdapter(
+              key: ValueKey('containers_group_${server.id}'),
+              child: GroupHeader(
+                title: server.name,
+                icon: AppIcons.server,
+                iconColor: switch (serverToneOf(servers, server.id)) {
+                  final tone? => pillToneAccent(scheme, tone),
+                  null => null,
+                },
+                padding: EdgeInsets.fromLTRB(4, g == 0 ? 0 : 20, 0, 10),
+              ),
+            ),
+          SliverRowGroup(
+            itemCount: group.items.length,
+            itemBuilder: (context, i) =>
+                itemBuilder(context, group.items[i], i),
+          ),
+        ],
       ],
     );
   }

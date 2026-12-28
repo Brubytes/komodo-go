@@ -10,12 +10,12 @@ void main() {
   test('container states map to consistent pill tones', () {
     for (final (state, status, label, tone) in [
       (ContainerState.running, null, 'Running', PillTone.success),
-      (ContainerState.exited, 'Exited (0) 2h ago', 'Exited', PillTone.neutral),
+      (ContainerState.exited, 'Exited (0) 2h ago', 'Exited', PillTone.alert),
       (ContainerState.exited, 'Exited (1) 2h ago', 'Exited', PillTone.alert),
       (ContainerState.dead, null, 'Dead', PillTone.alert),
-      (ContainerState.restarting, null, 'Restarting', PillTone.warning),
-      (ContainerState.removing, null, 'Removing', PillTone.warning),
-      (ContainerState.unknown, null, 'Unknown', PillTone.neutral),
+      (ContainerState.restarting, null, 'Restarting', PillTone.alert),
+      (ContainerState.removing, null, 'Removing', PillTone.alert),
+      (ContainerState.unknown, null, 'Unknown', PillTone.unknown),
     ]) {
       final spec = containerStatusSpec(
         ContainerListItem(name: 'web', state: state, status: status),

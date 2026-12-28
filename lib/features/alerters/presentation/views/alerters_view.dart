@@ -53,7 +53,6 @@ class _AlertersViewState extends ConsumerState<AlertersView> {
         appBar: MainAppBar(
           title: 'Alerters',
           icon: AppIcons.notifications,
-          centerTitle: true,
           actions: [
             IconButton(
               key: const ValueKey('alerters_create_button'),
@@ -149,7 +148,9 @@ class _AlerterTile extends ConsumerWidget {
                               height: 32,
                               decoration: BoxDecoration(
                                 color: scheme.secondary.withValues(alpha: 0.14),
-                                borderRadius: BorderRadius.circular(12),
+                                borderRadius: BorderRadius.circular(
+                                  AppTokens.radiusMd,
+                                ),
                               ),
                               child: Icon(
                                 AppIcons.notifications,
