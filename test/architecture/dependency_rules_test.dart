@@ -42,7 +42,7 @@ const _compositionAllowList = {
   'lib/composition/settings/add_connection_sheet.dart',
   'lib/composition/settings/connections_view.dart',
   'lib/composition/settings/settings_view.dart',
-  'lib/composition/settings/settings_summary_tiles.dart',
+  'lib/composition/settings/settings_summaries.dart',
   'lib/composition/settings/auto_update_review_view.dart',
   'lib/composition/stacks/stack_config_editor.dart',
   'lib/composition/stacks/stack_detail_view.dart',

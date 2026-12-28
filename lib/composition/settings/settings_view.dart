@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:komodo_go/composition/settings/settings_summary_tiles.dart';
+import 'package:komodo_go/composition/settings/settings_summaries.dart';
 import 'package:komodo_go/core/platform/app_version.dart';
 import 'package:komodo_go/core/providers/dio_provider.dart';
 import 'package:komodo_go/core/providers/theme_provider.dart';
@@ -46,6 +46,7 @@ class SettingsView extends ConsumerWidget {
         .watch(appReviewServiceProvider)
         .isSupportedPlatform;
     final updates = _pendingUpdates(ref);
+    final summaries = SettingsSummaries.watch(ref);
     final connectionName = connection?.name.trim() ?? '';
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
@@ -59,7 +60,7 @@ class SettingsView extends ConsumerWidget {
       body: ShellTabScrollToTop(
         branchIndex: 4,
         child: RefreshIndicator(
-          onRefresh: () => refreshSettingsSummary(ref),
+          onRefresh: () => SettingsSummaries.refresh(ref),
           child: ListView(
             physics: const AlwaysScrollableScrollPhysics(),
             padding: EdgeInsets.fromLTRB(
@@ -163,8 +164,6 @@ class SettingsView extends ConsumerWidget {
               ),
               const Gap(AppSpacing.xl),
               const GroupHeader(title: 'Komodo'),
-              SettingsSummaryGrid(activeRoute: activeRoute),
-              const Gap(10),
               RowGroup(
                 children: [
                   _SettingsRow(
@@ -183,6 +182,67 @@ class SettingsView extends ConsumerWidget {
                     showChevron: true,
                     selected: activeRoute == AppRoutes.autoUpdateReview,
                     onTap: () => context.openDetail(AppRoutes.autoUpdateReview),
+                  ),
+                  _SettingsRow(
+                    key: const ValueKey('settings_komodo_komodoVariables'),
+                    icon: AppIcons.key,
+                    title: 'Variables',
+                    lines: [
+                      summaries.variables ?? 'View and edit global variables',
+                    ],
+                    showChevron: true,
+                    selected: activeRoute == AppRoutes.komodoVariables,
+                    onTap: () => context.openDetail(AppRoutes.komodoVariables),
+                  ),
+                  _SettingsRow(
+                    key: const ValueKey('settings_komodo_komodoTags'),
+                    icon: AppIcons.tag,
+                    title: 'Tags',
+                    lines: [summaries.tags ?? 'View and edit tags'],
+                    showChevron: true,
+                    selected: activeRoute == AppRoutes.komodoTags,
+                    onTap: () => context.openDetail(AppRoutes.komodoTags),
+                  ),
+                  _SettingsRow(
+                    key: const ValueKey('settings_komodo_komodoProviders'),
+                    icon: AppIcons.repos,
+                    title: 'Providers',
+                    lines: [
+                      summaries.providers ?? 'Manage git and registry accounts',
+                    ],
+                    showChevron: true,
+                    selected: activeRoute == AppRoutes.komodoProviders,
+                    onTap: () => context.openDetail(AppRoutes.komodoProviders),
+                  ),
+                  _SettingsRow(
+                    key: const ValueKey('settings_komodo_komodoBuilders'),
+                    icon: AppIcons.factory,
+                    title: 'Builders',
+                    lines: [summaries.builders ?? 'View and manage builders'],
+                    showChevron: true,
+                    selected: activeRoute == AppRoutes.komodoBuilders,
+                    onTap: () => context.openDetail(AppRoutes.komodoBuilders),
+                  ),
+                  _SettingsRow(
+                    key: const ValueKey('settings_komodo_komodoAlerters'),
+                    icon: AppIcons.notifications,
+                    title: 'Alerters',
+                    lines: [summaries.alerters ?? 'View and manage alerters'],
+                    showChevron: true,
+                    selected: activeRoute == AppRoutes.komodoAlerters,
+                    onTap: () => context.openDetail(AppRoutes.komodoAlerters),
+                  ),
+                  _SettingsRow(
+                    key: const ValueKey('settings_komodo_komodoUsers'),
+                    icon: AppIcons.users,
+                    title: 'Users & Groups',
+                    lines: [
+                      summaries.users ??
+                          'Manage accounts, permissions, and service API keys',
+                    ],
+                    showChevron: true,
+                    selected: activeRoute == AppRoutes.komodoUsers,
+                    onTap: () => context.openDetail(AppRoutes.komodoUsers),
                   ),
                   _SettingsRow(
                     key: const ValueKey('settings_komodo_komodoOnboardingKeys'),
@@ -379,7 +439,7 @@ class _SettingsRow extends StatelessWidget {
   /// Something to act on, replaces the description.
   final String? note;
 
-  /// Defaults to the brand color, like the tiles above.
+  /// Defaults to the brand color.
   final Color? iconColor;
   final bool showChevron;
   final bool selected;

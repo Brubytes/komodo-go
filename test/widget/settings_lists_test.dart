@@ -17,7 +17,6 @@ import 'package:komodo_go/core/widgets/detail/detail_pills.dart';
 import 'package:komodo_go/core/widgets/layout/list_detail_layout.dart';
 import 'package:komodo_go/core/widgets/resource_list/resource_card.dart';
 import 'package:komodo_go/core/widgets/surfaces/row_group.dart';
-import 'package:komodo_go/core/widgets/surfaces/summary_tile.dart';
 import 'package:komodo_go/features/admin/data/models/admin_models.dart';
 import 'package:komodo_go/features/admin/data/repositories/admin_repository.dart';
 import 'package:komodo_go/features/admin/presentation/providers/admin_provider.dart';
@@ -282,7 +281,6 @@ void main() {
     );
     expect(find.byType(GroupHeader), findsNWidgets(5));
     expect(find.byType(RowGroup), findsNWidgets(5));
-    expect(find.byType(SummaryTile), findsNWidgets(6));
 
     final selected = tester
         .widgetList<SelectionHighlight>(find.byType(SelectionHighlight))
@@ -300,42 +298,23 @@ void main() {
     );
   });
 
-  testWidgets('settings tiles summarize what is set up', (tester) async {
-    await pump(tester, const SettingsView(), width: 402);
-    List<String?> texts(String tile) => tester
-        .widgetList<Text>(
-          find.descendant(
-            of: find.byKey(ValueKey('settings_komodo_$tile')),
-            matching: find.byType(Text),
-          ),
-        )
-        .map((text) => text.data)
-        .toList();
-
-    expect(texts('komodoVariables'), [
-      'Variables',
-      '1',
-      'Plain',
-      '1',
-      'Secret',
-    ]);
-    expect(texts('komodoTags'), ['Tags', 'media', 'infra']);
-    expect(texts('komodoProviders'), [
-      'Providers',
-      '1',
-      'Git',
-      '1',
-      'Registry',
-    ]);
-    expect(texts('komodoBuilders'), ['Builders', '1', 'Server', '1', 'Aws']);
-    expect(
-      texts('komodoAlerters'),
-      ['Alerters', '1', 'Enabled', '1', 'Disabled'],
-    );
-    expect(texts('komodoUsers'), ['Users', '1', 'Admin', '1', 'Service']);
+  testWidgets('settings rows say how much is set up', (tester) async {
+    await pump(tester, const SettingsView());
+    for (final text in [
+      '1 plain, 1 secret',
+      '2 tags',
+      '1 git, 1 registry',
+      '2 builders',
+      '1 enabled, 1 disabled',
+      '2 users, 1 group',
+    ]) {
+      expect(find.text(text), findsOneWidget);
+    }
   });
 
-  testWidgets('a settings tile without admin rights says so', (tester) async {
+  testWidgets('a settings row that cannot be counted keeps its description', (
+    tester,
+  ) async {
     await pump(
       tester,
       const SettingsView(),
@@ -343,8 +322,10 @@ void main() {
         Failure.server(statusCode: 403, message: 'admin only'),
       ),
     );
-    expect(find.text('Admins only'), findsOneWidget);
-    expect(find.text('Could not load'), findsNothing);
+    expect(
+      find.text('Manage accounts, permissions, and service API keys'),
+      findsOneWidget,
+    );
   });
 
   for (final (name, tooltip) in [
