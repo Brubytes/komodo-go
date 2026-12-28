@@ -118,20 +118,25 @@ class HomeAttentionItem {
 
 @immutable
 class HomeAttentionSnapshot {
-  const HomeAttentionSnapshot(this.items);
+  const HomeAttentionSnapshot(this.items, {this.incomplete = false});
 
   /// Sorted: critical first, then newest first.
   final List<HomeAttentionItem> items;
+
+  /// Alerts or updates could not be loaded, so an empty list proves nothing.
+  final bool incomplete;
 
   bool get isClear => items.isEmpty;
   int get total => items.length;
 
   @override
   bool operator ==(Object other) =>
-      other is HomeAttentionSnapshot && listEquals(other.items, items);
+      other is HomeAttentionSnapshot &&
+      other.incomplete == incomplete &&
+      listEquals(other.items, items);
 
   @override
-  int get hashCode => Object.hashAll(items);
+  int get hashCode => Object.hash(incomplete, Object.hashAll(items));
 }
 
 /// How long a failed update stays relevant on the home screen.
@@ -458,20 +463,29 @@ final homeAttentionProvider = Provider<AsyncValue<HomeAttentionSnapshot>>((
     }
   }
 
+  final snapshot = buildHomeAttention(
+    now: DateTime.now(),
+    servers: servers.value ?? const [],
+    stacks: stacks.value ?? const [],
+    deployments: deployments.value ?? const [],
+    builds: builds.value ?? const [],
+    repos: repos.value ?? const [],
+    procedures: procedures.value ?? const [],
+    actions: actions.value ?? const [],
+    syncs: syncs.value ?? const [],
+    alerts: alerts.value?.items ?? const [],
+    updates: updates.value?.items ?? const [],
+    dismissedUpdateIds: dismissed,
+  );
+  // Don't claim there is nothing before alerts and updates have answered.
+  if (snapshot.isClear &&
+      [alerts, updates].any((s) => !s.hasValue && !s.hasError)) {
+    return const AsyncValue.loading();
+  }
   return AsyncValue.data(
-    buildHomeAttention(
-      now: DateTime.now(),
-      servers: servers.value ?? const [],
-      stacks: stacks.value ?? const [],
-      deployments: deployments.value ?? const [],
-      builds: builds.value ?? const [],
-      repos: repos.value ?? const [],
-      procedures: procedures.value ?? const [],
-      actions: actions.value ?? const [],
-      syncs: syncs.value ?? const [],
-      alerts: alerts.value?.items ?? const [],
-      updates: updates.value?.items ?? const [],
-      dismissedUpdateIds: dismissed,
+    HomeAttentionSnapshot(
+      snapshot.items,
+      incomplete: !alerts.hasValue || !updates.hasValue,
     ),
   );
 });

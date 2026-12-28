@@ -42,7 +42,9 @@ class _HomeAttentionCardState extends ConsumerState<HomeAttentionCard> {
       skeletonHeight: 120,
       error: (e) => HomeErrorTile(message: e.toString()),
       data: (snapshot) {
-        if (snapshot.isClear) return const _AllClearRow();
+        if (snapshot.isClear) {
+          return _ClearRow(incomplete: snapshot.incomplete);
+        }
 
         final items = snapshot.items;
         final visible = _expanded
@@ -80,8 +82,10 @@ class _HomeAttentionCardState extends ConsumerState<HomeAttentionCard> {
   }
 }
 
-class _AllClearRow extends StatelessWidget {
-  const _AllClearRow();
+class _ClearRow extends StatelessWidget {
+  const _ClearRow({required this.incomplete});
+
+  final bool incomplete;
 
   @override
   Widget build(BuildContext context) {
@@ -93,12 +97,20 @@ class _AllClearRow extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         child: Row(
           children: [
-            Icon(AppIcons.ok, size: 22, color: scheme.statusSuccess),
+            Icon(
+              incomplete ? AppIcons.unknown : AppIcons.ok,
+              size: 22,
+              color: incomplete
+                  ? scheme.onSurfaceVariant
+                  : scheme.statusSuccess,
+            ),
             const Gap(10),
             Expanded(
               // Not "All clear": stopped resources stay red in the tiles.
               child: Text(
-                'No open alerts or failures',
+                incomplete
+                    ? 'Could not check alerts and updates'
+                    : 'No open alerts or failures',
                 style: textTheme.titleSmall?.copyWith(
                   fontWeight: FontWeight.w600,
                 ),

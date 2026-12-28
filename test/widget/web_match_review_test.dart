@@ -76,6 +76,11 @@ Widget _app(Widget child) => MaterialApp(
   home: Scaffold(body: child),
 );
 
+class _FailingAlerts extends Alerts {
+  @override
+  Future<AlertsState> build() async => throw Exception('offline');
+}
+
 void main() {
   test('usageTone needs both thresholds to replace the defaults', () {
     expect(usageTone(92), PillTone.alert);
@@ -175,6 +180,19 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('No open alerts or failures'), findsOneWidget);
     expect(find.text('All clear'), findsNothing);
+  });
+
+  testWidgets('failed alerts do not look like no alerts', (tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        retry: (_, _) => null,
+        overrides: [alertsProvider.overrideWith(_FailingAlerts.new)],
+        child: _app(const HomeAttentionCard()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Could not check alerts and updates'), findsOneWidget);
+    expect(find.text('No open alerts or failures'), findsNothing);
   });
 
   group('resource tiles', () {
