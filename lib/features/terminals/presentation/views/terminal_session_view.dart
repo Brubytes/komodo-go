@@ -76,6 +76,13 @@ class _TerminalSessionViewState extends ConsumerState<TerminalSessionView> {
   /// in-flight connects can be detected and closed.
   var _connectGeneration = 0;
 
+  /// Longer in the background and the system has likely cut the socket, even
+  /// if that was not reported yet.
+  static const _maxBackgroundTime = Duration(seconds: 5);
+
+  late final AppLifecycleListener _lifecycleListener;
+  DateTime? _hiddenAt;
+
   bool _isStale(int generation) =>
       _disposed || !mounted || generation != _connectGeneration;
 
@@ -129,7 +136,29 @@ class _TerminalSessionViewState extends ConsumerState<TerminalSessionView> {
       };
     _controller = TerminalController();
     _terminalFocusNode = FocusNode()..addListener(_handleTerminalFocus);
+    _lifecycleListener = AppLifecycleListener(
+      onHide: () {
+        // A session that ended before stays ended.
+        if (_status == _ConnectionState.connected) _hiddenAt = DateTime.now();
+      },
+      onResume: _handleResume,
+    );
     unawaited(_bootstrapSession());
+  }
+
+  /// Reattaches to the session that was open when the app was left.
+  void _handleResume() {
+    final hiddenAt = _hiddenAt;
+    _hiddenAt = null;
+    if (hiddenAt == null) return;
+    final isDemo =
+        ref.read(activeConnectionProvider)?.connectionId == demoConnectionId;
+    if (isDemo) return;
+    final dropped = _status != _ConnectionState.connected;
+    final away = DateTime.now().difference(hiddenAt);
+    if (dropped || away >= _maxBackgroundTime) {
+      unawaited(_connectActiveSession());
+    }
   }
 
   void _handleTerminalFocus() {
@@ -151,6 +180,7 @@ class _TerminalSessionViewState extends ConsumerState<TerminalSessionView> {
   @override
   void dispose() {
     _disposed = true;
+    _lifecycleListener.dispose();
     _outputFlushTimer?.cancel();
     _outputFlushTimer = null;
     _pendingOutput.clear();
@@ -254,6 +284,7 @@ class _TerminalSessionViewState extends ConsumerState<TerminalSessionView> {
 
       _connection = conn;
       _lastSentSize = null;
+      _resetScreen();
       _outputSub = conn.output.listen(
         _enqueueOutput,
         onError: (Object err) {
@@ -285,6 +316,19 @@ class _TerminalSessionViewState extends ConsumerState<TerminalSessionView> {
         _errorMessage = error.toString();
       });
     }
+  }
+
+  /// The server replays a session's history on connect, so whatever is on
+  /// screen would appear twice. Also leaves modes a full-screen program set.
+  void _resetScreen() {
+    _terminal
+      ..write(
+        '\x1b[?1049l\x1b[?1l\x1b[?2004l'
+        '\x1b[?1000l\x1b[?1002l\x1b[?1003l'
+        '\x1b>\x1b[r\x1b[?25h\x1b[0m',
+      )
+      ..buffer.clear()
+      ..setCursor(0, 0);
   }
 
   Future<void> _disconnect() async {
@@ -339,7 +383,6 @@ class _TerminalSessionViewState extends ConsumerState<TerminalSessionView> {
 
     _activeTerminalName = created.name;
     _activeShell = result.shell;
-    _terminal.buffer.clear();
     await _connectActiveSession();
   }
 
@@ -365,14 +408,34 @@ class _TerminalSessionViewState extends ConsumerState<TerminalSessionView> {
         tone: AppSnackBarTone.success,
       );
       setState(() => _status = _ConnectionState.disconnected);
+      return;
     }
+    final error = ref.read(terminalActionsProvider).asError?.error;
+    AppSnackBar.show(
+      context,
+      error != null
+          ? 'Failed to delete session: $error'
+          : 'Failed to delete session',
+      tone: AppSnackBarTone.error,
+    );
+    // The session still exists, so attach to it again.
+    await _connectActiveSession();
+  }
+
+  /// Sends a cursor key in the form the running program asked for: vim, less
+  /// and others switch on application cursor keys.
+  void _sendArrow(String letter) {
+    final prefix = _terminal.cursorKeysMode ? '\x1bO' : '\x1b[';
+    _connection?.sendInput('$prefix$letter');
   }
 
   Future<void> _pasteFromClipboard() async {
     final data = await Clipboard.getData(Clipboard.kTextPlain);
     final text = data?.text;
     if (text == null || text.isEmpty) return;
-    _connection?.sendInput(text);
+    // Honors bracketed paste, so the shell does not run pasted lines one by
+    // one.
+    _terminal.paste(text);
   }
 
   @override
@@ -514,6 +577,7 @@ class _TerminalSessionViewState extends ConsumerState<TerminalSessionView> {
             keyboardVisible: _keyboardFocused,
             onToggleKeyboard: _toggleKeyboard,
             onKey: (sequence) => _connection?.sendInput(sequence),
+            onArrow: _sendArrow,
             onPaste: () => unawaited(_pasteFromClipboard()),
             onZoomOut: () =>
                 setState(() => _fontSize = (_fontSize - 1).clamp(9, 22)),
@@ -531,6 +595,7 @@ class _MobileTerminalKeyBar extends StatelessWidget {
     required this.keyboardVisible,
     required this.onToggleKeyboard,
     required this.onKey,
+    required this.onArrow,
     required this.onPaste,
     required this.onZoomOut,
     required this.onZoomIn,
@@ -539,6 +604,7 @@ class _MobileTerminalKeyBar extends StatelessWidget {
   final bool keyboardVisible;
   final VoidCallback onToggleKeyboard;
   final ValueChanged<String> onKey;
+  final ValueChanged<String> onArrow;
   final VoidCallback onPaste;
   final VoidCallback onZoomOut;
   final VoidCallback onZoomIn;
@@ -608,10 +674,26 @@ class _MobileTerminalKeyBar extends StatelessWidget {
                     () => onKey('\x0c'),
                     tooltip: 'Clear screen',
                   ),
-                  keyButton('↑', () => onKey('\x1b[A'), tooltip: 'Up'),
-                  keyButton('↓', () => onKey('\x1b[B'), tooltip: 'Down'),
-                  keyButton('←', () => onKey('\x1b[D'), tooltip: 'Left'),
-                  keyButton('→', () => onKey('\x1b[C'), tooltip: 'Right'),
+                  keyButton(
+                    '↑',
+                    () => onArrow('A'),
+                    tooltip: 'Up',
+                  ),
+                  keyButton(
+                    '↓',
+                    () => onArrow('B'),
+                    tooltip: 'Down',
+                  ),
+                  keyButton(
+                    '←',
+                    () => onArrow('D'),
+                    tooltip: 'Left',
+                  ),
+                  keyButton(
+                    '→',
+                    () => onArrow('C'),
+                    tooltip: 'Right',
+                  ),
                   keyButton('|', () => onKey('|')),
                   keyButton('/', () => onKey('/')),
                   keyButton('~', () => onKey('~')),

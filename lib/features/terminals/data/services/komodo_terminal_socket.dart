@@ -412,10 +412,12 @@ class KomodoTerminalSocket implements TerminalConnection {
       rethrow;
     }
 
+    // Pings keep proxies from closing an idle session, and a missing answer
+    // reveals a dead connection.
     return WebSocket.fromUpgradedSocket(
       _BridgedSocket(rawSocket, wsBytesController.stream),
       serverSide: false,
-    );
+    )..pingInterval = const Duration(seconds: 20);
   }
 
   static int _findHeaderEnd(List<int> bytes) {
