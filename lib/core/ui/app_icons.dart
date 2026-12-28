@@ -23,12 +23,10 @@ abstract class AppIcons {
   static const IconData download = LucideIcons.download;
   static const IconData refresh = LucideIcons.refreshCw;
   static const IconData info = LucideIcons.info;
-  static const IconData bolt = LucideIcons.bolt;
   static const IconData toolbox = LucideIcons.toolbox;
   static const IconData history = LucideIcons.history;
   static const IconData logs = LucideIcons.logs;
   static const IconData network = LucideIcons.network;
-  static const IconData wifi = LucideIcons.wifi;
   static const IconData cpu = LucideIcons.cpu;
   static const IconData activity = LucideIcons.activity;
   static const IconData memory = LucideIcons.memoryStick;
@@ -70,9 +68,6 @@ abstract class AppIcons {
   static const IconData eye = LucideIcons.eye;
   static const IconData eyeOff = LucideIcons.eyeOff;
   static const IconData theme = LucideIcons.palette;
-  static const IconData themeSystem = LucideIcons.sunMoon;
-  static const IconData themeLight = LucideIcons.sun;
-  static const IconData themeDark = LucideIcons.moon;
   static const IconData check = LucideIcons.check;
   static const IconData formError = LucideIcons.triangleAlert;
   static const IconData heart = LucideIcons.heart;
@@ -83,7 +78,6 @@ abstract class AppIcons {
   static const IconData code = LucideIcons.code;
   static const IconData terminal = LucideIcons.terminal;
   static const IconData send = LucideIcons.send;
-  static const IconData sparkles = LucideIcons.sparkles;
   static const IconData star = LucideIcons.star;
   static const IconData mail = LucideIcons.mail;
 
@@ -111,7 +105,6 @@ abstract class AppIcons {
   static const IconData maintenance = LucideIcons.wrench;
   static const IconData updateAvailable = LucideIcons.circleArrowUp;
   static const IconData widgets = LucideIcons.blocks;
-  static const IconData dot = LucideIcons.dot;
   static const IconData expand = LucideIcons.maximize2;
 
   // Search / filtering

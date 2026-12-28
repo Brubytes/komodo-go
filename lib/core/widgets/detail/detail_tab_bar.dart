@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:komodo_go/core/ui/app_motion.dart';
 import 'package:material_ui/material_ui.dart';
@@ -45,9 +46,13 @@ PreferredSizeWidget buildDetailTabBar({
   }
 
   const iconSize = 18.0;
-  const tabHeight = 44.0;
+  // Grows with the text size, so labels are never clipped.
+  final tabHeight = math.max<double>(
+    44,
+    MediaQuery.textScalerOf(context).scale(15) * 1.5,
+  );
   // TabBar adds its indicator weight (2) to the height of the tabs.
-  const barHeight = tabHeight + 2;
+  final barHeight = tabHeight + 2;
 
   // Icon next to the label as in the web UI. The bar scrolls when the tabs
   // don't fit, so labels are never cut off.
@@ -78,7 +83,7 @@ PreferredSizeWidget buildDetailTabBar({
   ];
 
   final tabBar = PreferredSize(
-    preferredSize: const Size.fromHeight(barHeight),
+    preferredSize: Size.fromHeight(barHeight),
     child: Listener(
       onPointerDown: (_) => indexAtPointerDown = controller.index,
       child: TabBar(

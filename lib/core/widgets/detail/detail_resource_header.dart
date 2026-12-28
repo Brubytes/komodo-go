@@ -207,8 +207,9 @@ class _Fact extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(AppTokens.radiusMd),
         child: ExcludeSemantics(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 7),
+          child: ConstrainedBox(
+            // Comfortable touch target; the lines touch each other.
+            constraints: const BoxConstraints(minHeight: 44),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [

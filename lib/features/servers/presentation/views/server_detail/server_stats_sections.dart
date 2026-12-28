@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:gap/gap.dart';
 import 'package:komodo_go/core/theme/app_tokens.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
 import 'package:komodo_go/core/utils/byte_format.dart';
+import 'package:komodo_go/core/utils/relative_time.dart';
 import 'package:komodo_go/core/widgets/detail/detail_widgets.dart';
 import 'package:komodo_go/core/widgets/surfaces/app_card_surface.dart';
 import 'package:komodo_go/core/widgets/surfaces/row_group.dart';
@@ -10,7 +13,7 @@ import 'package:komodo_go/features/servers/data/models/system_stats.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Current CPU, memory, disk and network usage, colored by the thresholds
-/// configured for the server.
+/// configured for the server, and the age of the sample.
 class ServerUsageCard extends StatelessWidget {
   const ServerUsageCard({
     required this.stats,
@@ -32,12 +35,7 @@ class ServerUsageCard extends StatelessWidget {
     final ingress = ingressBytesPerSecond;
     final egress = egressBytesPerSecond;
 
-    PillTone tone(double percent, double? warning, double? critical) =>
-        (warning ?? 0) > 0 && (critical ?? 0) > 0
-        ? usageTone(percent, warning: warning!, critical: critical!)
-        : usageTone(percent);
-
-    return RowGroup(
+    final usage = RowGroup(
       children: [
         DetailUsageRow(
           icon: AppIcons.cpu,
@@ -45,7 +43,11 @@ class ServerUsageCard extends StatelessWidget {
           value: '${stats.cpuPercent.round()}%',
           percent: stats.cpuPercent,
           detail: load == null ? '' : 'load ${load.toStringAsFixed(2)}',
-          tone: tone(stats.cpuPercent, config?.cpuWarning, config?.cpuCritical),
+          tone: usageTone(
+            stats.cpuPercent,
+            warning: config?.cpuWarning,
+            critical: config?.cpuCritical,
+          ),
         ),
         DetailUsageRow(
           icon: AppIcons.memory,
@@ -53,7 +55,11 @@ class ServerUsageCard extends StatelessWidget {
           value: '${stats.memPercent.round()}%',
           percent: stats.memPercent,
           detail: _ofTotal(stats.memUsedGb, stats.memTotalGb),
-          tone: tone(stats.memPercent, config?.memWarning, config?.memCritical),
+          tone: usageTone(
+            stats.memPercent,
+            warning: config?.memWarning,
+            critical: config?.memCritical,
+          ),
         ),
         DetailUsageRow(
           icon: AppIcons.hardDrive,
@@ -61,10 +67,10 @@ class ServerUsageCard extends StatelessWidget {
           value: '${stats.diskPercent.round()}%',
           percent: stats.diskPercent,
           detail: _ofTotal(stats.diskUsedGb, stats.diskTotalGb),
-          tone: tone(
+          tone: usageTone(
             stats.diskPercent,
-            config?.diskWarning,
-            config?.diskCritical,
+            warning: config?.diskWarning,
+            critical: config?.diskCritical,
           ),
         ),
         if (ingress != null && egress != null)
@@ -77,7 +83,57 @@ class ServerUsageCard extends StatelessWidget {
           ),
       ],
     );
+    if (stats.refreshTs <= 0) return usage;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        usage,
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
+          child: _SampleAge(refreshTs: stats.refreshTs),
+        ),
+      ],
+    );
   }
+}
+
+/// "Updated 5m ago". Counts on by itself: when a server stops reporting, no
+/// new sample arrives to rebuild the card.
+class _SampleAge extends StatefulWidget {
+  const _SampleAge({required this.refreshTs});
+
+  final int refreshTs;
+
+  @override
+  State<_SampleAge> createState() => _SampleAgeState();
+}
+
+class _SampleAgeState extends State<_SampleAge> {
+  late final Timer _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(
+      const Duration(seconds: 30),
+      (_) => setState(() {}),
+    );
+  }
+
+  @override
+  void dispose() {
+    _timer.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Text(
+    'Updated ${formatTimeAgo(widget.refreshTs)}',
+    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+      fontSize: 13,
+      color: Theme.of(context).colorScheme.onSurfaceVariant,
+    ),
+  );
 }
 
 String _ofTotal(double used, double total) =>
@@ -92,8 +148,12 @@ class StatsHistoryContent extends StatelessWidget {
     required this.useFixedPercentScale,
     required this.onGranularityChanged,
     required this.onScaleChanged,
+    this.config,
     super.key,
   });
+
+  /// Source of the thresholds that color the disks.
+  final ServerConfig? config;
 
   final List<HistoricalSystemStats> history;
   final SystemStats? latestStats;
@@ -184,7 +244,8 @@ class StatsHistoryContent extends StatelessWidget {
           const GroupHeader(icon: AppIcons.hardDrive, title: 'Disks'),
           RowGroup(
             children: [
-              for (final disk in disks) _DiskRow(disk: disk, history: samples),
+              for (final disk in disks)
+                _DiskRow(disk: disk, history: samples, config: config),
             ],
           ),
         ],
@@ -255,7 +316,7 @@ class _HistoryMenu extends StatelessWidget {
         ),
       ],
       child: Container(
-        height: 40,
+        constraints: const BoxConstraints(minHeight: 44),
         padding: const EdgeInsets.symmetric(horizontal: 12),
         decoration: BoxDecoration(
           color: scheme.surfaceContainerLow,
@@ -306,6 +367,10 @@ class _ChartCard extends StatelessWidget {
       fontFeatures: const [FontFeature.tabularFigures()],
     );
     final range = this.range;
+    // The chart keeps its height, so its axis labels grow only up to a point.
+    final axisScaler = MediaQuery.textScalerOf(
+      context,
+    ).clamp(maxScaleFactor: 2);
     final localizations = MaterialLocalizations.of(context);
 
     String stamp(DateTime time) {
@@ -331,26 +396,29 @@ class _ChartCard extends StatelessWidget {
               Icon(icon, size: 19, color: scheme.onSurfaceVariant),
               const Gap(10),
               Expanded(
-                child: Text(
-                  title,
-                  style: textTheme.titleSmall?.copyWith(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                  ),
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 10,
+                  children: [
+                    Text(
+                      title,
+                      style: textTheme.titleSmall?.copyWith(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    if (trailing case final text?)
+                      Text(
+                        text,
+                        style: textTheme.bodySmall?.copyWith(
+                          fontSize: 13,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                  ],
                 ),
               ),
-              if (trailing case final text?)
-                Flexible(
-                  child: Text(
-                    text,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: textTheme.bodySmall?.copyWith(
-                      fontSize: 13,
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
-                ),
             ],
           ),
           const Gap(8),
@@ -364,7 +432,8 @@ class _ChartCard extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
-                      for (final text in axis) Text(text, style: label),
+                      for (final text in axis)
+                        Text(text, style: label, textScaler: axisScaler),
                     ],
                   ),
                   const Gap(4),
@@ -375,12 +444,22 @@ class _ChartCard extends StatelessWidget {
           ),
           if (range != null)
             Padding(
-              padding: EdgeInsets.only(left: axis.isEmpty ? 6 : 38, top: 2),
+              padding: EdgeInsets.only(
+                left: axis.isEmpty ? 6 : axisScaler.scale(34) + 4,
+                top: 2,
+              ),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(stamp(range.$1), style: label),
-                  Text(stamp(range.$2), style: label),
+                  Flexible(child: Text(stamp(range.$1), style: label)),
+                  const Gap(8),
+                  Flexible(
+                    child: Text(
+                      stamp(range.$2),
+                      textAlign: TextAlign.end,
+                      style: label,
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -391,10 +470,15 @@ class _ChartCard extends StatelessWidget {
 }
 
 class _DiskRow extends StatelessWidget {
-  const _DiskRow({required this.disk, required this.history});
+  const _DiskRow({
+    required this.disk,
+    required this.history,
+    required this.config,
+  });
 
   final SingleDiskUsage disk;
   final List<HistoricalSystemStats> history;
+  final ServerConfig? config;
 
   @override
   Widget build(BuildContext context) {
@@ -417,7 +501,11 @@ class _DiskRow extends StatelessWidget {
       value: '${percent.round()}%',
       percent: percent,
       detail: _ofTotal(disk.usedGb, disk.totalGb),
-      tone: usageTone(percent),
+      tone: usageTone(
+        percent,
+        warning: config?.diskWarning,
+        critical: config?.diskCritical,
+      ),
       child: values.length < 2
           ? null
           : SizedBox(

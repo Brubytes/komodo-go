@@ -352,6 +352,7 @@ class _ServerDetailViewState extends PollingRouteAwareState<ServerDetailView>
                       builder: (context, history) => StatsHistoryContent(
                         history: history?.stats ?? const [],
                         latestStats: stats,
+                        config: server?.config,
                         granularity: _historyGranularity,
                         useFixedPercentScale: _useFixedPercentScale,
                         onGranularityChanged: (value) {
