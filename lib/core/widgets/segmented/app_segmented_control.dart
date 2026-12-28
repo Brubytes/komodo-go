@@ -317,7 +317,7 @@ class _Segment extends StatelessWidget {
           height: _kSegmentHeight,
           child: Center(
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 8),
               child: AnimatedDefaultTextStyle(
                 style: style ?? const TextStyle(),
                 duration: AppMotion.durationOf(context, AppMotion.fast),
@@ -330,10 +330,9 @@ class _Segment extends StatelessWidget {
                       const SizedBox(width: 6),
                     ],
                     Flexible(
-                      child: Text(
-                        label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(label, maxLines: 1),
                       ),
                     ),
                   ],

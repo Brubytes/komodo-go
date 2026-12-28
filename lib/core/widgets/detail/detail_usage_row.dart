@@ -44,8 +44,20 @@ class DetailUsageRow extends StatelessWidget {
   /// Extra content below the bar, e.g. a chart.
   final Widget? child;
 
+  /// Width at text scale 1 from which [detail] fits beside the title.
+  static const _inlineDetailMinWidth = 335.0;
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) => _build(
+      context,
+      detailBelow:
+          constraints.maxWidth <
+          MediaQuery.textScalerOf(context).scale(_inlineDetailMinWidth),
+    ),
+  );
+
+  Widget _build(BuildContext context, {required bool detailBelow}) {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
     final percent = this.percent;
@@ -104,6 +116,12 @@ class DetailUsageRow extends StatelessWidget {
                 )
               else ...[
                 Expanded(child: titleText),
+                // Beside the title, not the bar, so all bars of a group have
+                // the same length and can be compared.
+                if (detailText != null && !detailBelow) ...[
+                  const Gap(10),
+                  detailText,
+                ],
                 const Gap(10),
                 valueText,
               ],
@@ -111,26 +129,19 @@ class DetailUsageRow extends StatelessWidget {
           ),
           if (percent != null) ...[
             const Gap(8),
-            Row(
-              children: [
-                Expanded(
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(4),
-                    child: LinearProgressIndicator(
-                      value: (percent / 100).clamp(0.0, 1.0),
-                      minHeight: 7,
-                      color: scheme.onSurface.withValues(alpha: 0.85),
-                      backgroundColor: scheme.surfaceContainerHighest,
-                    ),
-                  ),
-                ),
-                if (detailText != null && !large) ...[
-                  const Gap(10),
-                  detailText,
-                ],
-              ],
+            ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: LinearProgressIndicator(
+                value: (percent / 100).clamp(0.0, 1.0),
+                minHeight: 7,
+                color: scheme.onSurface.withValues(alpha: 0.85),
+                backgroundColor: scheme.surfaceContainerHighest,
+              ),
             ),
-            if (detailText != null && large) ...[const Gap(6), detailText],
+            if (detailText != null && (large || detailBelow)) ...[
+              const Gap(6),
+              detailText,
+            ],
           ],
           if (child != null) ...[const Gap(10), child],
         ],
