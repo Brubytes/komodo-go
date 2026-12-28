@@ -44,20 +44,27 @@ class DetailUsageRow extends StatelessWidget {
   /// Extra content below the bar, e.g. a chart.
   final Widget? child;
 
-  /// Width at text scale 1 from which [detail] fits beside the title.
-  static const _inlineDetailMinWidth = 335.0;
-
   @override
   Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, constraints) => _build(
-      context,
-      detailBelow:
-          constraints.maxWidth <
-          MediaQuery.textScalerOf(context).scale(_inlineDetailMinWidth),
-    ),
+    builder: (context, constraints) => _build(context, constraints.maxWidth),
   );
 
-  Widget _build(BuildContext context, {required bool detailBelow}) {
+  static double _textWidth(BuildContext context, Text text) {
+    final painter = TextPainter(
+      text: TextSpan(
+        text: text.data,
+        style: DefaultTextStyle.of(context).style.merge(text.style),
+      ),
+      textScaler: MediaQuery.textScalerOf(context),
+      textDirection: Directionality.of(context),
+      maxLines: 1,
+    )..layout();
+    final width = painter.width;
+    painter.dispose();
+    return width;
+  }
+
+  Widget _build(BuildContext context, double maxWidth) {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
     final percent = this.percent;
@@ -93,6 +100,17 @@ class DetailUsageRow extends StatelessWidget {
               fontFeatures: const [FontFeature.tabularFigures()],
             ),
           );
+
+    // Icon, gaps and padding of the title line take 77. The title must stay
+    // readable, so a detail that would squeeze it goes below the bar.
+    final detailBelow =
+        detailText != null &&
+        [
+              titleText,
+              detailText,
+              valueText,
+            ].fold<double>(80, (sum, t) => sum + _textWidth(context, t)) >
+            maxWidth;
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
