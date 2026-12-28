@@ -1573,8 +1573,9 @@ class _RawJsonExpansion extends StatelessWidget {
 }
 
 ButtonStyle _compactToolbarButtonStyle() => const ButtonStyle(
-  visualDensity: VisualDensity.compact,
-  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+  // Small pill, but with a full-size touch target around it.
+  visualDensity: VisualDensity.standard,
+  tapTargetSize: MaterialTapTargetSize.padded,
   minimumSize: WidgetStatePropertyAll(Size(0, 34)),
   padding: WidgetStatePropertyAll(
     EdgeInsets.symmetric(horizontal: 12, vertical: 6),

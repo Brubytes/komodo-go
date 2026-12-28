@@ -83,10 +83,12 @@ class StackInfoTabContentState extends State<StackInfoTabContent> {
 
       final initial = _initialContents[path] ?? '';
       final isDirty = controller.text != initial;
+      // Set first: the controller's listener compares against it.
+      _initialContents[path] = file.contents;
       if (!isDirty && controller.text != file.contents) {
         controller.text = file.contents;
       }
-      _initialContents[path] = file.contents;
+      _updateDirtyForPath(path);
     }
 
     if (!mounted) {
