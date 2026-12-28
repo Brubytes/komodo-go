@@ -300,6 +300,7 @@ class _MaintenanceRow extends StatelessWidget {
 
     return ResourceCard(
       icon: icon,
+      iconColor: destructive ? scheme.error : scheme.primary,
       title: title,
       titleMaxLines: 3,
       details: Text(

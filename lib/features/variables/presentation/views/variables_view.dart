@@ -236,6 +236,7 @@ class _VariableTileState extends State<_VariableTile> {
 
     return ResourceCard(
       icon: variable.isSecret ? AppIcons.lock : AppIcons.key,
+      iconColor: scheme.primary,
       title: variable.name,
       details: subtitle == null && !variable.isSecret
           ? null

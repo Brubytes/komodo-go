@@ -1,18 +1,14 @@
-import 'dart:math' as math;
-
-import 'package:flutter/foundation.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:komodo_go/core/async/async_value_x.dart';
 import 'package:komodo_go/core/router/app_router.dart';
-import 'package:komodo_go/core/theme/app_tokens.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
 import 'package:komodo_go/core/ui/app_motion.dart';
 import 'package:komodo_go/core/widgets/detail/detail_pills.dart';
 import 'package:komodo_go/core/widgets/filters/template_filter.dart';
 import 'package:komodo_go/core/widgets/loading/app_skeleton.dart';
 import 'package:komodo_go/core/widgets/resource_list/resource_view_controls.dart';
-import 'package:komodo_go/core/widgets/surfaces/app_card_surface.dart';
+import 'package:komodo_go/core/widgets/surfaces/summary_tile.dart';
 import 'package:komodo_go/features/actions/presentation/providers/actions_provider.dart';
 import 'package:komodo_go/features/actions/presentation/widgets/action_card.dart';
 import 'package:komodo_go/features/builds/presentation/providers/builds_provider.dart';
@@ -252,13 +248,6 @@ String _stateText(ResourceType type, String state) => switch ((type, state)) {
   _ => state,
 };
 
-TextStyle _titleStyle(BuildContext context) =>
-    Theme.of(context).textTheme.titleMedium!.copyWith(
-      fontSize: 17,
-      fontWeight: FontWeight.w600,
-      letterSpacing: -0.3,
-    );
-
 /// Summary of one resource type: counts per state and a donut, like the
 /// dashboard of the web UI. Tapping anywhere opens the whole list; filtering
 /// by a state takes a long press on it.
@@ -274,109 +263,24 @@ class ResourceStatusTile extends ConsumerWidget {
   /// Opens the list, filtered by a state when one is given.
   final void Function([String? state]) onOpen;
 
-  static const double _donutSize = 46;
-  static const double _iconSpace = 28;
-  static const double _horizontalPadding = 12;
-  static const double _bottomPadding = 11;
-
-  /// Heading plus three states, scaled together for accessibility.
-  static double heightOf(BuildContext context) {
-    final scaler = MediaQuery.textScalerOf(context);
-    return 34 +
-        math.max(19, scaler.scale(17) * 1.5) +
-        scaler.scale(13) * 1.4 * 3;
-  }
-
-  /// Width that shows the longest heading completely.
-  static double minWidthOf(BuildContext context) =>
-      _horizontalPadding * 2 +
-      _iconSpace +
-      8 +
-      TextPainter.computeWidth(
-        text: TextSpan(
-          text: ResourceType.deployments.label,
-          style: _titleStyle(context),
-        ),
-        textDirection: Directionality.of(context),
-        textScaler: MediaQuery.textScalerOf(context),
-      );
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final scheme = Theme.of(context).colorScheme;
-    final counts = _watchCounts(ref, type);
-    final radius = BorderRadius.circular(AppTokens.radiusLg);
-
-    return AppPressable(
-      child: AppCardSurface(
-        padding: EdgeInsets.zero,
-        child: Material(
-          color: Colors.transparent,
-          borderRadius: radius,
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: onOpen,
-            borderRadius: radius,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(
-                _horizontalPadding,
-                11,
-                _horizontalPadding,
-                0,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    children: [
-                      Icon(type.icon, color: scheme.onSurfaceVariant, size: 19),
-                      const Gap(_iconSpace - 19),
-                      Expanded(
-                        child: Text(
-                          type.label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: _titleStyle(context),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const Gap(6),
-                  Expanded(
-                    child: counts.whenStale(
-                      data: (counts) => _breakdown(context, counts),
-                      loading: () =>
-                          const Center(child: AppInlineSkeleton(size: 20)),
-                      error: (_, _) =>
-                          const Center(child: Icon(AppIcons.formError)),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
+    return SummaryTile(
+      icon: type.icon,
+      title: type.label,
+      onTap: onOpen,
+      child: _watchCounts(ref, type).whenStale(
+        data: (counts) => _breakdown(context, counts),
+        loading: () => const Center(child: AppInlineSkeleton(size: 20)),
+        error: (_, _) => const Center(child: Icon(AppIcons.formError)),
       ),
     );
   }
 
   Widget _breakdown(BuildContext context, List<ResourceStatusCount> counts) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final muted = theme.textTheme.bodyMedium?.copyWith(
-      fontSize: 13,
-      height: 1.4,
-      color: scheme.onSurfaceVariant,
-    );
-    if (counts.isEmpty) {
-      return Align(
-        alignment: Alignment.centerLeft,
-        child: Padding(
-          padding: const EdgeInsets.only(bottom: _bottomPadding),
-          child: Text('None yet', style: muted),
-        ),
-      );
-    }
+    if (counts.isEmpty) return const SummaryTileNote('None yet');
+    final scheme = Theme.of(context).colorScheme;
+    final muted = SummaryTile.lineStyle(context);
 
     Widget line(ResourceStatusCount entry) => Semantics(
       onLongPressHint: 'Filter by ${_stateText(type, entry.label)}',
@@ -419,54 +323,32 @@ class ResourceStatusTile extends ConsumerWidget {
     );
 
     final tooMany = counts.length > 3;
-    final breakdown = Row(
-      children: [
-        Expanded(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              for (final entry in counts.take(tooMany ? 2 : 3)) line(entry),
-              if (tooMany)
-                ExcludeSemantics(
-                  child: Row(
-                    children: [
-                      Flexible(
-                        child: Text(
-                          '+${counts.length - 2} more',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: muted?.copyWith(color: scheme.primary),
-                        ),
-                      ),
-                      Icon(Icons.expand_more, size: 16, color: scheme.primary),
-                    ],
+    final content = SummaryTileBreakdown(
+      lines: [
+        for (final entry in counts.take(tooMany ? 2 : 3)) line(entry),
+        if (tooMany)
+          ExcludeSemantics(
+            child: Row(
+              children: [
+                Flexible(
+                  child: Text(
+                    '+${counts.length - 2} more',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: muted?.copyWith(color: scheme.primary),
                   ),
                 ),
-            ],
-          ),
-        ),
-        const Gap(8),
-        ExcludeSemantics(
-          child: CustomPaint(
-            size: const Size.square(_donutSize),
-            painter: _DonutPainter(
-              [
-                for (final entry in counts) ...[
-                  (pillToneAccent(scheme, PillTone.warning), entry.updates),
-                  (
-                    pillToneAccent(scheme, entry.tone),
-                    entry.count - entry.updates,
-                  ),
-                ],
-              ].where((slice) => slice.$2 > 0).toList(),
+                Icon(Icons.expand_more, size: 16, color: scheme.primary),
+              ],
             ),
           ),
-        ),
       ],
-    );
-    final content = Padding(
-      padding: const EdgeInsets.only(bottom: _bottomPadding),
-      child: breakdown,
+      slices: [
+        for (final entry in counts) ...[
+          (pillToneAccent(scheme, PillTone.warning), entry.updates),
+          (pillToneAccent(scheme, entry.tone), entry.count - entry.updates),
+        ],
+      ],
     );
     if (!tooMany) return content;
     return Stack(
@@ -476,7 +358,7 @@ class ResourceStatusTile extends ConsumerWidget {
         // the padding of the tile.
         Positioned(
           left: 0,
-          right: _donutSize + 8,
+          right: SummaryTileBreakdown.donutSize + 8,
           bottom: 0,
           height: 44,
           child: PopupMenuButton<String>(
@@ -497,43 +379,6 @@ class ResourceStatusTile extends ConsumerWidget {
       ],
     );
   }
-}
-
-class _DonutPainter extends CustomPainter {
-  const _DonutPainter(this.slices);
-
-  final List<(Color, int)> slices;
-
-  static const double _stroke = 8;
-  static const double _gap = 0.07;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final total = slices.fold(0, (sum, slice) => sum + slice.$2);
-    if (total == 0) return;
-    final rect = (Offset.zero & size).deflate(_stroke / 2);
-    final gap = slices.length > 1 ? _gap : 0.0;
-    var start = -math.pi / 2;
-    for (final (color, count) in slices) {
-      final sweep = count / total * 2 * math.pi;
-      canvas.drawArc(
-        rect,
-        start + gap / 2,
-        // Tiny shares stay visible between their gaps.
-        math.max(sweep - gap, 0.05),
-        false,
-        Paint()
-          ..color = color
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = _stroke,
-      );
-      start += sweep;
-    }
-  }
-
-  @override
-  bool shouldRepaint(_DonutPainter oldDelegate) =>
-      !listEquals(oldDelegate.slices, slices);
 }
 
 /// Equal-height [ResourceStatusTile]s with as many columns as fit.
@@ -557,48 +402,20 @@ class ResourceStatusGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final minWidth = ResourceStatusTile.minWidthOf(context);
-    final height = ResourceStatusTile.heightOf(context);
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final columns =
-            ((constraints.maxWidth + spacing) / (minWidth + spacing))
-                .floor()
-                .clamp(1, maxColumns);
-
-        Widget tile(int index) {
-          final type = types[index];
-          final key = ValueKey('resources_stat_${type.name}');
-          final child = ResourceStatusTile(
-            key: key,
-            type: type,
-            onOpen: ([state]) => onOpen(type, state),
-          );
-          return intro?.wrap(index, child, id: key) ?? child;
-        }
-
-        return Column(
-          spacing: spacing,
-          children: [
-            for (var row = 0; row < types.length; row += columns)
-              SizedBox(
-                height: height,
-                child: Row(
-                  spacing: spacing,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    for (var i = row; i < row + columns; i++)
-                      Expanded(
-                        child: i < types.length
-                            ? tile(i)
-                            : const SizedBox.shrink(),
-                      ),
-                  ],
-                ),
-              ),
-          ],
-        );
-      },
+    return SummaryTileGrid(
+      maxColumns: maxColumns,
+      spacing: spacing,
+      children: [for (final (index, type) in types.indexed) _tile(index, type)],
     );
+  }
+
+  Widget _tile(int index, ResourceType type) {
+    final key = ValueKey('resources_stat_${type.name}');
+    final child = ResourceStatusTile(
+      key: key,
+      type: type,
+      onOpen: ([state]) => onOpen(type, state),
+    );
+    return intro?.wrap(index, child, id: key) ?? child;
   }
 }

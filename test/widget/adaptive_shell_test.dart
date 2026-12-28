@@ -373,7 +373,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Connections'), findsOneWidget);
+      expect(find.text('Production'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   }

@@ -193,6 +193,8 @@ The app follows the Komodo web UI (names, icons, state colors, tab order) and on
 ### Lists
 
 - Rows are `ResourceCard`s inside a `RowGroup` / `SliverRowGroup` (one bordered card, hairlines between rows), with `GroupHeader` above a group.
+- Tiles that open a part of the app (Dashboard, Resources, Settings) are `SummaryTile`s in a `SummaryTileGrid`: live counts plus a donut. The donut uses state colors for states and shades of the brand color for kinds.
+- Icon colors: state color for things with a state, brand color (`colorScheme.primary`) for places, tiles and settings rows without one, `scheme.error` for destructive rows.
 - Settings screens use the same rows: row actions in the "⋮" menu, adding with "+" in the app bar (no floating buttons).
 - Containers and services show image, CPU and memory with `ResourceUsageLine`.
 

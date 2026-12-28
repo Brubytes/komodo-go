@@ -96,9 +96,11 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Komodo Core'), findsOneWidget);
-    expect(find.text('v2.2.0'), findsOneWidget);
-    expect(find.text('Komodo 2.2 compatibility mode'), findsOneWidget);
+    expect(find.text('Production'), findsOneWidget);
+    expect(
+      find.text('Komodo Core v2.2.0, 2.2 compatibility mode'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('Settings Rate Komodo Go tile opens the store listing', (

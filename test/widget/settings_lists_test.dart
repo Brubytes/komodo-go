@@ -5,6 +5,8 @@ import 'package:komodo_go/composition/settings/connections_view.dart';
 import 'package:komodo_go/composition/settings/settings_view.dart';
 import 'package:komodo_go/core/api/komodo_api_capabilities.dart';
 import 'package:komodo_go/core/connections/connection_profile.dart';
+import 'package:komodo_go/core/error/failures.dart';
+import 'package:komodo_go/core/error/provider_error.dart';
 import 'package:komodo_go/core/providers/connections_provider.dart';
 import 'package:komodo_go/core/providers/dio_provider.dart';
 import 'package:komodo_go/core/router/app_router.dart';
@@ -15,6 +17,7 @@ import 'package:komodo_go/core/widgets/detail/detail_pills.dart';
 import 'package:komodo_go/core/widgets/layout/list_detail_layout.dart';
 import 'package:komodo_go/core/widgets/resource_list/resource_card.dart';
 import 'package:komodo_go/core/widgets/surfaces/row_group.dart';
+import 'package:komodo_go/core/widgets/surfaces/summary_tile.dart';
 import 'package:komodo_go/features/admin/data/models/admin_models.dart';
 import 'package:komodo_go/features/admin/data/repositories/admin_repository.dart';
 import 'package:komodo_go/features/admin/presentation/providers/admin_provider.dart';
@@ -188,6 +191,7 @@ void main() {
     Widget screen, {
     double scale = 1,
     double width = 320,
+    Future<List<KomodoUser>> Function(Ref ref)? users,
   }) async {
     tester.view.physicalSize = Size(width, 3200);
     tester.view.devicePixelRatio = 1;
@@ -210,10 +214,15 @@ void main() {
           buildersProvider.overrideWith(_Builders.new),
           adminRepositoryProvider.overrideWithValue(admin),
           adminUsersProvider.overrideWith(
-            (_) async => const [
-              KomodoUser(id: 'u1', username: 'demo', admin: true),
-              KomodoUser(id: 'u2', username: 'ci-bot', configType: 'Service'),
-            ],
+            users ??
+                (_) async => const [
+                  KomodoUser(id: 'u1', username: 'demo', admin: true),
+                  KomodoUser(
+                    id: 'u2',
+                    username: 'ci-bot',
+                    configType: 'Service',
+                  ),
+                ],
           ),
           adminUserGroupsProvider.overrideWith(
             (_) async => const [
@@ -273,6 +282,7 @@ void main() {
     );
     expect(find.byType(GroupHeader), findsNWidgets(5));
     expect(find.byType(RowGroup), findsNWidgets(5));
+    expect(find.byType(SummaryTile), findsNWidgets(6));
 
     final selected = tester
         .widgetList<SelectionHighlight>(find.byType(SelectionHighlight))
@@ -286,8 +296,55 @@ void main() {
     );
     expect(
       tester.widget<Icon>(find.byIcon(AppIcons.tag)).color,
-      scheme.onSurfaceVariant,
+      scheme.primary,
     );
+  });
+
+  testWidgets('settings tiles summarize what is set up', (tester) async {
+    await pump(tester, const SettingsView(), width: 402);
+    List<String?> texts(String tile) => tester
+        .widgetList<Text>(
+          find.descendant(
+            of: find.byKey(ValueKey('settings_komodo_$tile')),
+            matching: find.byType(Text),
+          ),
+        )
+        .map((text) => text.data)
+        .toList();
+
+    expect(texts('komodoVariables'), [
+      'Variables',
+      '1',
+      'Plain',
+      '1',
+      'Secret',
+    ]);
+    expect(texts('komodoTags'), ['Tags', 'media', 'infra']);
+    expect(texts('komodoProviders'), [
+      'Providers',
+      '1',
+      'Git',
+      '1',
+      'Registry',
+    ]);
+    expect(texts('komodoBuilders'), ['Builders', '1', 'Server', '1', 'Aws']);
+    expect(
+      texts('komodoAlerters'),
+      ['Alerters', '1', 'Enabled', '1', 'Disabled'],
+    );
+    expect(texts('komodoUsers'), ['Users', '1', 'Admin', '1', 'Service']);
+  });
+
+  testWidgets('a settings tile without admin rights says so', (tester) async {
+    await pump(
+      tester,
+      const SettingsView(),
+      users: (_) async => throw const FailureException(
+        Failure.server(statusCode: 403, message: 'admin only'),
+      ),
+    );
+    expect(find.text('Admins only'), findsOneWidget);
+    expect(find.text('Could not load'), findsNothing);
   });
 
   for (final (name, tooltip) in [

@@ -253,6 +253,7 @@ class _UserRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return ResourceCard(
       icon: user.isServiceUser ? AppIcons.key : AppIcons.user,
+      iconColor: user.enabled ? Theme.of(context).colorScheme.primary : null,
       title: user.username,
       status: user.enabled
           ? null
@@ -288,6 +289,7 @@ class _GroupRow extends StatelessWidget {
     final members = group.users.length;
     return ResourceCard(
       icon: AppIcons.users,
+      iconColor: Theme.of(context).colorScheme.primary,
       title: group.name,
       meta: [
         ResourceIconLabel(

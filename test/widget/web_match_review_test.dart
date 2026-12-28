@@ -7,6 +7,7 @@ import 'package:komodo_go/core/theme/app_theme.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
 import 'package:komodo_go/core/widgets/detail/detail_widgets.dart';
 import 'package:komodo_go/core/widgets/filters/template_filter.dart';
+import 'package:komodo_go/core/widgets/surfaces/summary_tile.dart';
 import 'package:komodo_go/features/notifications/presentation/providers/alerts_provider.dart';
 import 'package:komodo_go/features/notifications/presentation/providers/notification_filters_provider.dart';
 import 'package:komodo_go/features/notifications/presentation/providers/updates_provider.dart';
@@ -220,7 +221,7 @@ void main() {
               child: Builder(
                 builder: (context) => SizedBox(
                   width: 170,
-                  height: ResourceStatusTile.heightOf(context),
+                  height: SummaryTile.heightOf(context),
                   child: ResourceStatusTile(
                     type: ResourceType.stacks,
                     onOpen: onOpen,

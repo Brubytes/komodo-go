@@ -491,6 +491,7 @@ class _AccountTile extends StatelessWidget {
     final https = this.https;
     return ResourceCard(
       icon: icon,
+      iconColor: Theme.of(context).colorScheme.primary,
       title: domain,
       meta: [
         ResourceIconLabel(icon: AppIcons.user, label: username),
