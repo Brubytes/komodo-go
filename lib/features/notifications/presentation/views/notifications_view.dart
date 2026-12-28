@@ -12,6 +12,7 @@ import 'package:komodo_go/core/widgets/main_app_bar.dart';
 import 'package:komodo_go/core/widgets/segmented/app_segmented_control.dart';
 import 'package:komodo_go/features/notifications/data/models/update_list_item.dart';
 import 'package:komodo_go/features/notifications/presentation/providers/alerts_provider.dart';
+import 'package:komodo_go/features/notifications/presentation/providers/notification_filters_provider.dart';
 import 'package:komodo_go/features/notifications/presentation/providers/notifications_tab_provider.dart';
 import 'package:komodo_go/features/notifications/presentation/providers/updates_provider.dart';
 import 'package:komodo_go/features/notifications/presentation/views/notifications/notifications_sections.dart';
@@ -145,6 +146,18 @@ class _NotificationsViewState extends ConsumerState<NotificationsView>
         .where((u) => u.status == UpdateStatus.failed)
         .length;
 
+    final alertFilters = ref.watch(alertFiltersProvider);
+    final updateFilters = ref.watch(updateFiltersProvider);
+    final activeFilters = [
+      if (ref.watch(notificationsTabIndexProvider) == 0) ...[
+        alertFilters.level,
+        alertFilters.targetType,
+      ] else ...[
+        updateFilters.status,
+        updateFilters.targetType,
+      ],
+    ].nonNulls.length;
+
     return Scaffold(
       appBar: MainAppBar(
         tabRoot: true,
@@ -155,7 +168,16 @@ class _NotificationsViewState extends ConsumerState<NotificationsView>
             key: const ValueKey('notifications_filter_button'),
             tooltip: _showFilters ? 'Hide filters' : 'Filters',
             isSelected: _showFilters,
-            icon: const Icon(AppIcons.filters),
+            icon: Badge(
+              backgroundColor: Theme.of(context).colorScheme.secondaryContainer,
+              textColor: Theme.of(context).colorScheme.onSecondaryContainer,
+              isLabelVisible: activeFilters > 0 && !_showFilters,
+              label: Text(
+                '$activeFilters',
+                semanticsLabel: '$activeFilters active',
+              ),
+              child: const Icon(AppIcons.filters),
+            ),
             onPressed: () => setState(() => _showFilters = !_showFilters),
           ),
           IconButton(

@@ -38,7 +38,8 @@ class AlertsTab extends ConsumerStatefulWidget {
     super.key,
   });
 
-  /// Shows the filter chips; active filters always show them.
+  /// Shows the filter chips. While hidden, the filter button counts the active
+  /// filters.
   final bool showFilters;
 
   final VoidCallback? onOpenUpdates;
@@ -124,10 +125,7 @@ class _AlertsTabState extends ConsumerState<AlertsTab>
           ),
         ),
         _FilterBar(
-          visible:
-              widget.showFilters ||
-              filters.level != null ||
-              filters.targetType != null,
+          visible: widget.showFilters,
           chips: [
             AppFilterChip(
               key: const ValueKey('alerts_filter_critical'),
@@ -341,7 +339,8 @@ class UpdatesTab extends ConsumerStatefulWidget {
     super.key,
   });
 
-  /// Shows the filter chips; active filters always show them.
+  /// Shows the filter chips. While hidden, the filter button counts the active
+  /// filters.
   final bool showFilters;
 
   /// Update open in the detail pane, highlighted in the list.
@@ -394,7 +393,7 @@ class _UpdatesTabState extends ConsumerState<UpdatesTab>
     return Column(
       children: [
         _FilterBar(
-          visible: widget.showFilters || !filters.isDefault,
+          visible: widget.showFilters,
           chips: [
             AppFilterChip(
               key: const ValueKey('updates_filter_failed'),

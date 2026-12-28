@@ -58,7 +58,7 @@ class _HomeAttentionCardState extends ConsumerState<HomeAttentionCard> {
               padding: const EdgeInsets.only(left: 4, bottom: 2),
               trailing: TextButton(
                 onPressed: () => context.go(AppRoutes.notifications),
-                child: const Text('View all'),
+                child: const Text('Notifications'),
               ),
             ),
             RowGroup(
@@ -95,20 +95,13 @@ class _AllClearRow extends StatelessWidget {
           children: [
             Icon(AppIcons.ok, size: 22, color: scheme.statusSuccess),
             const Gap(10),
-            Text(
-              'All clear',
-              style: textTheme.titleSmall?.copyWith(
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            const Gap(8),
             Expanded(
+              // Not "All clear": stopped resources stay red in the tiles.
               child: Text(
-                'Nothing needs attention',
-                style: textTheme.bodyMedium?.copyWith(
-                  color: scheme.onSurfaceVariant,
+                'No open alerts or failures',
+                style: textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w600,
                 ),
-                overflow: TextOverflow.ellipsis,
               ),
             ),
           ],

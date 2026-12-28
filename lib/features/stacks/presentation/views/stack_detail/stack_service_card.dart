@@ -41,6 +41,8 @@ class StackServiceCard extends StatelessWidget {
     final image = containerImage.isNotEmpty ? containerImage : service.image;
     final onAction = this.onAction;
     final running = state.toLowerCase() == 'running';
+    // Docker's own words, e.g. "Up 3 days" or "Exited (137) 2 hours ago".
+    final dockerStatus = container?.status?.trim() ?? '';
 
     return ResourceCard(
       key: ValueKey('stack_service_open_container_${service.service}'),
@@ -48,10 +50,18 @@ class StackServiceCard extends StatelessWidget {
       icon: AppIcons.services,
       title: service.service,
       status: _serviceStatus(service),
-      details: ResourceUsageLine(
-        leading: image.isEmpty ? null : ResourceImageLabel(image: image),
-        cpu: running ? container?.cpuPerc ?? '' : '',
-        memory: running ? container?.memUsage ?? '' : '',
+      details: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 3,
+        children: [
+          ResourceUsageLine(
+            leading: image.isEmpty ? null : ResourceImageLabel(image: image),
+            cpu: running ? container?.cpuPerc ?? '' : '',
+            memory: running ? container?.memUsage ?? '' : '',
+          ),
+          if (dockerStatus.isNotEmpty)
+            ResourceIconLabel(icon: AppIcons.clock, label: dockerStatus),
+        ],
       ),
       onTap: onOpenContainer,
       menuBuilder: onAction == null
@@ -85,6 +95,14 @@ ResourceStatusSpec _serviceStatus(StackService service) {
     );
   }
   final hasUpdate = service.updateAvailable;
+  if (state == 'running' && container?.health == ContainerHealth.starting) {
+    return ResourceStatusSpec(
+      label: 'Starting',
+      icon: AppIcons.loading,
+      tone: PillTone.warning,
+      note: hasUpdate ? 'Update available' : null,
+    );
+  }
   return ResourceStatusSpec(
     label: '${state[0].toUpperCase()}${state.substring(1)}',
     icon: state == 'running' ? AppIcons.ok : AppIcons.stopped,

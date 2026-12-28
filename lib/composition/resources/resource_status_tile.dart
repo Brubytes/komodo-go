@@ -9,6 +9,7 @@ import 'package:komodo_go/core/theme/app_tokens.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
 import 'package:komodo_go/core/ui/app_motion.dart';
 import 'package:komodo_go/core/widgets/detail/detail_pills.dart';
+import 'package:komodo_go/core/widgets/filters/template_filter.dart';
 import 'package:komodo_go/core/widgets/loading/app_skeleton.dart';
 import 'package:komodo_go/core/widgets/resource_list/resource_view_controls.dart';
 import 'package:komodo_go/core/widgets/surfaces/app_card_surface.dart';
@@ -17,6 +18,7 @@ import 'package:komodo_go/features/actions/presentation/widgets/action_card.dart
 import 'package:komodo_go/features/builds/presentation/providers/builds_provider.dart';
 import 'package:komodo_go/features/builds/presentation/widgets/build_card.dart';
 import 'package:komodo_go/features/deployments/data/models/deployment.dart';
+import 'package:komodo_go/features/deployments/presentation/providers/deployments_filters_provider.dart';
 import 'package:komodo_go/features/deployments/presentation/providers/deployments_provider.dart';
 import 'package:komodo_go/features/deployments/presentation/widgets/deployment_card.dart';
 import 'package:komodo_go/features/procedures/presentation/providers/procedures_provider.dart';
@@ -27,12 +29,16 @@ import 'package:komodo_go/features/schedules/presentation/providers/schedules_pr
 import 'package:komodo_go/features/schedules/presentation/views/schedules_view.dart';
 import 'package:komodo_go/features/servers/presentation/providers/servers_provider.dart';
 import 'package:komodo_go/features/servers/presentation/widgets/server_card.dart';
+import 'package:komodo_go/features/stacks/data/models/stack.dart';
+import 'package:komodo_go/features/stacks/presentation/providers/stacks_filters_provider.dart';
 import 'package:komodo_go/features/stacks/presentation/providers/stacks_provider.dart';
 import 'package:komodo_go/features/stacks/presentation/widgets/stack_card.dart';
 import 'package:komodo_go/features/swarms/presentation/providers/swarms_provider.dart';
 import 'package:komodo_go/features/swarms/presentation/views/swarms_list_view.dart';
 import 'package:komodo_go/features/syncs/presentation/providers/syncs_provider.dart';
 import 'package:komodo_go/features/syncs/presentation/widgets/sync_card.dart';
+import 'package:komodo_go/shared/resources/models/resource_kind.dart';
+import 'package:komodo_go/shared/resources/providers/resource_filters_provider.dart';
 import 'package:komodo_go/shared/resources/providers/resource_view_prefs_provider.dart';
 import 'package:komodo_go/shared/resources/providers/resources_target_provider.dart';
 import 'package:komodo_go/shared/resources/resource_sorting.dart';
@@ -52,9 +58,22 @@ String resourceListRoute(ResourceType type) => switch (type) {
   ResourceType.schedules => AppRoutes.schedules,
 };
 
-/// Prepares the filters of a list: everything, or only [state].
+/// Prepares the filters of a list: everything, or only [state]. The list may
+/// still be open with a search or filters, which would contradict the counts.
 void setResourceListFilter(WidgetRef ref, ResourceType type, [String? state]) {
   clearResourceViewFilters(ref, type.name);
+  final kind = ResourceKind.values.asNameMap()[type.name];
+  if (kind != null) {
+    ref.read(resourceSearchQueryProvider(kind).notifier).query = '';
+    ref.read(resourceTagFilterProvider(kind).notifier).clear();
+    ref.read(resourceTemplateFilterStateProvider(kind).notifier).value =
+        TemplateFilter.exclude;
+  }
+  if (type == ResourceType.stacks) {
+    ref.read(stacksPendingUpdateFilterProvider.notifier).enabled = false;
+  } else if (type == ResourceType.deployments) {
+    ref.read(deploymentsPendingUpdateFilterProvider.notifier).enabled = false;
+  }
   if (state != null) {
     ref.read(resourceStateFilterProvider(type.name).notifier).selected = {
       state,
@@ -66,21 +85,30 @@ void setResourceListFilter(WidgetRef ref, ResourceType type, [String? state]) {
 /// filters by, so each state can be opened on its own.
 @immutable
 class ResourceStatusCount {
-  const ResourceStatusCount(this.label, this.tone, this.count);
+  const ResourceStatusCount(
+    this.label,
+    this.tone,
+    this.count, {
+    this.updates = 0,
+  });
 
   final String label;
   final PillTone tone;
   final int count;
+
+  /// How many of [count] are running with an update available.
+  final int updates;
 
   @override
   bool operator ==(Object other) =>
       other is ResourceStatusCount &&
       other.label == label &&
       other.tone == tone &&
-      other.count == count;
+      other.count == count &&
+      other.updates == updates;
 
   @override
-  int get hashCode => Object.hash(label, tone, count);
+  int get hashCode => Object.hash(label, tone, count, updates);
 }
 
 const List<PillTone> _toneOrder = [
@@ -95,16 +123,22 @@ const List<PillTone> _toneOrder = [
 /// Counts [items] per state, most urgent first. Templates have no state.
 List<ResourceStatusCount> countResourceStates<T>(
   Iterable<T> items,
-  (String, PillTone)? Function(T item) stateOf,
-) {
+  (String, PillTone)? Function(T item) stateOf, {
+  bool Function(T item)? hasUpdate,
+}) {
   final counts = <(String, PillTone), int>{};
+  final updates = <(String, PillTone), int>{};
   for (final item in items) {
     final state = stateOf(item);
-    if (state != null) counts[state] = (counts[state] ?? 0) + 1;
+    if (state == null) continue;
+    counts[state] = (counts[state] ?? 0) + 1;
+    if (hasUpdate?.call(item) ?? false) {
+      updates[state] = (updates[state] ?? 0) + 1;
+    }
   }
   return [
-    for (final MapEntry(key: (label, tone), :value) in counts.entries)
-      ResourceStatusCount(label, tone, value),
+    for (final MapEntry(:key, :value) in counts.entries)
+      ResourceStatusCount(key.$1, key.$2, value, updates: updates[key] ?? 0),
   ]..sort((a, b) {
     final order = _toneOrder
         .indexOf(a.tone)
@@ -119,10 +153,15 @@ AsyncValue<List<ResourceStatusCount>> _watchCounts(
 ) {
   AsyncValue<List<ResourceStatusCount>> count<T>(
     AsyncValue<List<T>> items,
-    (String, PillTone)? Function(T item) stateOf,
-  ) {
+    (String, PillTone)? Function(T item) stateOf, {
+    bool Function(T item)? hasUpdate,
+  }) {
     final list = items.value;
-    if (list != null) return AsyncData(countResourceStates(list, stateOf));
+    if (list != null) {
+      return AsyncData(
+        countResourceStates(list, stateOf, hasUpdate: hasUpdate),
+      );
+    }
     if (items.hasError) {
       return AsyncError(items.error!, items.stackTrace ?? StackTrace.empty);
     }
@@ -145,13 +184,21 @@ AsyncValue<List<ResourceStatusCount>> _watchCounts(
       (s) => s.template
           ? null
           : (resourceStateLabel(s.info.state), stackStateTone(s.info.state)),
+      hasUpdate: (s) =>
+          s.info.state == StackState.running && s.hasPendingUpdate,
     ),
-    ResourceType.deployments => count(ref.watch(deploymentsProvider), (d) {
-      final state = d.info?.state ?? DeploymentState.unknown;
-      return d.template
-          ? null
-          : (resourceStateLabel(state), deploymentStateTone(state));
-    }),
+    ResourceType.deployments => count(
+      ref.watch(deploymentsProvider),
+      (d) {
+        final state = d.info?.state ?? DeploymentState.unknown;
+        return d.template
+            ? null
+            : (resourceStateLabel(state), deploymentStateTone(state));
+      },
+      hasUpdate: (d) =>
+          d.info?.state == DeploymentState.running &&
+          (d.info?.updateAvailable ?? false),
+    ),
     ResourceType.builds => count(
       ref.watch(buildsProvider),
       (b) => b.template
@@ -230,6 +277,7 @@ class ResourceStatusTile extends ConsumerWidget {
   static const double _donutSize = 46;
   static const double _iconSpace = 28;
   static const double _horizontalPadding = 12;
+  static const double _bottomPadding = 11;
 
   /// Heading plus three states, scaled together for accessibility.
   static double heightOf(BuildContext context) {
@@ -274,7 +322,7 @@ class ResourceStatusTile extends ConsumerWidget {
                 _horizontalPadding,
                 11,
                 _horizontalPadding,
-                11,
+                0,
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -323,7 +371,10 @@ class ResourceStatusTile extends ConsumerWidget {
     if (counts.isEmpty) {
       return Align(
         alignment: Alignment.centerLeft,
-        child: Text('None yet', style: muted),
+        child: Padding(
+          padding: const EdgeInsets.only(bottom: _bottomPadding),
+          child: Text('None yet', style: muted),
+        ),
       );
     }
 
@@ -343,7 +394,7 @@ class ResourceStatusTile extends ConsumerWidget {
               ),
             ),
             const Gap(5),
-            Expanded(
+            Flexible(
               child: Text(
                 _stateText(type, entry.label),
                 maxLines: 1,
@@ -351,13 +402,24 @@ class ResourceStatusTile extends ConsumerWidget {
                 style: muted,
               ),
             ),
+            if (entry.updates > 0) ...[
+              const Gap(4),
+              Icon(
+                AppIcons.updateAvailable,
+                size: 14,
+                color: pillToneForeground(scheme, PillTone.warning),
+                semanticLabel: entry.updates == 1
+                    ? '1 update available'
+                    : '${entry.updates} updates available',
+              ),
+            ],
           ],
         ),
       ),
     );
 
     final tooMany = counts.length > 3;
-    return Row(
+    final breakdown = Row(
       children: [
         Expanded(
           child: Column(
@@ -365,18 +427,7 @@ class ResourceStatusTile extends ConsumerWidget {
             children: [
               for (final entry in counts.take(tooMany ? 2 : 3)) line(entry),
               if (tooMany)
-                PopupMenuButton<String>(
-                  tooltip: 'All ${type.label.toLowerCase()} states',
-                  onSelected: onOpen,
-                  itemBuilder: (_) => [
-                    for (final entry in counts)
-                      PopupMenuItem(
-                        value: entry.label,
-                        child: Text(
-                          '${entry.count} ${_stateText(type, entry.label)}',
-                        ),
-                      ),
-                  ],
+                ExcludeSemantics(
                   child: Row(
                     children: [
                       Flexible(
@@ -398,10 +449,49 @@ class ResourceStatusTile extends ConsumerWidget {
         ExcludeSemantics(
           child: CustomPaint(
             size: const Size.square(_donutSize),
-            painter: _DonutPainter([
+            painter: _DonutPainter(
+              [
+                for (final entry in counts) ...[
+                  (pillToneAccent(scheme, PillTone.warning), entry.updates),
+                  (
+                    pillToneAccent(scheme, entry.tone),
+                    entry.count - entry.updates,
+                  ),
+                ],
+              ].where((slice) => slice.$2 > 0).toList(),
+            ),
+          ),
+        ),
+      ],
+    );
+    final content = Padding(
+      padding: const EdgeInsets.only(bottom: _bottomPadding),
+      child: breakdown,
+    );
+    if (!tooMany) return content;
+    return Stack(
+      children: [
+        content,
+        // A full-size touch target around the "+N more" line, reaching into
+        // the padding of the tile.
+        Positioned(
+          left: 0,
+          right: _donutSize + 8,
+          bottom: 0,
+          height: 44,
+          child: PopupMenuButton<String>(
+            tooltip: 'All ${type.label.toLowerCase()} states',
+            onSelected: onOpen,
+            itemBuilder: (_) => [
               for (final entry in counts)
-                (pillToneAccent(scheme, entry.tone), entry.count),
-            ]),
+                PopupMenuItem(
+                  value: entry.label,
+                  child: Text(
+                    '${entry.count} ${_stateText(type, entry.label)}',
+                  ),
+                ),
+            ],
+            child: const SizedBox.expand(),
           ),
         ),
       ],

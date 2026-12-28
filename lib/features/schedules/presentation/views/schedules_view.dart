@@ -6,6 +6,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:komodo_go/core/router/app_router.dart';
 import 'package:komodo_go/core/router/resource_routes.dart';
 import 'package:komodo_go/core/theme/app_tokens.dart';
+import 'package:komodo_go/core/theme/status_colors.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
 import 'package:komodo_go/core/utils/relative_time.dart';
 import 'package:komodo_go/core/widgets/async/async_content.dart';
@@ -248,13 +249,17 @@ class _ScheduleCard extends StatelessWidget {
             icon: AppIcons.history,
             label: 'Ran ${formatTimeAgo(last)}',
           ),
-        if (item.hasError)
-          ResourceIconLabel(
-            icon: AppIcons.warning,
-            label: item.scheduleError!,
-            tone: PillTone.alert,
-          ),
       ],
+      // In full: nothing else shows the error.
+      bottom: item.hasError
+          ? Text(
+              item.scheduleError!,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                fontSize: 13,
+                color: Theme.of(context).colorScheme.statusCritical,
+              ),
+            )
+          : null,
       onTap: item.targetType == ScheduleTargetType.unknown ? null : onTap,
     );
   }
