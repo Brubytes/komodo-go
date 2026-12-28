@@ -195,6 +195,8 @@ class AppTheme {
           color: isDark ? colorScheme.secondary : colorScheme.primary,
         ),
         floatingLabelBehavior: FloatingLabelBehavior.always,
+        helperMaxLines: 4,
+        errorMaxLines: 4,
         border: OutlineInputBorder(
           borderRadius: radius,
           borderSide: BorderSide(

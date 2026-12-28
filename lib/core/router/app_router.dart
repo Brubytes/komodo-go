@@ -31,6 +31,7 @@ import 'package:komodo_go/core/ui/app_icons.dart';
 import 'package:komodo_go/core/ui/breakpoints.dart';
 import 'package:komodo_go/core/widgets/adaptive_bottom_navigation_bar.dart';
 import 'package:komodo_go/core/widgets/adaptive_navigation_rail.dart';
+import 'package:komodo_go/core/widgets/detail/detail_action_bar.dart';
 import 'package:komodo_go/core/widgets/layout/list_detail_layout.dart';
 import 'package:komodo_go/core/widgets/tag_color_scope.dart';
 import 'package:komodo_go/features/actions/presentation/views/actions_list_view.dart';
@@ -753,6 +754,33 @@ bool hidesBottomNavigation(String location) {
   };
 }
 
+/// Keeps messages clear of a detail screen's own [DetailActionBar]: the shell's
+/// Scaffold shows them and doesn't know about that bar.
+class _MessagesAboveActionBar extends StatelessWidget {
+  const _MessagesAboveActionBar({required this.enabled, required this.child});
+
+  final bool enabled;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Theme(
+      data: theme.copyWith(
+        snackBarTheme: theme.snackBarTheme.copyWith(
+          insetPadding: EdgeInsets.fromLTRB(
+            15,
+            5,
+            15,
+            10 + (enabled ? DetailActionBar.height : 0),
+          ),
+        ),
+      ),
+      child: child,
+    );
+  }
+}
+
 /// Main shell: bottom navigation on compact windows, a left navigation rail
 /// on wider ones.
 ///
@@ -839,7 +867,7 @@ class _MainShellState extends ConsumerState<MainShell> {
             items: items,
             // Detail screens have their own action bar at the bottom, so the
             // navigation steps back until the user returns to a list.
-            showBottomBar: !hidesBottomNavigation(
+            onDetail: hidesBottomNavigation(
               GoRouter.of(
                 context,
               ).routerDelegate.currentConfiguration.last.matchedLocation,
@@ -854,8 +882,9 @@ class _MainShellState extends ConsumerState<MainShell> {
     BuildContext context,
     double width, {
     required List<AdaptiveNavigationItem> items,
-    required bool showBottomBar,
+    required bool onDetail,
   }) {
+    final showBottomBar = !onDetail;
     final currentIndex = _shell.currentIndex;
     return Builder(
       builder: (context) {
@@ -916,27 +945,30 @@ class _MainShellState extends ConsumerState<MainShell> {
           bottom: false,
           left: strip.left && !railInStrip,
           right: strip.right && !railInStrip,
-          child: Scaffold(
-            primary: false,
-            body: useRail
-                ? Row(
-                    children: [
-                      if (!railInStrip) rail(),
-                      if (railInStrip && !stripOnRight)
-                        rail(stripWidth: stripInset),
-                      Expanded(child: content),
-                      if (railInStrip && stripOnRight)
-                        rail(stripWidth: stripInset),
-                    ],
-                  )
-                : content,
-            bottomNavigationBar: useRail || !showBottomBar
-                ? null
-                : AdaptiveBottomNavigationBar(
-                    selectedIndex: currentIndex,
-                    onTap: _onItemTapped,
-                    items: items,
-                  ),
+          child: _MessagesAboveActionBar(
+            enabled: onDetail,
+            child: Scaffold(
+              primary: false,
+              body: useRail
+                  ? Row(
+                      children: [
+                        if (!railInStrip) rail(),
+                        if (railInStrip && !stripOnRight)
+                          rail(stripWidth: stripInset),
+                        Expanded(child: content),
+                        if (railInStrip && stripOnRight)
+                          rail(stripWidth: stripInset),
+                      ],
+                    )
+                  : content,
+              bottomNavigationBar: useRail || !showBottomBar
+                  ? null
+                  : AdaptiveBottomNavigationBar(
+                      selectedIndex: currentIndex,
+                      onTap: _onItemTapped,
+                      items: items,
+                    ),
+            ),
           ),
         );
       },

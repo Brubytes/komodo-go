@@ -166,13 +166,13 @@ class _AlertDetailContent extends ConsumerWidget {
             DetailFact(
               icon: AppIcons.clock,
               label: 'Raised',
-              value: _formatDateTime(alert.timestamp),
+              value: formatDateTime(alert.timestamp),
             ),
             if (alert.resolved && alert.resolvedTs != null)
               DetailFact(
                 icon: AppIcons.ok,
                 label: 'Resolved',
-                value: _formatDateTime(_toDateTime(alert.resolvedTs!)),
+                value: formatDateTime(_toDateTime(alert.resolvedTs!)),
               ),
           ],
         ),
@@ -315,11 +315,3 @@ DateTime _toDateTime(int unix) => DateTime.fromMillisecondsSinceEpoch(
   unix >= 1000000000000 ? unix : unix * 1000,
   isUtc: true,
 );
-
-String _formatDateTime(DateTime dateTime) {
-  final local = dateTime.toLocal();
-  String two(int v) => v.toString().padLeft(2, '0');
-  return '${local.year.toString().padLeft(4, '0')}-${two(local.month)}-'
-      '${two(local.day)} ${two(local.hour)}:${two(local.minute)}:'
-      '${two(local.second)}';
-}

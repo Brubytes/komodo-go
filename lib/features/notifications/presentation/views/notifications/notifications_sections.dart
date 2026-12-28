@@ -195,7 +195,7 @@ class _AlertsTabState extends ConsumerState<AlertsTab>
                         builder: (context, state) {
                           if (state.items.isEmpty && filters.isDefault) {
                             return const NotificationsEmptyState(
-                              icon: AppIcons.warning,
+                              icon: AppIcons.ok,
                               title: 'No open alerts',
                               description: 'You’re all caught up.',
                             );

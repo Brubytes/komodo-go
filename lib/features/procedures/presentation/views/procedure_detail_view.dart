@@ -867,7 +867,9 @@ class _ProcedureHeader extends StatelessWidget {
         DetailFact(
           icon: AppIcons.procedures,
           label: 'Stages',
-          value: procedure.config.stages.length.toString(),
+          value: procedure.config.stages.length == 1
+              ? '1 stage'
+              : '${procedure.config.stages.length} stages',
         ),
         if (schedule.isNotEmpty)
           DetailFact(

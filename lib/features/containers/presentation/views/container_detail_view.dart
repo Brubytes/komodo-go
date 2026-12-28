@@ -17,6 +17,7 @@ import 'package:komodo_go/core/theme/app_tokens.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
 import 'package:komodo_go/core/ui/app_snack_bar.dart';
 import 'package:komodo_go/core/ui/app_switcher.dart';
+import 'package:komodo_go/core/utils/relative_time.dart';
 import 'package:komodo_go/core/widgets/async/async_content.dart';
 import 'package:komodo_go/core/widgets/async/detail_skeletons.dart';
 import 'package:komodo_go/core/widgets/async/refresh_helpers.dart';
@@ -570,10 +571,12 @@ class _ContainerStatsPanel extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (cpu == null && memory == null)
-          const EmptyStateView.inline(
+          EmptyStateView.inline(
             icon: AppIcons.activity,
             title: 'No current stats',
-            message: 'Docker reports usage for running containers only.',
+            message: container.state == ContainerState.running
+                ? 'Usage appears after the next server check. Pull to refresh.'
+                : 'Docker reports usage for running containers only.',
           )
         else
           RowGroup(
@@ -641,7 +644,10 @@ class _ContainerInspectionPanel extends StatelessWidget {
               DetailKeyValueRow(label: 'ID', value: inspection.id ?? '—'),
               DetailKeyValueRow(
                 label: 'Created',
-                value: inspection.created ?? '—',
+                value: switch (DateTime.tryParse(inspection.created ?? '')) {
+                  final created? => formatDateTime(created),
+                  null => inspection.created ?? '—',
+                },
               ),
               DetailKeyValueRow(
                 label: 'Platform / driver',

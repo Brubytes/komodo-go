@@ -149,6 +149,7 @@ Future<void> showDetailActionSheet(
     sheetAnimationStyle: AppMotion.sheetStyle(context),
     useSafeArea: true,
     useRootNavigator: true,
+    isScrollControlled: true,
     showDragHandle: true,
     builder: (sheetContext) {
       final scheme = Theme.of(sheetContext).colorScheme;
@@ -191,7 +192,9 @@ Future<void> showDetailActionSheet(
               ],
             ),
           ),
-          const SizedBox(height: AppSpacing.sm),
+          SizedBox(
+            height: AppSpacing.sm + MediaQuery.paddingOf(sheetContext).bottom,
+          ),
         ],
       );
     },
@@ -290,6 +293,9 @@ class DetailActionBar extends StatefulWidget {
 
   /// Buttons stop growing here on wide panes.
   static const double maxContentWidth = 640;
+
+  /// Height above the bottom safe area.
+  static const double height = 59;
 
   @override
   State<DetailActionBar> createState() => _DetailActionBarState();

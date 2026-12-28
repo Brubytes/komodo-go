@@ -8,6 +8,7 @@ import 'package:komodo_go/core/router/polling_route_aware_state.dart';
 import 'package:komodo_go/core/theme/app_tokens.dart';
 import 'package:komodo_go/core/theme/status_colors.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
+import 'package:komodo_go/core/utils/relative_time.dart';
 import 'package:komodo_go/core/widgets/async/async_content.dart';
 import 'package:komodo_go/core/widgets/async/refresh_helpers.dart';
 import 'package:komodo_go/core/widgets/detail/detail_widgets.dart';
@@ -202,7 +203,7 @@ class _UpdateDetailContent extends ConsumerWidget {
             DetailFact(
               icon: AppIcons.clock,
               label: 'Started',
-              value: _formatDateTime(update.startedAt),
+              value: formatDateTime(update.startedAt),
             ),
           ],
         ),
@@ -238,7 +239,7 @@ class _UpdateDetailContent extends ConsumerWidget {
               if (update.endedAt case final endedAt?)
                 DetailKeyValueRow(
                   label: 'Ended',
-                  value: _formatDateTime(endedAt),
+                  value: formatDateTime(endedAt),
                   bottomPadding: 0,
                 ),
             ],
@@ -417,19 +418,6 @@ IconData _targetIcon(ResourceTargetType? type) {
     ResourceTargetType.unknown ||
     null => AppIcons.widgets,
   };
-}
-
-String _formatDateTime(DateTime dateTime) {
-  final local = dateTime.toLocal();
-  final date =
-      '${local.year.toString().padLeft(4, '0')}-'
-      '${local.month.toString().padLeft(2, '0')}-'
-      '${local.day.toString().padLeft(2, '0')}';
-  final time =
-      '${local.hour.toString().padLeft(2, '0')}:'
-      '${local.minute.toString().padLeft(2, '0')}:'
-      '${local.second.toString().padLeft(2, '0')}';
-  return '$date $time';
 }
 
 String _formatDuration(Duration? duration) {

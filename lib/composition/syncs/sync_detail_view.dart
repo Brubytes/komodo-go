@@ -512,7 +512,7 @@ class _SyncHeader extends StatelessWidget {
     final config = syncResource.config;
     final repoLabel = (repoName ?? '').isNotEmpty ? repoName! : config.repo;
     final branch = config.branch.trim();
-    final path = config.resourcePath.join('/');
+    final path = config.resourcePath.join(', ');
 
     return DetailResourceHeader(
       banner: _banner(),

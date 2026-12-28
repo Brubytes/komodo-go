@@ -134,7 +134,10 @@ class _SegmentContent extends StatelessWidget {
           const SizedBox(width: 6),
         ],
         Flexible(
-          child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(label, maxLines: 1),
+          ),
         ),
         if (badgeCount != null && badgeCount! > 0) ...[
           const SizedBox(width: 6),
