@@ -90,26 +90,37 @@ class ServerLogSnapshot {
 }) {
   if (input.isEmpty) return (text: input, truncated: false);
 
-  var start = 0;
-  var lines = 1;
-  for (var index = input.length - 1; index >= 0; index--) {
-    if (input.codeUnitAt(index) != 10 || index == input.length - 1) continue;
-    lines += 1;
-    if (lines > maxLines) {
-      start = index + 1;
-      break;
+  // `docker compose logs --tail` counts per service and prints one service
+  // after another, so a cap over the whole text would drop quiet services.
+  final lines =
+      (input.endsWith('\n') ? input.substring(0, input.length - 1) : input)
+          .split('\n');
+  var text = input;
+  if (lines.length > maxLines) {
+    final kept = <String>[];
+    final countByService = <String?, int>{};
+    for (final line in lines.reversed) {
+      final service = logLineService(line);
+      final count = countByService[service] ?? 0;
+      if (count == maxLines) continue;
+      countByService[service] = count + 1;
+      kept.add(line);
     }
+    if (kept.length < lines.length) text = kept.reversed.join('\n');
   }
+  final linesDropped = text.length < input.length;
 
-  if (input.length - start > maxCharacters) {
-    start = input.length - maxCharacters;
-    final nextNewline = input.indexOf('\n', start);
-    if (nextNewline >= 0 && nextNewline < input.length - 1) {
-      start = nextNewline + 1;
-    }
+  if (text.length <= maxCharacters) {
+    return (text: text, truncated: linesDropped);
   }
-
-  return (text: input.substring(start), truncated: start > 0);
+  // Drop the oldest output, not the first service.
+  text = mergeLogStreams(text, '');
+  var start = text.length - maxCharacters;
+  final nextNewline = text.indexOf('\n', start);
+  if (nextNewline >= 0 && nextNewline < text.length - 1) {
+    start = nextNewline + 1;
+  }
+  return (text: text.substring(start), truncated: true);
 }
 
 enum LogSearchCombinator {

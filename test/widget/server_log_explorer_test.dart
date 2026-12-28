@@ -519,6 +519,41 @@ void main() {
     expect(spans.where((span) => span.style == style), hasLength(3));
     expect(highlightLogTerms('plain', const [], style), hasLength(1));
   });
+
+  testWidgets('says so when a refresh fails while old lines are shown', (
+    tester,
+  ) async {
+    var fail = false;
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: ServerLogExplorer(
+                loader: (_) async {
+                  if (fail) throw Exception('offline');
+                  return const ServerLogSnapshot(
+                    stdout: 'recent line',
+                    success: true,
+                  );
+                },
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.textContaining('Refresh failed'), findsNothing);
+
+    fail = true;
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pump(const Duration(milliseconds: 500));
+
+    expect(find.textContaining('Refresh failed'), findsOneWidget);
+    expect(find.textContaining('recent line'), findsWidgets);
+    await tester.pumpWidget(const SizedBox());
+  });
 }
 
 String _two(int value) => value.toString().padLeft(2, '0');

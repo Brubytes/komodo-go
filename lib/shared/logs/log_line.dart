@@ -170,6 +170,9 @@ List<LogEntry> parseLogEntries(String text) {
   return entries;
 }
 
+/// Compose service of a raw line, or null without a prefix.
+String? logLineService(String line) => _splitPrefix(stripAnsi(line)).service;
+
 /// Sortable timestamp of a raw line (after any compose prefix), or null.
 String? _sortKey(String line) =>
     // Drop the trailing separator whitespace so keys compare cleanly.

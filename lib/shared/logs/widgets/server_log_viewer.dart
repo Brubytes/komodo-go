@@ -296,6 +296,8 @@ class _ServerLogViewerState extends State<ServerLogViewer> {
           ? _controller.error == null
                 ? 'Pending'
                 : 'Unavailable'
+          : _controller.error != null && _controller.log != null
+          ? 'Refresh failed'
           : _controller.isSearching
           ? 'Filtered'
           : 'Unfiltered',
