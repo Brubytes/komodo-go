@@ -193,6 +193,7 @@ The app follows the Komodo web UI (names, icons, state colors, tab order) and on
 ### Lists
 
 - Rows are `ResourceCard`s inside a `RowGroup` / `SliverRowGroup` (one bordered card, hairlines between rows), with `GroupHeader` above a group.
+- Settings screens use the same rows: row actions in the "⋮" menu, adding with "+" in the app bar (no floating buttons).
 - Containers and services show image, CPU and memory with `ResourceUsageLine`.
 
 ### Detail Pages (Reusable UI Kit)
@@ -244,6 +245,7 @@ Detail screens should follow the same layout and components so we can apply a co
 - Shell route with bottom navigation wrapper
 - Auth guard: Unauthenticated users redirect to `/login`
 - Router watches `authProvider` for automatic redirects
+- Splash, login and the shell replace each other without a transition (`_rootPage`). The shell's navigators use global keys, so two shells must never overlap.
 
 ## Important Notes
 
