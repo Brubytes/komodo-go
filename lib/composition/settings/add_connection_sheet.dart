@@ -60,6 +60,8 @@ class AddConnectionSheet extends HookConsumerWidget {
           draft.customHeaders.isNotEmpty,
     );
 
+    // Once a submit failed, errors go away as the fields are filled.
+    final attempted = useState(false);
     final isSaving = useState(false);
     final saveError = useState<Failure?>(null);
 
@@ -107,7 +109,9 @@ class AddConnectionSheet extends HookConsumerWidget {
     );
 
     Future<void> handleSave() async {
-      if (isSaving.value || !(formKey.currentState?.validate() ?? false)) {
+      if (isSaving.value) return;
+      if (!(formKey.currentState?.validate() ?? false)) {
+        attempted.value = true;
         return;
       }
 
@@ -146,6 +150,9 @@ class AddConnectionSheet extends HookConsumerWidget {
             constraints: const BoxConstraints(maxWidth: 400),
             child: Form(
               key: formKey,
+              autovalidateMode: attempted.value
+                  ? AutovalidateMode.onUserInteraction
+                  : AutovalidateMode.disabled,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 mainAxisSize: MainAxisSize.min,

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
 import 'package:komodo_go/core/theme/app_tokens.dart';
@@ -80,6 +81,23 @@ class ResourceIconLabel extends StatelessWidget {
   }
 }
 
+/// [ResourceCard.trailing] of rows that only open a page.
+class RowChevron extends StatelessWidget {
+  const RowChevron({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(left: AppSpacing.sm, right: AppSpacing.md),
+      child: Icon(
+        AppIcons.chevron,
+        size: 18,
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
+      ),
+    );
+  }
+}
+
 /// Shared list row for resources (stacks, deployments, builds, repos, ...).
 ///
 /// Layout: state-colored type icon, then title + state pill, one line of
@@ -89,7 +107,9 @@ class ResourceCard extends StatelessWidget {
   const ResourceCard({
     required this.title,
     super.key,
+    this.titleMaxLines = 1,
     this.icon,
+    this.iconColor,
     this.subtitle,
     this.status,
     this.meta = const [],
@@ -110,8 +130,15 @@ class ResourceCard extends StatelessWidget {
 
   final String title;
 
+  /// More than one for fixed labels, which should never be cut off.
+  final int titleMaxLines;
+
   /// Icon of the resource type, drawn in the state color.
   final IconData? icon;
+
+  /// Replaces the state color, for rows whose color means something else,
+  /// e.g. a tag.
+  final Color? iconColor;
   final String? subtitle;
   final ResourceStatusSpec? status;
 
@@ -183,7 +210,7 @@ class ResourceCard extends StatelessWidget {
         if (stacked) ...[
           Text(
             title,
-            maxLines: 2,
+            maxLines: math.max(2, titleMaxLines),
             overflow: TextOverflow.ellipsis,
             style: titleStyle,
           ),
@@ -198,7 +225,7 @@ class ResourceCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   title,
-                  maxLines: 1,
+                  maxLines: titleMaxLines,
                   overflow: TextOverflow.ellipsis,
                   style: titleStyle,
                 ),
@@ -294,7 +321,9 @@ class ResourceCard extends StatelessWidget {
             Icon(
               icon,
               size: 22,
-              color: pillToneAccent(scheme, status?.tone ?? PillTone.neutral),
+              color:
+                  iconColor ??
+                  pillToneAccent(scheme, status?.tone ?? PillTone.neutral),
             ),
             const SizedBox(width: 14),
           ],

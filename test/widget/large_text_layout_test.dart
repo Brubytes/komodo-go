@@ -1,7 +1,3 @@
-import 'dart:io';
-
-import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:komodo_go/composition/home/widgets/home_server_stats.dart';
@@ -14,23 +10,7 @@ import 'package:komodo_go/features/servers/presentation/providers/servers_provid
 import 'package:komodo_go/features/servers/presentation/views/server_detail/server_stats_sections.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The default test font is one em wide per glyph, which says little about
-/// what fits on a phone. Its own family name keeps it out of other tests.
-const _font = 'LargeTextRoboto';
-
-Future<void> _loadFont() async {
-  final root = Platform.environment['FLUTTER_ROOT']!;
-  final loader = FontLoader(_font);
-  for (final weight in ['Regular', 'Medium', 'Bold']) {
-    final file = File(
-      '$root/bin/cache/artifacts/material_fonts/Roboto-$weight.ttf',
-    );
-    loader.addFont(
-      Future.syncValue(ByteData.sublistView(file.readAsBytesSync())),
-    );
-  }
-  await loader.load();
-}
+import '../support/text_layout.dart';
 
 class _FakeServers extends Servers {
   @override
@@ -66,41 +46,8 @@ final _stats = SystemStats(
   ],
 );
 
-/// Every visible text gets the height it needs and is not cut off.
-/// [mayShorten] lists texts that may end in an ellipsis.
-void _expectNothingClipped(
-  WidgetTester tester,
-  Finder scope, {
-  Set<String> mayShorten = const {},
-}) {
-  expect(tester.takeException(), isNull);
-  for (final element
-      in find
-          .descendant(of: scope, matching: find.byType(RichText))
-          .evaluate()) {
-    final paragraph = element.renderObject! as RenderParagraph;
-    final text = paragraph.text.toPlainText();
-    expect(
-      paragraph.textSize.height,
-      lessThanOrEqualTo(paragraph.size.height + 0.5),
-      reason: '"$text" is clipped vertically',
-    );
-    expect(
-      paragraph.textSize.width,
-      lessThanOrEqualTo(paragraph.size.width + 0.5),
-      reason: '"$text" is clipped horizontally',
-    );
-    if (mayShorten.contains(text)) continue;
-    expect(
-      paragraph.didExceedMaxLines,
-      isFalse,
-      reason: '"$text" is ellipsized',
-    );
-  }
-}
-
 void main() {
-  setUpAll(_loadFont);
+  setUpAll(loadRoboto);
 
   Future<void> pump(WidgetTester tester, double scale, Widget child) async {
     tester.view.physicalSize = const Size(320, 1600);
@@ -124,7 +71,7 @@ void main() {
         ],
         child: MaterialApp(
           theme: theme.copyWith(
-            textTheme: theme.textTheme.apply(fontFamily: _font),
+            textTheme: theme.textTheme.apply(fontFamily: robotoFamily),
           ),
           home: child,
         ),
@@ -155,7 +102,7 @@ void main() {
             ),
           ),
         );
-        _expectNothingClipped(tester, find.byType(ServerUsageCard));
+        expectNothingClipped(tester, find.byType(ServerUsageCard));
         expect(find.text('Network'), findsOneWidget);
         expect(find.textContaining('KB/s'), findsOneWidget);
         expect(find.text('Updated 5m ago'), findsOneWidget);
@@ -172,7 +119,7 @@ void main() {
             ),
           ),
         );
-        _expectNothingClipped(tester, find.byType(DetailValueRow));
+        expectNothingClipped(tester, find.byType(DetailValueRow));
       });
 
       testWidgets('history charts fit', (tester) async {
@@ -205,7 +152,7 @@ void main() {
           ),
         );
         // The section heading shares its line with the interval menu.
-        _expectNothingClipped(
+        expectNothingClipped(
           tester,
           find.byType(StatsHistoryContent),
           mayShorten: {'Historical'},
@@ -220,7 +167,7 @@ void main() {
         expect(find.text('100%'), findsOneWidget);
         // Up to 1.2 the table keeps its columns and long names are shortened;
         // above that everything is readable in full.
-        _expectNothingClipped(
+        expectNothingClipped(
           tester,
           find.byType(HomeServerStats),
           mayShorten: scale == 1 ? {'production-eu-1'} : {},
@@ -258,7 +205,7 @@ void main() {
             ),
           ),
         );
-        _expectNothingClipped(tester, find.byType(TabBar));
+        expectNothingClipped(tester, find.byType(TabBar));
 
         // Tabs that don't fit are reached by scrolling.
         await tester.ensureVisible(find.text('Config'));

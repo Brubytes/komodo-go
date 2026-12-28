@@ -106,7 +106,7 @@ class _TagEditorSheetState extends State<TagEditorSheet>
             child: InputDecorator(
               decoration: const InputDecoration(
                 labelText: 'Color',
-                prefixIcon: Icon(Icons.palette_outlined),
+                prefixIcon: Icon(AppIcons.theme),
               ),
               child: Row(
                 children: [
@@ -120,7 +120,7 @@ class _TagEditorSheetState extends State<TagEditorSheet>
                   ),
                   const SizedBox(width: AppSpacing.sm),
                   Expanded(child: Text(_color.label)),
-                  const Icon(Icons.expand_more, size: 20),
+                  const Icon(AppIcons.chevronDown, size: 20),
                 ],
               ),
             ),
@@ -177,7 +177,9 @@ class _TagColorPickerPage extends StatelessWidget {
                 ),
               ),
               title: Text(c.label),
-              trailing: isSelected ? const Icon(Icons.check, size: 20) : null,
+              trailing: isSelected
+                  ? const Icon(AppIcons.check, size: 20)
+                  : null,
               onTap: () => Navigator.of(context).pop(c),
             );
           },

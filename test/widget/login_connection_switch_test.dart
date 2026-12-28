@@ -8,6 +8,7 @@ import 'package:komodo_go/core/providers/connections_provider.dart';
 import 'package:komodo_go/features/auth/data/models/auth_state.dart';
 import 'package:komodo_go/features/auth/presentation/providers/auth_provider.dart';
 import 'package:komodo_go/features/auth/presentation/views/login_view.dart';
+import 'package:komodo_go/features/auth/presentation/widgets/advanced_connection_settings_card.dart';
 import 'package:material_ui/material_ui.dart';
 
 class _TestAuth extends Auth {
@@ -168,6 +169,55 @@ void main() {
       expect(find.text('Invalid API credentials'), findsNothing);
     },
   );
+
+  testWidgets('Field errors go away as the fields are filled', (tester) async {
+    await openLogin(tester, const []);
+    await tester.tap(find.text('Connect to Komodo'));
+    await tester.pumpAndSettle();
+
+    final url = find.byKey(const Key('login_serverUrl'));
+    await tester.enterText(url, 'x');
+    await tester.enterText(url, '');
+    await tester.pumpAndSettle();
+    expect(find.text('Please enter the server URL'), findsNothing);
+
+    final save = find.byKey(const Key('login_saveConnection'));
+    await tester.ensureVisible(save);
+    await tester.pumpAndSettle();
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(find.text('Please enter the server URL'), findsOneWidget);
+    expect(find.text('Please enter your API key'), findsOneWidget);
+    expect(find.text('Please enter your API secret'), findsOneWidget);
+
+    await tester.enterText(url, 'https://komodo.example.com');
+    await tester.pumpAndSettle();
+    expect(find.text('Please enter the server URL'), findsNothing);
+    expect(find.text('Please enter your API key'), findsOneWidget);
+
+    await tester.enterText(find.byKey(const Key('login_apiKey')), 'k:s');
+    await tester.pumpAndSettle();
+    expect(find.text('Please enter your API key'), findsNothing);
+    expect(find.text('Please enter your API secret'), findsNothing);
+  });
+
+  testWidgets('Advanced config is as wide as the fields', (tester) async {
+    await openLogin(tester, const []);
+    await tester.tap(find.text('Connect to Komodo'));
+    await tester.pumpAndSettle();
+
+    final field = tester.getRect(find.byKey(const Key('login_serverUrl')));
+    final card = tester.getRect(
+      find
+          .descendant(
+            of: find.byType(AdvancedConnectionSettingsCard),
+            matching: find.byType(Material),
+          )
+          .first,
+    );
+    expect(card.left, field.left);
+    expect(card.right, field.right);
+  });
 
   testWidgets('Selects a saved connection from login view', (tester) async {
     final connection = ConnectionProfile(

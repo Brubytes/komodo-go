@@ -7,15 +7,15 @@ import 'package:komodo_go/core/theme/app_tokens.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
 import 'package:komodo_go/core/ui/app_motion.dart';
 import 'package:komodo_go/core/ui/app_snack_bar.dart';
-import 'package:komodo_go/core/widgets/app_floating_action_button.dart';
 import 'package:komodo_go/core/widgets/async/action_busy_overlay.dart';
 import 'package:komodo_go/core/widgets/async/refresh_helpers.dart';
 import 'package:komodo_go/core/widgets/async/stale_data_banner.dart';
-import 'package:komodo_go/core/widgets/detail/detail_pills.dart';
 import 'package:komodo_go/core/widgets/dialogs/confirm_destructive_dialog.dart';
 import 'package:komodo_go/core/widgets/empty_error_state.dart';
 import 'package:komodo_go/core/widgets/main_app_bar.dart';
-import 'package:komodo_go/core/widgets/surfaces/app_card_surface.dart';
+import 'package:komodo_go/core/widgets/resource_list/resource_card.dart';
+import 'package:komodo_go/core/widgets/resource_list/resource_card_support.dart';
+import 'package:komodo_go/core/widgets/surfaces/row_group.dart';
 import 'package:komodo_go/features/providers/data/models/docker_registry_account.dart';
 import 'package:komodo_go/features/providers/data/models/git_provider_account.dart';
 import 'package:komodo_go/features/providers/presentation/providers/docker_registry_provider.dart';
@@ -23,7 +23,6 @@ import 'package:komodo_go/features/providers/presentation/providers/git_provider
 import 'package:komodo_go/features/providers/presentation/widgets/docker_registry_editor_sheet.dart';
 import 'package:komodo_go/features/providers/presentation/widgets/git_provider_editor_sheet.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:skeletonizer/skeletonizer.dart';
 
 class ProvidersView extends ConsumerStatefulWidget {
   const ProvidersView({super.key});
@@ -44,14 +43,17 @@ class _ProvidersViewState extends ConsumerState<ProvidersView> {
     final isBusy = gitActionsState.isLoading || registryActionsState.isLoading;
 
     return Scaffold(
-      appBar: const MainAppBar(
+      appBar: MainAppBar(
         title: 'Providers',
         icon: AppIcons.repos,
-      ),
-      floatingActionButton: AppSecondaryFab.extended(
-        onPressed: isBusy ? null : () => _createProvider(context, ref),
-        icon: const Icon(AppIcons.add),
-        label: const Text('Add'),
+        actions: [
+          IconButton(
+            key: const ValueKey('providers_add'),
+            tooltip: 'Add provider',
+            icon: const Icon(AppIcons.add),
+            onPressed: isBusy ? null : () => _createProvider(context, ref),
+          ),
+        ],
       ),
       body: Stack(
         children: [
@@ -113,8 +115,7 @@ class _ProvidersViewState extends ConsumerState<ProvidersView> {
           onRetry: () => unawaited(_refresh()),
           padding: const EdgeInsets.only(bottom: AppSpacing.md),
         ),
-        const _SectionHeader(title: 'Git Providers'),
-        const Gap(AppSpacing.sm),
+        const GroupHeader(title: 'Git Providers'),
         if (providers == null)
           ErrorStateView.fromError(
             title: 'Failed to load providers',
@@ -124,22 +125,24 @@ class _ProvidersViewState extends ConsumerState<ProvidersView> {
         else if (providers.isEmpty)
           const _SectionHint(message: 'No git provider accounts yet.')
         else
-          ..._buildCards(
+          _rows(
             'git',
             providers.map(
               (provider) => (
                 provider.id,
-                _ProviderTile(
-                  provider: provider,
+                _AccountTile(
+                  icon: AppIcons.repos,
+                  domain: provider.domain,
+                  username: provider.username,
+                  https: provider.https,
                   onEdit: () => _editGitProvider(context, ref, provider),
                   onDelete: () => _deleteGitProvider(context, ref, provider),
                 ),
               ),
             ),
           ),
-        const Gap(20),
-        const _SectionHeader(title: 'Registry Accounts'),
-        const Gap(AppSpacing.sm),
+        const Gap(AppSpacing.xl),
+        const GroupHeader(title: 'Registry Accounts'),
         if (registries == null)
           ErrorStateView.fromError(
             title: 'Failed to load registries',
@@ -149,13 +152,15 @@ class _ProvidersViewState extends ConsumerState<ProvidersView> {
         else if (registries.isEmpty)
           const _SectionHint(message: 'No registry accounts yet.')
         else
-          ..._buildCards(
+          _rows(
             'registry',
             registries.map(
               (registry) => (
                 registry.id,
-                _RegistryTile(
-                  registry: registry,
+                _AccountTile(
+                  icon: AppIcons.package,
+                  domain: registry.domain,
+                  username: registry.username,
                   onEdit: () => _editRegistry(context, ref, registry),
                   onDelete: () => _deleteRegistry(context, ref, registry),
                 ),
@@ -166,18 +171,16 @@ class _ProvidersViewState extends ConsumerState<ProvidersView> {
     );
   }
 
-  List<Widget> _buildCards(String group, Iterable<(String, Widget)> tiles) {
-    final items = <Widget>[];
-    var index = 0;
-    for (final (id, tile) in tiles) {
-      items.add(_intro.wrap(index, tile, id: '$group/$id'));
-      index += 1;
-      items.add(const Gap(AppSpacing.md));
-    }
-    if (items.isNotEmpty) {
-      items.removeLast();
-    }
-    return items;
+  Widget _rows(String group, Iterable<(String, Widget)> tiles) {
+    return RowGroup(
+      children: [
+        for (final (index, (id, tile)) in tiles.indexed)
+          KeyedSubtree(
+            key: ValueKey('$group/$id'),
+            child: _intro.wrap(index, tile, id: '$group/$id'),
+          ),
+      ],
+    );
   }
 
   Future<void> _createProvider(BuildContext context, WidgetRef ref) async {
@@ -365,101 +368,30 @@ class _ProvidersViewState extends ConsumerState<ProvidersView> {
 class _ProvidersSkeletonList extends StatelessWidget {
   const _ProvidersSkeletonList();
 
+  static const _rows = ResourceCardSkeletonList(
+    title: 'Account domain',
+    metaLeft: 'username@domain',
+    count: 3,
+    padding: EdgeInsets.zero,
+  );
+
   @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-
-    return Skeletonizer(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text('Git Providers', style: textTheme.titleSmall),
-            const Gap(AppSpacing.sm),
-            ...List.generate(
-              3,
-              (_) => Padding(
-                padding: const EdgeInsets.only(bottom: AppSpacing.md),
-                child: AppCardSurface(
-                  padding: EdgeInsets.zero,
-                  child: Padding(
-                    padding: const EdgeInsets.all(14),
-                    child: Row(
-                      children: [
-                        const CircleAvatar(radius: 16),
-                        const Gap(AppSpacing.sm),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Provider name',
-                                style: textTheme.titleSmall,
-                              ),
-                              const Gap(AppSpacing.xs),
-                              Text(
-                                'Username • Host',
-                                style: textTheme.bodySmall,
-                              ),
-                            ],
-                          ),
-                        ),
-                        const Gap(AppSpacing.sm),
-                        const Chip(label: Text('Active')),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            const Gap(AppSpacing.sm),
-            Text('Registry Accounts', style: textTheme.titleSmall),
-            const Gap(AppSpacing.sm),
-            ...List.generate(
-              3,
-              (_) => Padding(
-                padding: const EdgeInsets.only(bottom: AppSpacing.md),
-                child: AppCardSurface(
-                  padding: EdgeInsets.zero,
-                  child: Padding(
-                    padding: const EdgeInsets.all(14),
-                    child: Row(
-                      children: [
-                        const CircleAvatar(radius: 16),
-                        const Gap(AppSpacing.sm),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Registry name',
-                                style: textTheme.titleSmall,
-                              ),
-                              const Gap(AppSpacing.xs),
-                              Text(
-                                'Username • Host',
-                                style: textTheme.bodySmall,
-                              ),
-                            ],
-                          ),
-                        ),
-                        const Gap(AppSpacing.sm),
-                        const Chip(label: Text('Active')),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
+    return const Padding(
+      padding: EdgeInsets.all(AppSpacing.lg),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          GroupHeader(title: 'Git Providers'),
+          _rows,
+          Gap(AppSpacing.xl),
+          GroupHeader(title: 'Registry Accounts'),
+          _rows,
+        ],
       ),
     );
   }
 }
-
-enum _ProviderAction { edit, delete }
 
 enum _ProviderType { git, registry }
 
@@ -511,40 +443,6 @@ class _ProviderTypeSheet extends StatelessWidget {
   }
 }
 
-class _SectionHeader extends StatelessWidget {
-  const _SectionHeader({required this.title});
-
-  final String title;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
-      child: Row(
-        children: [
-          Text(
-            title,
-            style: textTheme.titleSmall?.copyWith(
-              fontWeight: FontWeight.w800,
-              color: scheme.onSurfaceVariant,
-              letterSpacing: 0.1,
-            ),
-          ),
-          const Spacer(),
-          Container(
-            width: 34,
-            height: 1,
-            color: scheme.outlineVariant.withValues(alpha: 0.6),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _SectionHint extends StatelessWidget {
   const _SectionHint({required this.message});
 
@@ -556,7 +454,7 @@ class _SectionHint extends StatelessWidget {
 
     return Padding(
       padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.sm,
+        horizontal: AppSpacing.xs,
         vertical: 6,
       ),
       child: Text(
@@ -569,177 +467,41 @@ class _SectionHint extends StatelessWidget {
   }
 }
 
-class _ProviderTile extends StatelessWidget {
-  const _ProviderTile({
-    required this.provider,
+class _AccountTile extends StatelessWidget {
+  const _AccountTile({
+    required this.icon,
+    required this.domain,
+    required this.username,
     required this.onEdit,
     required this.onDelete,
+    this.https,
   });
 
-  final GitProviderAccount provider;
+  final IconData icon;
+  final String domain;
+  final String username;
+
+  /// Null for registries, which have no such setting.
+  final bool? https;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final subtitle = '${provider.username}@${provider.domain}';
-
-    final cardRadius = BorderRadius.circular(AppTokens.radiusLg);
-
-    return AppCardSurface(
-      padding: EdgeInsets.zero,
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: cardRadius,
-        clipBehavior: Clip.antiAlias,
-        child: ListTile(
-          leading: Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: scheme.primary.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(AppTokens.radiusMd),
-            ),
-            child: Icon(AppIcons.repos, color: scheme.primary, size: 18),
+    final https = this.https;
+    return ResourceCard(
+      icon: icon,
+      title: domain,
+      meta: [
+        ResourceIconLabel(icon: AppIcons.user, label: username),
+        if (https != null)
+          ResourceIconLabel(
+            icon: https ? AppIcons.lock : AppIcons.globe,
+            label: https ? 'HTTPS' : 'HTTP',
           ),
-          title: Text(
-            provider.domain,
-            style: Theme.of(
-              context,
-            ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
-          ),
-          subtitle: Text(
-            subtitle,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-          trailing: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextPill(label: provider.https ? 'HTTPS' : 'HTTP'),
-              const Gap(AppSpacing.xs),
-              PopupMenuButton<_ProviderAction>(
-                onSelected: (action) {
-                  switch (action) {
-                    case _ProviderAction.edit:
-                      onEdit();
-                    case _ProviderAction.delete:
-                      onDelete();
-                  }
-                },
-                itemBuilder: (context) => [
-                  PopupMenuItem(
-                    value: _ProviderAction.edit,
-                    child: Row(
-                      children: [
-                        Icon(AppIcons.edit, color: scheme.primary, size: 18),
-                        const Gap(AppSpacing.sm),
-                        const Text('Edit'),
-                      ],
-                    ),
-                  ),
-                  PopupMenuItem(
-                    value: _ProviderAction.delete,
-                    child: Row(
-                      children: [
-                        Icon(AppIcons.delete, color: scheme.error, size: 18),
-                        const Gap(AppSpacing.sm),
-                        const Text('Delete'),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-          onTap: onEdit,
-        ),
-      ),
-    );
-  }
-}
-
-class _RegistryTile extends StatelessWidget {
-  const _RegistryTile({
-    required this.registry,
-    required this.onEdit,
-    required this.onDelete,
-  });
-
-  final DockerRegistryAccount registry;
-  final VoidCallback onEdit;
-  final VoidCallback onDelete;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final subtitle = '${registry.username}@${registry.domain}';
-
-    final cardRadius = BorderRadius.circular(AppTokens.radiusLg);
-
-    return AppCardSurface(
-      padding: EdgeInsets.zero,
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: cardRadius,
-        clipBehavior: Clip.antiAlias,
-        child: ListTile(
-          leading: Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: scheme.tertiary.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(AppTokens.radiusMd),
-            ),
-            child: Icon(AppIcons.package, color: scheme.tertiary, size: 18),
-          ),
-          title: Text(
-            registry.domain,
-            style: Theme.of(
-              context,
-            ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
-          ),
-          subtitle: Text(
-            subtitle,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-          trailing: PopupMenuButton<_ProviderAction>(
-            onSelected: (action) {
-              switch (action) {
-                case _ProviderAction.edit:
-                  onEdit();
-                case _ProviderAction.delete:
-                  onDelete();
-              }
-            },
-            itemBuilder: (context) => [
-              PopupMenuItem(
-                value: _ProviderAction.edit,
-                child: Row(
-                  children: [
-                    Icon(AppIcons.edit, color: scheme.primary, size: 18),
-                    const Gap(AppSpacing.sm),
-                    const Text('Edit'),
-                  ],
-                ),
-              ),
-              PopupMenuItem(
-                value: _ProviderAction.delete,
-                child: Row(
-                  children: [
-                    Icon(AppIcons.delete, color: scheme.error, size: 18),
-                    const Gap(AppSpacing.sm),
-                    const Text('Delete'),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          onTap: onEdit,
-        ),
-      ),
+      ],
+      menuBuilder: () => editDeleteMenu(onEdit: onEdit, onDelete: onDelete),
+      onTap: onEdit,
     );
   }
 }

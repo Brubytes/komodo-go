@@ -105,6 +105,34 @@ List<DetailActionGroup> resourceMenuGroups({
   ];
 }
 
+/// Menu of rows that can only be edited and deleted.
+List<DetailActionGroup> editDeleteMenu({
+  required VoidCallback onEdit,
+  required VoidCallback onDelete,
+  Key? editKey,
+  Key? deleteKey,
+}) {
+  return [
+    DetailActionGroup(
+      items: [
+        DetailActionItem(
+          key: editKey,
+          label: 'Edit',
+          icon: AppIcons.edit,
+          onSelected: onEdit,
+        ),
+        DetailActionItem(
+          key: deleteKey,
+          label: 'Delete',
+          icon: AppIcons.delete,
+          destructive: true,
+          onSelected: onDelete,
+        ),
+      ],
+    ),
+  ];
+}
+
 /// Tag pills capped at [max] with a "+N" overflow pill.
 List<Widget> resourceTagPills(List<String> tags, {int max = 2}) {
   if (tags.isEmpty) return const [];

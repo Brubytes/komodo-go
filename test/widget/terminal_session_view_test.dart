@@ -95,6 +95,17 @@ void main() {
       expect(find.text('main'), findsOneWidget);
       expect(find.text('ops'), findsOneWidget);
 
+      final chips = tester
+          .widgetList<ChoiceChip>(find.byType(ChoiceChip))
+          .toList();
+      expect([for (final chip in chips) chip.selected], [true, false]);
+      expect(chips.every((chip) => chip.onSelected != null), isTrue);
+      // Tapping the open session does not reconnect it.
+      await tester.tap(find.text('main'));
+      await tester.pump();
+      expect(find.text('CONNECTED'), findsOneWidget);
+      expect(fakeConn.isConnected, isTrue);
+
       final terminal = tester
           .widget<TerminalView>(find.byType(TerminalView))
           .terminal;

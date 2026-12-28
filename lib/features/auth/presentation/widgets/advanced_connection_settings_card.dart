@@ -19,6 +19,7 @@ class AdvancedConnectionSettingsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Card(
+      margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -27,7 +28,9 @@ class AdvancedConnectionSettingsCard extends StatelessWidget {
             leading: const Icon(AppIcons.settings),
             title: const Text('Advanced config'),
             subtitle: const Text('Headers & more'),
-            trailing: Icon(expanded ? Icons.expand_less : Icons.expand_more),
+            trailing: Icon(
+              expanded ? AppIcons.chevronUp : AppIcons.chevronDown,
+            ),
             onTap: onToggle,
           ),
           if (expanded) const Divider(height: 1),

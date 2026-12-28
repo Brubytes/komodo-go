@@ -46,6 +46,7 @@ abstract class AppIcons {
   // Directional
   static const IconData chevron = LucideIcons.chevronRight;
   static const IconData chevronDown = LucideIcons.chevronDown;
+  static const IconData chevronUp = LucideIcons.chevronUp;
 
   // Status / states
   static const IconData loading = LucideIcons.loader;
@@ -77,6 +78,8 @@ abstract class AppIcons {
   static const IconData globe = LucideIcons.globe;
   static const IconData code = LucideIcons.code;
   static const IconData terminal = LucideIcons.terminal;
+  static const IconData keyboard = LucideIcons.keyboard;
+  static const IconData keyboardHide = LucideIcons.keyboardOff;
   static const IconData send = LucideIcons.send;
   static const IconData star = LucideIcons.star;
   static const IconData mail = LucideIcons.mail;

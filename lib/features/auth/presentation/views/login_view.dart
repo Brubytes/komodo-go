@@ -174,6 +174,7 @@ class LoginView extends HookConsumerWidget {
                           ),
                           const Gap(8),
                           Card(
+                            margin: EdgeInsets.zero,
                             clipBehavior: Clip.antiAlias,
                             child: Column(
                               children: [
@@ -297,6 +298,8 @@ class _ConnectionSetupPage extends HookConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final authState = ref.watch(authProvider);
     final submitted = useState(false);
+    // Once a submit failed, errors go away as the fields are filled.
+    final attempted = useState(false);
     final scroll = useScrollController();
     final draft = ref.watch(connectionDraftProvider);
     final draftNotifier = ref.read(connectionDraftProvider.notifier);
@@ -388,6 +391,8 @@ class _ConnectionSetupPage extends HookConsumerWidget {
             scroll.jumpTo(scroll.position.maxScrollExtent);
           }
         });
+      } else {
+        attempted.value = true;
       }
     }
 
@@ -404,6 +409,9 @@ class _ConnectionSetupPage extends HookConsumerWidget {
               constraints: const BoxConstraints(maxWidth: 400),
               child: Form(
                 key: formKey,
+                autovalidateMode: attempted.value
+                    ? AutovalidateMode.onUserInteraction
+                    : AutovalidateMode.disabled,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [

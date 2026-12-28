@@ -14,6 +14,7 @@ import 'package:komodo_go/core/widgets/async/stale_data_banner.dart';
 import 'package:komodo_go/core/widgets/empty_state_view.dart';
 import 'package:komodo_go/core/widgets/main_app_bar.dart';
 import 'package:komodo_go/core/widgets/surfaces/app_card_surface.dart';
+import 'package:komodo_go/core/widgets/surfaces/row_group.dart';
 import 'package:komodo_go/features/deployments/data/repositories/deployment_repository.dart';
 import 'package:komodo_go/features/deployments/presentation/providers/deployments_provider.dart';
 import 'package:komodo_go/features/stacks/data/repositories/stack_repository.dart';
@@ -56,7 +57,7 @@ class _AutoUpdateReviewViewState extends ConsumerState<AutoUpdateReviewView> {
     return Scaffold(
       appBar: const MainAppBar(
         title: 'Auto-update review',
-        icon: Icons.system_update_alt,
+        icon: AppIcons.updateAvailable,
       ),
       body: RefreshIndicator(
         onRefresh: () async {
@@ -101,7 +102,7 @@ class _AutoUpdateReviewViewState extends ConsumerState<AutoUpdateReviewView> {
                             dimension: 18,
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
-                        : const Icon(Icons.refresh_outlined),
+                        : const Icon(AppIcons.refresh),
                     label: Text(
                       _checking ? 'Checking images…' : 'Check all now',
                     ),
@@ -132,64 +133,55 @@ class _AutoUpdateReviewViewState extends ConsumerState<AutoUpdateReviewView> {
               )
             else if (_candidates.isEmpty)
               const EmptyStateView.inline(
-                icon: Icons.verified_outlined,
+                icon: AppIcons.ok,
                 title: 'Everything is up to date',
                 message: 'Run a global check to refresh image status.',
               )
             else ...[
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      '${_candidates.length} candidate${_candidates.length == 1 ? '' : 's'}',
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ),
-                  TextButton(
-                    onPressed: busy
-                        ? null
-                        : () => setState(() {
-                            if (_selected.length == _candidates.length) {
-                              _selected.clear();
-                            } else {
-                              _selected
-                                ..clear()
-                                ..addAll(_candidates.map((item) => item.key));
-                            }
-                          }),
-                    child: Text(
-                      _selected.length == _candidates.length
-                          ? 'Clear all'
-                          : 'Select all',
-                    ),
-                  ),
-                ],
-              ),
-              const Gap(AppSpacing.sm),
-              for (final candidate in _candidates) ...[
-                AppCardSurface(
-                  padding: EdgeInsets.zero,
-                  child: CheckboxListTile(
-                    key: ValueKey('update_candidate_${candidate.key}'),
-                    value: _selected.contains(candidate.key),
-                    onChanged: busy
-                        ? null
-                        : (selected) => setState(() {
-                            if (selected ?? false) {
-                              _selected.add(candidate.key);
-                            } else {
-                              _selected.remove(candidate.key);
-                            }
-                          }),
-                    secondary: Icon(candidate.icon),
-                    title: Text(candidate.name),
-                    subtitle: Text(candidate.summary),
+              GroupHeader(
+                title:
+                    '${_candidates.length} candidate${_candidates.length == 1 ? '' : 's'}',
+                trailing: TextButton(
+                  onPressed: busy
+                      ? null
+                      : () => setState(() {
+                          if (_selected.length == _candidates.length) {
+                            _selected.clear();
+                          } else {
+                            _selected
+                              ..clear()
+                              ..addAll(_candidates.map((item) => item.key));
+                          }
+                        }),
+                  child: Text(
+                    _selected.length == _candidates.length
+                        ? 'Clear all'
+                        : 'Select all',
                   ),
                 ),
-                const Gap(AppSpacing.sm),
-              ],
+              ),
+              RowGroup(
+                children: [
+                  for (final candidate in _candidates)
+                    CheckboxListTile(
+                      key: ValueKey('update_candidate_${candidate.key}'),
+                      value: _selected.contains(candidate.key),
+                      onChanged: busy
+                          ? null
+                          : (selected) => setState(() {
+                              if (selected ?? false) {
+                                _selected.add(candidate.key);
+                              } else {
+                                _selected.remove(candidate.key);
+                              }
+                            }),
+                      secondary: Icon(candidate.icon),
+                      title: Text(candidate.name),
+                      subtitle: Text(candidate.summary),
+                    ),
+                ],
+              ),
+              const Gap(AppSpacing.lg),
               FilledButton.icon(
                 key: const ValueKey('deploy_selected_updates'),
                 onPressed: busy || _selected.isEmpty ? null : _deploySelected,

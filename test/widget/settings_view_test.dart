@@ -122,6 +122,8 @@ void main() {
 
     final rateTile = find.byKey(const ValueKey('settings_about_rate'));
     await tester.scrollUntilVisible(rateTile, 200);
+    await tester.ensureVisible(rateTile);
+    await tester.pumpAndSettle();
     await tester.tap(rateTile);
     await tester.pumpAndSettle();
 

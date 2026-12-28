@@ -10,10 +10,13 @@ class DetailActionItem {
     required this.label,
     required this.icon,
     required this.onSelected,
+    this.key,
     this.destructive = false,
     this.enabled = true,
   });
 
+  /// Key of the menu entry, for tests.
+  final Key? key;
   final String label;
   final IconData icon;
   final VoidCallback? onSelected;
@@ -68,6 +71,7 @@ List<PopupMenuEntry<DetailActionItem>> buildDetailActionMenuEntries(
 
   PopupMenuEntry<DetailActionItem> row(DetailActionItem item) {
     return PopupMenuItem<DetailActionItem>(
+      key: item.key,
       value: item,
       enabled: item.enabled && item.onSelected != null,
       padding: const EdgeInsets.symmetric(

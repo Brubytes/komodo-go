@@ -58,6 +58,8 @@ class EditConnectionSheet extends HookConsumerWidget {
     final showAdvancedConfig = useState(false);
     final proxyAuthEnabled = useState(false);
     final customHeaders = useState<List<CustomHeader>>(const []);
+    // Once a submit failed, errors go away as the fields are filled.
+    final attempted = useState(false);
     final isSaving = useState(false);
     final saveError = useState<String?>(null);
     final hasExistingCredentials = useState<bool?>(null);
@@ -105,6 +107,7 @@ class EditConnectionSheet extends HookConsumerWidget {
 
     Future<void> save() async {
       if (!(formKey.currentState?.validate() ?? false)) {
+        attempted.value = true;
         return;
       }
 
@@ -154,6 +157,9 @@ class EditConnectionSheet extends HookConsumerWidget {
             constraints: const BoxConstraints(maxWidth: 400),
             child: Form(
               key: formKey,
+              autovalidateMode: attempted.value
+                  ? AutovalidateMode.onUserInteraction
+                  : AutovalidateMode.disabled,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 mainAxisSize: MainAxisSize.min,

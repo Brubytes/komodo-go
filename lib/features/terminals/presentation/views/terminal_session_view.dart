@@ -511,19 +511,27 @@ class _TerminalSessionViewState extends ConsumerState<TerminalSessionView> {
                     child: ChoiceChip(
                       label: Text(session.name),
                       selected: selected,
+                      selectedColor: scheme.primary,
+                      checkmarkColor: scheme.onPrimary,
+                      labelStyle: TextStyle(
+                        color: selected
+                            ? scheme.onPrimary
+                            : scheme.onSurfaceVariant,
+                        fontWeight: selected ? FontWeight.w600 : null,
+                      ),
                       visualDensity: VisualDensity.compact,
-                      onSelected: selected
-                          ? null
-                          : (_) {
-                              setState(() {
-                                _activeTerminalName = session.name;
-                                if (session.command.isNotEmpty) {
-                                  _activeShell = session.command;
-                                }
-                              });
-                              _terminal.buffer.clear();
-                              unawaited(_connectActiveSession());
-                            },
+                      // Without a callback the chip would look disabled.
+                      onSelected: (_) {
+                        if (selected) return;
+                        setState(() {
+                          _activeTerminalName = session.name;
+                          if (session.command.isNotEmpty) {
+                            _activeShell = session.command;
+                          }
+                        });
+                        _terminal.buffer.clear();
+                        unawaited(_connectActiveSession());
+                      },
                     ),
                   );
                 },
@@ -714,7 +722,7 @@ class _MobileTerminalKeyBar extends StatelessWidget {
               key: const ValueKey('terminal_keyboard_toggle'),
               tooltip: keyboardVisible ? 'Hide keyboard' : 'Show keyboard',
               icon: Icon(
-                keyboardVisible ? Icons.keyboard_hide : Icons.keyboard,
+                keyboardVisible ? AppIcons.keyboardHide : AppIcons.keyboard,
                 size: 20,
               ),
               onPressed: onToggleKeyboard,

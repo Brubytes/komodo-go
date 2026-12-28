@@ -9,17 +9,17 @@ import 'package:komodo_go/core/providers/demo_mode_provider.dart';
 import 'package:komodo_go/core/theme/app_tokens.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
 import 'package:komodo_go/core/ui/app_motion.dart';
-import 'package:komodo_go/core/widgets/app_floating_action_button.dart';
+import 'package:komodo_go/core/widgets/detail/detail_pills.dart';
 import 'package:komodo_go/core/widgets/empty_error_state.dart';
 import 'package:komodo_go/core/widgets/empty_state_view.dart';
 import 'package:komodo_go/core/widgets/main_app_bar.dart';
-import 'package:komodo_go/core/widgets/menus/komodo_popup_menu.dart';
-import 'package:komodo_go/core/widgets/surfaces/app_card_surface.dart';
+import 'package:komodo_go/core/widgets/resource_list/resource_card.dart';
+import 'package:komodo_go/core/widgets/resource_list/resource_card_support.dart';
+import 'package:komodo_go/core/widgets/surfaces/row_group_list_view.dart';
 import 'package:komodo_go/features/auth/data/models/auth_state.dart';
 import 'package:komodo_go/features/auth/presentation/providers/auth_provider.dart';
 import 'package:komodo_go/features/auth/presentation/widgets/edit_connection_sheet.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:skeletonizer/skeletonizer.dart';
 
 class ConnectionsView extends ConsumerStatefulWidget {
   const ConnectionsView({super.key});
@@ -41,13 +41,16 @@ class _ConnectionsViewState extends ConsumerState<ConnectionsView> {
         title: 'Connections',
         icon: AppIcons.network,
         onTitleLongPress: () => _showDemoEnableSheet(context, ref),
-      ),
-      floatingActionButton: AppSecondaryFab.extended(
-        onPressed: authAsync.isLoading
-            ? null
-            : () => AddConnectionSheet.show(context),
-        icon: const Icon(AppIcons.add),
-        label: const Text('Add'),
+        actions: [
+          IconButton(
+            key: const ValueKey('connections_add'),
+            tooltip: 'Add connection',
+            icon: const Icon(AppIcons.add),
+            onPressed: authAsync.isLoading
+                ? null
+                : () => AddConnectionSheet.show(context),
+          ),
+        ],
       ),
       body: connectionsAsync.whenStale(
         data: (connectionsState) {
@@ -61,85 +64,51 @@ class _ConnectionsViewState extends ConsumerState<ConnectionsView> {
             );
           }
 
-          return ListView.separated(
-            padding: const EdgeInsets.all(AppSpacing.lg),
-            itemBuilder: (context, index) {
-              final connection = connections[index];
-              final isActive = connection.id == activeId;
-
-              final cardRadius = BorderRadius.circular(AppTokens.radiusLg);
-
-              return _intro.wrap(
-                index,
-                id: connection.id,
-                AppCardSurface(
-                  padding: EdgeInsets.zero,
-                  child: Material(
-                    color: Colors.transparent,
-                    borderRadius: cardRadius,
-                    clipBehavior: Clip.antiAlias,
-                    child: ListTile(
-                      leading: Icon(
-                        isActive ? AppIcons.ok : AppIcons.server,
-                        color: isActive
-                            ? Theme.of(context).colorScheme.primary
-                            : Theme.of(context).colorScheme.onSurfaceVariant,
-                      ),
-                      title: Text(connection.name),
-                      subtitle: Text(connection.baseUrl),
-                      onTap:
-                          authAsync.isLoading ||
-                              authAsync.value?.connection?.id == connection.id
-                          ? null
-                          : () async {
-                              await ref
-                                  .read(authProvider.notifier)
-                                  .selectConnection(connection.id);
-                            },
-                      trailing: PopupMenuButton<_ConnectionAction>(
-                        onSelected: (action) async {
-                          switch (action) {
-                            case _ConnectionAction.edit:
-                              await EditConnectionSheet.show(
-                                context,
-                                connection: connection,
-                              );
-                            case _ConnectionAction.delete:
-                              await _deleteConnection(
-                                context,
-                                ref,
-                                connection,
-                              );
-                          }
-                        },
-                        itemBuilder: (context) {
-                          final scheme = Theme.of(context).colorScheme;
-                          return [
-                            komodoPopupMenuItem(
-                              value: _ConnectionAction.edit,
-                              icon: AppIcons.edit,
-                              label: 'Edit',
-                              iconColor: scheme.primary,
-                            ),
-                            komodoPopupMenuItem(
-                              value: _ConnectionAction.delete,
-                              icon: AppIcons.delete,
-                              label: 'Delete',
-                              destructive: true,
-                            ),
-                          ];
-                        },
-                      ),
-                    ),
-                  ),
+          return RowGroupListView<ConnectionProfile>(
+            items: connections,
+            idOf: (connection) => connection.id,
+            intro: _intro,
+            itemBuilder: (context, connection) => ResourceCard(
+              icon: AppIcons.server,
+              title: connection.name,
+              titleMaxLines: 2,
+              status: connection.id == activeId
+                  ? const ResourceStatusSpec(
+                      label: 'Active',
+                      icon: AppIcons.ok,
+                      tone: PillTone.success,
+                    )
+                  : null,
+              details: Text(
+                connection.baseUrl,
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  fontSize: 13,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
-              );
-            },
-            separatorBuilder: (_, _) => const Gap(AppSpacing.sm),
-            itemCount: connections.length,
+              ),
+              onTap:
+                  authAsync.isLoading ||
+                      authAsync.value?.connection?.id == connection.id
+                  ? null
+                  : () => ref
+                        .read(authProvider.notifier)
+                        .selectConnection(connection.id),
+              menuBuilder: () => editDeleteMenu(
+                onEdit: () => EditConnectionSheet.show(
+                  this.context,
+                  connection: connection,
+                ),
+                onDelete: () =>
+                    _deleteConnection(this.context, ref, connection),
+              ),
+            ),
           );
         },
-        loading: () => const _ConnectionsSkeletonList(),
+        loading: () => const ResourceCardSkeletonList(
+          title: 'Connection name',
+          subtitle: 'https://komodo.example.com',
+          count: 4,
+        ),
         error: (error, _) => ErrorStateView.fromError(
           title: 'Failed to load connections',
           error: error,
@@ -277,48 +246,5 @@ class _ConnectionsViewState extends ConsumerState<ConnectionsView> {
     if (shouldEnable ?? false) {
       await ref.read(demoModeProvider.notifier).setEnabled(enabled: true);
     }
-  }
-}
-
-enum _ConnectionAction { edit, delete }
-
-class _ConnectionsSkeletonList extends StatelessWidget {
-  const _ConnectionsSkeletonList();
-
-  @override
-  Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-
-    return Skeletonizer(
-      child: ListView.separated(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        itemCount: 4,
-        separatorBuilder: (_, _) => const Gap(AppSpacing.sm),
-        itemBuilder: (_, _) => AppCardSurface(
-          padding: EdgeInsets.zero,
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Row(
-              children: [
-                const CircleAvatar(radius: 16),
-                const Gap(AppSpacing.sm),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Connection name', style: textTheme.titleSmall),
-                      const Gap(AppSpacing.xs),
-                      Text('Base URL • User', style: textTheme.bodySmall),
-                    ],
-                  ),
-                ),
-                const Gap(AppSpacing.sm),
-                const Chip(label: Text('Active')),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
   }
 }
