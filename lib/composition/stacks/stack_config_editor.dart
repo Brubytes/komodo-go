@@ -6,6 +6,7 @@ import 'package:komodo_go/core/ui/app_icons.dart';
 import 'package:komodo_go/core/ui/app_snack_bar.dart';
 import 'package:komodo_go/core/widgets/detail/detail_widgets.dart';
 import 'package:komodo_go/core/widgets/menus/komodo_select_menu_field.dart';
+import 'package:komodo_go/core/widgets/segmented/app_segmented_control.dart';
 import 'package:komodo_go/features/providers/data/models/docker_registry_account.dart';
 import 'package:komodo_go/features/repos/data/models/repo.dart';
 import 'package:komodo_go/features/servers/data/models/server.dart';
@@ -924,31 +925,28 @@ class StackConfigEditorContentState extends State<StackConfigEditorContent> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              SizedBox(
-                width: double.infinity,
-                child: SegmentedButton<StackSourceMode>(
-                  key: const ValueKey('stack_source_mode_selector'),
-                  segments: const [
-                    ButtonSegment(
-                      value: StackSourceMode.uiDefined,
-                      label: Text('UI Defined'),
-                    ),
-                    ButtonSegment(
-                      value: StackSourceMode.filesOnHost,
-                      label: Text('Files on Host'),
-                    ),
-                    ButtonSegment(
-                      value: StackSourceMode.gitRepo,
-                      label: Text('Git Repo'),
-                    ),
-                  ],
-                  selected: {_sourceMode},
-                  showSelectedIcon: false,
-                  onSelectionChanged: (selection) {
-                    setState(() => _sourceMode = selection.first);
-                    _notifyDirtyIfChanged();
-                  },
-                ),
+              AppSegmentedControl<StackSourceMode>(
+                key: const ValueKey('stack_source_mode_selector'),
+                segments: const [
+                  AppSegmentOption(
+                    value: StackSourceMode.uiDefined,
+                    label: 'UI Defined',
+                  ),
+                  AppSegmentOption(
+                    value: StackSourceMode.filesOnHost,
+                    label: 'Files on Host',
+                  ),
+                  AppSegmentOption(
+                    value: StackSourceMode.gitRepo,
+                    label: 'Git Repo',
+                  ),
+                ],
+                value: _sourceMode,
+
+                onChanged: (value) {
+                  setState(() => _sourceMode = value);
+                  _notifyDirtyIfChanged();
+                },
               ),
               const Gap(AppSpacing.xs),
               Text(

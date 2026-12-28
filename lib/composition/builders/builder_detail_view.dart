@@ -15,6 +15,7 @@ import 'package:komodo_go/core/widgets/detail/detail_widgets.dart';
 import 'package:komodo_go/core/widgets/inputs/literal_text_form_field.dart';
 import 'package:komodo_go/core/widgets/loading/app_skeleton.dart';
 import 'package:komodo_go/core/widgets/main_app_bar.dart';
+import 'package:komodo_go/core/widgets/segmented/app_segmented_control.dart';
 import 'package:komodo_go/features/builders/data/builder_config_compatibility.dart';
 import 'package:komodo_go/features/builders/presentation/providers/builders_provider.dart';
 import 'package:komodo_go/features/servers/data/models/server.dart';
@@ -554,21 +555,18 @@ class _BuilderDetailViewState extends ConsumerState<BuilderDetailView>
               const Gap(AppSpacing.md),
               Text('Type', style: Theme.of(context).textTheme.labelLarge),
               const Gap(AppSpacing.xs),
-              SizedBox(
-                width: double.infinity,
-                child: SegmentedButton<String>(
-                  key: const ValueKey('builder_type_selector'),
-                  segments: const [
-                    ButtonSegment(value: 'Server', label: Text('Server')),
-                    ButtonSegment(value: 'Url', label: Text('URL')),
-                    ButtonSegment(value: 'Aws', label: Text('AWS')),
-                  ],
-                  selected: {_variant},
-                  showSelectedIcon: false,
-                  onSelectionChanged: (selection) {
-                    setState(() => _variant = selection.first);
-                  },
-                ),
+              AppSegmentedControl<String>(
+                key: const ValueKey('builder_type_selector'),
+                segments: const [
+                  AppSegmentOption(value: 'Server', label: 'Server'),
+                  AppSegmentOption(value: 'Url', label: 'URL'),
+                  AppSegmentOption(value: 'Aws', label: 'AWS'),
+                ],
+                value: _variant,
+
+                onChanged: (value) {
+                  setState(() => _variant = value);
+                },
               ),
             ],
           ),
