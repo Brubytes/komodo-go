@@ -15,6 +15,17 @@ class AppSnackBar {
   /// from an already-dismissed snackbar can't cancel its successor's timer.
   static Object? _activeSession;
 
+  static ScaffoldMessengerState? _activeMessenger;
+  static Future<void>? _activeClosed;
+
+  /// Completes when the message currently shown on [messenger] is gone, or
+  /// null when there is none. Lets persistent snackbars wait for their turn
+  /// instead of queueing behind (and then blocking) messages.
+  static Future<void>? closedOn(ScaffoldMessengerState messenger) =>
+      _activeSession != null && identical(_activeMessenger, messenger)
+      ? _activeClosed
+      : null;
+
   static void show(
     BuildContext context,
     String message, {
@@ -48,6 +59,7 @@ class AppSnackBar {
     _activeSession = session;
 
     final messenger = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
+    _activeMessenger = messenger;
 
     var remaining = _defaultDuration;
     DateTime? lastStartedAt;
@@ -121,11 +133,14 @@ class AppSnackBar {
 
     scheduleDismiss();
     final closed = controllerRef.value?.closed;
+    _activeClosed = closed;
     if (closed != null) {
       unawaited(
         closed.whenComplete(() {
           if (_activeSession != session) return;
           _activeSession = null;
+          _activeMessenger = null;
+          _activeClosed = null;
           _dismissTimer?.cancel();
           _dismissTimer = null;
         }),

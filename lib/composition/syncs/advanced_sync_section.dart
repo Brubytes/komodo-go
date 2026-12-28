@@ -8,6 +8,8 @@ import 'package:komodo_go/core/ui/app_snack_bar.dart';
 import 'package:komodo_go/core/widgets/detail/detail_widgets.dart';
 import 'package:komodo_go/core/widgets/dialogs/confirm_destructive_dialog.dart';
 import 'package:komodo_go/core/widgets/empty_state_view.dart';
+import 'package:komodo_go/core/widgets/inputs/literal_text_form_field.dart';
+import 'package:komodo_go/core/widgets/sheets/editor_sheet_scaffold.dart';
 import 'package:komodo_go/features/syncs/data/models/sync.dart';
 import 'package:komodo_go/features/syncs/presentation/providers/syncs_provider.dart';
 import 'package:material_ui/material_ui.dart';
@@ -40,18 +42,9 @@ class _AdvancedSyncSectionState extends ConsumerState<AdvancedSyncSection> {
   @override
   void didUpdateWidget(covariant AdvancedSyncSection oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.syncResource.info.pendingHash !=
-            widget.syncResource.info.pendingHash ||
-        oldWidget.syncResource.info.resourceUpdates.length !=
-            widget.syncResource.info.resourceUpdates.length ||
-        oldWidget.syncResource.info.variableUpdates.length !=
-            widget.syncResource.info.variableUpdates.length ||
-        oldWidget.syncResource.info.userGroupUpdates.length !=
-            widget.syncResource.info.userGroupUpdates.length ||
-        oldWidget.syncResource.info.remoteContents.length !=
-            widget.syncResource.info.remoteContents.length) {
-      _preview = widget.syncResource;
-    }
+    if (oldWidget.syncResource == widget.syncResource) return;
+    _preview = widget.syncResource;
+    _selected.retainAll(_preview.info.resourceUpdates.map(_key).toList());
   }
 
   @override
@@ -272,10 +265,13 @@ class _AdvancedSyncSectionState extends ConsumerState<AdvancedSyncSection> {
         .runSelected(widget.syncResource.id, diffs);
     if (!mounted) return;
     _show(
-      success ? 'Selected sync changes started.' : 'Failed to start sync.',
+      success
+          ? 'Selected sync changes started.'
+          : _actionError('Failed to start sync.'),
       error: !success,
     );
-    if (success) widget.onUpdated(_preview);
+    // Also after a failure: some of the changes may have been applied.
+    widget.onUpdated(_preview);
   }
 
   Future<void> _commit() async {
@@ -293,7 +289,7 @@ class _AdvancedSyncSectionState extends ConsumerState<AdvancedSyncSection> {
         .commit(widget.syncResource.id);
     if (!mounted) return;
     _show(
-      success ? 'Sync commit started.' : 'Failed to commit sync.',
+      success ? 'Sync committed.' : _actionError('Failed to commit sync.'),
       error: !success,
     );
     if (success) widget.onUpdated(_preview);
@@ -355,9 +351,16 @@ class _AdvancedSyncSectionState extends ConsumerState<AdvancedSyncSection> {
           contents:
               initial?.contents ?? widget.syncResource.config.fileContents,
         ),
+        onSubmit: _writeFile,
       ),
     );
     if (draft == null || !mounted) return;
+    _show('Sync file saved.');
+    await _refreshPlan();
+  }
+
+  /// Returns the error to show in the editor, or null when written.
+  Future<String?> _writeFile(_SyncFileDraft draft) async {
     final success = await ref
         .read(syncActionsProvider.notifier)
         .writeFileContents(
@@ -366,13 +369,12 @@ class _AdvancedSyncSectionState extends ConsumerState<AdvancedSyncSection> {
           filePath: draft.filePath,
           contents: draft.contents,
         );
-    if (!mounted) return;
-    _show(
-      success ? 'Sync file write started.' : 'Failed to write sync file.',
-      error: !success,
-    );
-    if (success) await _refreshPlan();
+    if (success || !mounted) return null;
+    return _actionError('Failed to write sync file.');
   }
+
+  String _actionError(String fallback) =>
+      ref.read(syncActionsProvider).asError?.error.toString() ?? fallback;
 
   Future<bool> _confirm({
     required String title,
@@ -517,11 +519,13 @@ class _SyncFileDraft {
 class _SyncFileEditorDialog extends StatefulWidget {
   const _SyncFileEditorDialog({
     required this.initial,
+    required this.onSubmit,
     this.remoteFiles = const [],
     this.configuredResourcePaths = const [],
   });
 
   final _SyncFileDraft initial;
+  final EditorSheetSubmit<_SyncFileDraft> onSubmit;
   final List<SyncFileContents> remoteFiles;
   final List<String> configuredResourcePaths;
 
@@ -529,7 +533,8 @@ class _SyncFileEditorDialog extends StatefulWidget {
   State<_SyncFileEditorDialog> createState() => _SyncFileEditorDialogState();
 }
 
-class _SyncFileEditorDialogState extends State<_SyncFileEditorDialog> {
+class _SyncFileEditorDialogState extends State<_SyncFileEditorDialog>
+    with EditorSheetSubmitMixin<_SyncFileEditorDialog> {
   late final TextEditingController _resourcePath;
   late final TextEditingController _filePath;
   late final TextEditingController _contents;
@@ -545,6 +550,9 @@ class _SyncFileEditorDialogState extends State<_SyncFileEditorDialog> {
     _resourcePath = TextEditingController(text: widget.initial.resourcePath);
     _filePath = TextEditingController(text: widget.initial.filePath);
     _contents = TextEditingController(text: widget.initial.contents);
+    for (final c in [_resourcePath, _filePath, _contents]) {
+      c.addListener(() => setState(() {}));
+    }
   }
 
   @override
@@ -570,6 +578,20 @@ class _SyncFileEditorDialogState extends State<_SyncFileEditorDialog> {
       return widget.remoteFiles[i].contents;
     }
     return '';
+  }
+
+  bool get _dirty {
+    final i = _selectedFileIndex;
+    final loaded = i >= 0 && i < widget.remoteFiles.length;
+    final file = loaded ? widget.remoteFiles[i] : null;
+    // A custom file starts from the initial draft or from empty contents.
+    final contents =
+        file?.contents ??
+        (widget.remoteFiles.isEmpty ? widget.initial.contents : '');
+    return _contents.text != contents ||
+        (file != null &&
+            (_resourcePath.text != file.resourcePath ||
+                _filePath.text != file.path));
   }
 
   Future<void> _requestSelectFile(int index) async {
@@ -612,135 +634,150 @@ class _SyncFileEditorDialogState extends State<_SyncFileEditorDialog> {
   Widget build(BuildContext context) {
     final hasRemoteFiles = widget.remoteFiles.isNotEmpty;
     final hasConfiguredPaths = widget.configuredResourcePaths.length > 1;
-    return AlertDialog(
-      title: const Text('Edit sync file'),
-      content: SizedBox(
-        width: 720,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (hasRemoteFiles) ...[
-                KeyedSubtree(
-                  key: ValueKey('sync_file_picker_$_pickerGeneration'),
-                  child: DropdownButtonFormField<int>(
-                    key: const ValueKey('sync_file_picker'),
-                    initialValue: _selectedFileIndex,
-                    isExpanded: true,
-                    decoration: const InputDecoration(
-                      labelText: 'Sync file',
-                      prefixIcon: Icon(AppIcons.package),
-                    ),
-                    items: [
-                      for (var i = 0; i < widget.remoteFiles.length; i++)
-                        DropdownMenuItem(
-                          value: i,
-                          child: Text(
-                            _fileLabel(widget.remoteFiles[i]),
-                            overflow: TextOverflow.ellipsis,
-                          ),
+    return PopScope(
+      canPop: !submitting,
+      child: UnsavedChangesGuard(
+        dirty: _dirty && !submitting,
+        child: AlertDialog(
+          title: const Text('Edit sync file'),
+          content: SizedBox(
+            width: 720,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (hasRemoteFiles) ...[
+                    KeyedSubtree(
+                      key: ValueKey('sync_file_picker_$_pickerGeneration'),
+                      child: DropdownButtonFormField<int>(
+                        key: const ValueKey('sync_file_picker'),
+                        initialValue: _selectedFileIndex,
+                        isExpanded: true,
+                        decoration: const InputDecoration(
+                          labelText: 'Sync file',
+                          prefixIcon: Icon(AppIcons.package),
                         ),
-                      const DropdownMenuItem(
-                        value: -1,
-                        child: Text('Custom file path…'),
+                        items: [
+                          for (var i = 0; i < widget.remoteFiles.length; i++)
+                            DropdownMenuItem(
+                              value: i,
+                              child: Text(
+                                _fileLabel(widget.remoteFiles[i]),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          const DropdownMenuItem(
+                            value: -1,
+                            child: Text('Custom file path…'),
+                          ),
+                        ],
+                        onChanged: (value) {
+                          if (value == null) return;
+                          unawaited(_requestSelectFile(value));
+                        },
                       ),
-                    ],
-                    onChanged: (value) {
-                      if (value == null) return;
-                      unawaited(_requestSelectFile(value));
-                    },
-                  ),
-                ),
-                const Gap(12),
-              ],
-              if (!hasRemoteFiles && hasConfiguredPaths) ...[
-                DropdownButtonFormField<String>(
-                  key: const ValueKey('sync_resource_path_picker'),
-                  initialValue:
-                      widget.configuredResourcePaths.contains(
-                        _resourcePath.text.trim(),
-                      )
-                      ? _resourcePath.text.trim()
-                      : null,
-                  isExpanded: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Configured resource path',
-                    prefixIcon: Icon(AppIcons.package),
-                  ),
-                  items: [
-                    for (final path in widget.configuredResourcePaths)
-                      DropdownMenuItem(
-                        value: path,
-                        child: Text(path, overflow: TextOverflow.ellipsis),
-                      ),
+                    ),
+                    const Gap(12),
                   ],
-                  onChanged: (value) {
-                    if (value == null) return;
-                    setState(() => _resourcePath.text = value);
-                  },
-                ),
-                const Gap(12),
-              ],
-              TextField(
-                key: const ValueKey('sync_resource_path'),
-                controller: _resourcePath,
-                decoration: const InputDecoration(labelText: 'Resource path'),
+                  if (!hasRemoteFiles && hasConfiguredPaths) ...[
+                    DropdownButtonFormField<String>(
+                      key: const ValueKey('sync_resource_path_picker'),
+                      initialValue:
+                          widget.configuredResourcePaths.contains(
+                            _resourcePath.text.trim(),
+                          )
+                          ? _resourcePath.text.trim()
+                          : null,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Configured resource path',
+                        prefixIcon: Icon(AppIcons.package),
+                      ),
+                      items: [
+                        for (final path in widget.configuredResourcePaths)
+                          DropdownMenuItem(
+                            value: path,
+                            child: Text(path, overflow: TextOverflow.ellipsis),
+                          ),
+                      ],
+                      onChanged: (value) {
+                        if (value == null) return;
+                        setState(() => _resourcePath.text = value);
+                      },
+                    ),
+                    const Gap(12),
+                  ],
+                  LiteralTextFormField(
+                    key: const ValueKey('sync_resource_path'),
+                    controller: _resourcePath,
+                    decoration: const InputDecoration(
+                      labelText: 'Resource path',
+                    ),
+                  ),
+                  const Gap(12),
+                  LiteralTextFormField(
+                    key: const ValueKey('sync_file_path'),
+                    controller: _filePath,
+                    decoration: const InputDecoration(labelText: 'File path'),
+                  ),
+                  const Gap(12),
+                  LiteralTextFormField(
+                    key: const ValueKey('sync_file_contents'),
+                    controller: _contents,
+                    minLines: 10,
+                    maxLines: 18,
+                    style: const TextStyle(fontFamily: 'monospace'),
+                    decoration: const InputDecoration(
+                      labelText: 'TOML contents',
+                      alignLabelWithHint: true,
+                    ),
+                  ),
+                  if (_error ?? submitError case final error?) ...[
+                    const Gap(8),
+                    Text(
+                      error,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
+                  ],
+                ],
               ),
-              const Gap(12),
-              TextField(
-                key: const ValueKey('sync_file_path'),
-                controller: _filePath,
-                decoration: const InputDecoration(labelText: 'File path'),
-              ),
-              const Gap(12),
-              TextField(
-                key: const ValueKey('sync_file_contents'),
-                controller: _contents,
-                minLines: 10,
-                maxLines: 18,
-                style: const TextStyle(fontFamily: 'monospace'),
-                decoration: const InputDecoration(
-                  labelText: 'TOML contents',
-                  alignLabelWithHint: true,
-                ),
-              ),
-              if (_error != null) ...[
-                const Gap(8),
-                Text(
-                  _error!,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
-                ),
-              ],
-            ],
+            ),
           ),
+          actions: [
+            TextButton(
+              onPressed: submitting ? null : () => Navigator.maybePop(context),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              key: const ValueKey('save_sync_file'),
+              onPressed: submitting
+                  ? null
+                  : () {
+                      if (_resourcePath.text.trim().isEmpty ||
+                          _filePath.text.trim().isEmpty) {
+                        setState(() => _error = 'Both paths are required.');
+                        return;
+                      }
+                      setState(() => _error = null);
+                      unawaited(
+                        submit(
+                          _SyncFileDraft(
+                            resourcePath: _resourcePath.text.trim(),
+                            filePath: _filePath.text.trim(),
+                            contents: _contents.text,
+                          ),
+                          widget.onSubmit,
+                        ),
+                      );
+                    },
+              child: Text(submitting ? 'Writing…' : 'Write file'),
+            ),
+          ],
         ),
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          key: const ValueKey('save_sync_file'),
-          onPressed: () {
-            if (_resourcePath.text.trim().isEmpty ||
-                _filePath.text.trim().isEmpty) {
-              setState(() => _error = 'Both paths are required.');
-              return;
-            }
-            Navigator.pop(
-              context,
-              _SyncFileDraft(
-                resourcePath: _resourcePath.text.trim(),
-                filePath: _filePath.text.trim(),
-                contents: _contents.text,
-              ),
-            );
-          },
-          child: const Text('Write file'),
-        ),
-      ],
     );
   }
 }

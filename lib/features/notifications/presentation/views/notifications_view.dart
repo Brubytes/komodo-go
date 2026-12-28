@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:komodo_go/core/async/async_value_x.dart';
 import 'package:komodo_go/core/router/app_router.dart';
+import 'package:komodo_go/core/router/auto_refresh_state.dart';
 import 'package:komodo_go/core/router/shell_state_provider.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
 import 'package:komodo_go/core/ui/app_motion.dart';
@@ -12,6 +13,7 @@ import 'package:komodo_go/core/widgets/main_app_bar.dart';
 import 'package:komodo_go/core/widgets/segmented/app_segmented_control.dart';
 import 'package:komodo_go/features/notifications/data/models/update_list_item.dart';
 import 'package:komodo_go/features/notifications/presentation/providers/alerts_provider.dart';
+import 'package:komodo_go/features/notifications/presentation/providers/notification_filters_provider.dart';
 import 'package:komodo_go/features/notifications/presentation/providers/notifications_tab_provider.dart';
 import 'package:komodo_go/features/notifications/presentation/providers/updates_provider.dart';
 import 'package:komodo_go/features/notifications/presentation/views/notifications/notifications_sections.dart';
@@ -35,10 +37,34 @@ class NotificationsView extends ConsumerStatefulWidget {
   ConsumerState<NotificationsView> createState() => _NotificationsViewState();
 }
 
-class _NotificationsViewState extends ConsumerState<NotificationsView>
+class _NotificationsViewState extends AutoRefreshState<NotificationsView>
     with SingleTickerProviderStateMixin {
   late final TabController _tabController;
   var _didAutoSwitchOnAlertsError = false;
+  var _showFilters = false;
+
+  @override
+  int get shellTabIndex => 3;
+
+  @override
+  Future<void> autoRefresh() async {
+    final alertFilters = ref.read(alertFiltersProvider);
+    final filteredAlerts = {
+      alertFilters,
+      alertFilters.copyWith(clearLevel: true),
+    }.map(filteredAlertsProvider.call).where((p) => ref.read(p.exists));
+    final filteredUpdates = filteredUpdatesProvider(
+      ref.read(updateFiltersProvider),
+    );
+    await Future.wait([
+      ref.read(alertsProvider.notifier).pollRefresh(),
+      ref.read(updatesProvider.notifier).pollRefresh(),
+      for (final provider in filteredAlerts)
+        ref.read(provider.notifier).pollRefresh(),
+      if (ref.read(filteredUpdates.exists))
+        ref.read(filteredUpdates.notifier).pollRefresh(),
+    ]);
+  }
 
   @override
   void initState() {
@@ -144,13 +170,40 @@ class _NotificationsViewState extends ConsumerState<NotificationsView>
         .where((u) => u.status == UpdateStatus.failed)
         .length;
 
+    final alertFilters = ref.watch(alertFiltersProvider);
+    final updateFilters = ref.watch(updateFiltersProvider);
+    final activeFilters = [
+      if (ref.watch(notificationsTabIndexProvider) == 0) ...[
+        alertFilters.level,
+        alertFilters.targetType,
+      ] else ...[
+        updateFilters.status,
+        updateFilters.targetType,
+      ],
+    ].nonNulls.length;
+
     return Scaffold(
       appBar: MainAppBar(
         tabRoot: true,
         title: 'Notifications',
         icon: AppIcons.notifications,
-        showBottomBorder: false,
         actions: [
+          IconButton(
+            key: const ValueKey('notifications_filter_button'),
+            tooltip: _showFilters ? 'Hide filters' : 'Filters',
+            isSelected: _showFilters,
+            icon: Badge(
+              backgroundColor: Theme.of(context).colorScheme.secondaryContainer,
+              textColor: Theme.of(context).colorScheme.onSecondaryContainer,
+              isLabelVisible: activeFilters > 0 && !_showFilters,
+              label: Text(
+                '$activeFilters',
+                semanticsLabel: '$activeFilters active',
+              ),
+              child: const Icon(AppIcons.filters),
+            ),
+            onPressed: () => setState(() => _showFilters = !_showFilters),
+          ),
           IconButton(
             key: const ValueKey('notifications_send_alert_button'),
             tooltip: 'Send custom alert',
@@ -158,17 +211,18 @@ class _NotificationsViewState extends ConsumerState<NotificationsView>
             onPressed: () => unawaited(SendAlertSheet.show(context)),
           ),
         ],
-        bottom: AppSegmentedTabBar(
+        bottom: AppUnderlineTabBar(
           controller: _tabController,
           segments: [
             AppSegment(
               label: 'Alerts',
-              icon: alertsUnavailable ? AppIcons.warning : null,
+              icon: alertsUnavailable ? AppIcons.warning : AppIcons.alert,
               badgeCount: unresolvedAlerts,
-              badgeTone: PillTone.warning,
+              badgeTone: PillTone.alert,
             ),
             AppSegment(
               label: 'Updates',
+              icon: AppIcons.notifications,
               badgeCount: failedUpdates,
               badgeSuffix: 'failed',
               badgeTone: PillTone.warning,
@@ -184,8 +238,12 @@ class _NotificationsViewState extends ConsumerState<NotificationsView>
             AlertsTab(
               onOpenUpdates: _goToUpdates,
               selectedAlertId: widget.selectedAlertId,
+              showFilters: _showFilters,
             ),
-            UpdatesTab(selectedUpdateId: widget.selectedUpdateId),
+            UpdatesTab(
+              selectedUpdateId: widget.selectedUpdateId,
+              showFilters: _showFilters,
+            ),
           ],
         ),
       ),

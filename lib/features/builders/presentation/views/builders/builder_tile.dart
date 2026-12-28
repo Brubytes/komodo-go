@@ -41,6 +41,8 @@ class BuilderTile extends ConsumerWidget {
     return ResourceCard(
       key: ValueKey('builder_card_${item.id}'),
       menuKey: ValueKey('builder_card_menu_${item.id}'),
+      icon: AppIcons.factory,
+      iconColor: Theme.of(context).colorScheme.primary,
       title: item.name,
       meta: [
         if (builderType.isNotEmpty)

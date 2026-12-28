@@ -22,7 +22,6 @@ void main() {
           home: Scaffold(
             body: StackActionBar(
               state: state,
-              needsDeploy: false,
               onAction: actions.add,
               canCancelDeploy: canCancelDeploy,
             ),

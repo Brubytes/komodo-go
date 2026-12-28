@@ -1,4 +1,5 @@
 import 'package:komodo_go/core/error/provider_error.dart';
+import 'package:komodo_go/core/network/refresh_in_place.dart';
 import 'package:komodo_go/features/repos/data/models/repo.dart';
 import 'package:komodo_go/features/repos/data/repositories/repo_repository.dart';
 import 'package:komodo_go/shared/resources/providers/resource_action_executor.dart';
@@ -21,6 +22,20 @@ class Repos extends _$Repos {
     final result = await repository.listRepos();
 
     return unwrapOrThrow(result);
+  }
+
+  /// Poll tick: updates the list only when something changed, without a
+  /// loading state.
+  Future<void> pollRefresh() async {
+    final repository = ref.read(repoRepositoryProvider);
+    if (repository == null || state.isLoading) return;
+    await refreshInPlace<List<RepoListItem>>(
+      current: state.value,
+      fetch: () async => unwrapOrThrow(await repository.listRepos()),
+      apply: (value) => state = AsyncData(value),
+      equals: listEq,
+      isMounted: () => ref.mounted,
+    );
   }
 
   /// Refreshes the repos list.

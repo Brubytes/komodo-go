@@ -3,6 +3,7 @@ import 'package:komodo_go/core/api/api_call.dart';
 import 'package:komodo_go/core/api/api_client.dart';
 import 'package:komodo_go/core/api/paginated_read.dart';
 import 'package:komodo_go/core/api/parse_list_lenient.dart';
+import 'package:komodo_go/core/api/update_tracking.dart';
 import 'package:komodo_go/core/error/failures.dart';
 import 'package:komodo_go/core/providers/dio_provider.dart';
 import 'package:komodo_go/features/swarms/data/models/swarm.dart';
@@ -11,9 +12,20 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 part 'swarm_repository.g.dart';
 
 class SwarmRepository {
-  SwarmRepository(this._client);
+  SwarmRepository(
+    this._client, {
+    this.updateWaitTimeout = defaultUpdateWaitTimeout,
+    this.updatePollInterval = defaultUpdatePollInterval,
+  });
 
   final KomodoApiClient _client;
+
+  /// How long operations wait for their Komodo update to finish before being
+  /// reported as started.
+  final Duration updateWaitTimeout;
+
+  /// Delay between update status polls.
+  final Duration updatePollInterval;
 
   Future<Either<Failure, List<SwarmListItem>>> listSwarms([
     ResourceListOptions options = const ResourceListOptions(),
@@ -150,96 +162,97 @@ class SwarmRepository {
     });
   }
 
-  Future<Either<Failure, void>> updateNodeAvailability({
+  Future<Either<Failure, UpdateOutcome>> updateNodeAvailability({
     required String swarmIdOrName,
     required String node,
     required String availability,
   }) async {
-    return apiCall(() async {
-      await _client.execute(
-        RpcRequest(
-          type: 'UpdateSwarmNode',
-          params: {
-            'swarm': swarmIdOrName,
-            'node': node,
-            'availability': availability,
-          },
-        ),
-      );
-    });
+    return _execute(
+      RpcRequest(
+        type: 'UpdateSwarmNode',
+        params: {
+          'swarm': swarmIdOrName,
+          'node': node,
+          'availability': availability,
+        },
+      ),
+    );
   }
 
-  Future<Either<Failure, void>> removeServices({
+  Future<Either<Failure, UpdateOutcome>> removeServices({
     required String swarmIdOrName,
     required List<String> services,
   }) async {
-    return apiCall(() async {
-      await _client.execute(
-        RpcRequest(
-          type: 'RemoveSwarmServices',
-          params: {'swarm': swarmIdOrName, 'services': services},
-        ),
-      );
-    });
+    return _execute(
+      RpcRequest(
+        type: 'RemoveSwarmServices',
+        params: {'swarm': swarmIdOrName, 'services': services},
+      ),
+    );
   }
 
-  Future<Either<Failure, void>> createConfig({
+  Future<Either<Failure, UpdateOutcome>> createConfig({
     required String swarmIdOrName,
     required String name,
     required String data,
   }) async {
-    return apiCall(() async {
-      await _client.execute(
-        RpcRequest(
-          type: 'CreateSwarmConfig',
-          params: {'swarm': swarmIdOrName, 'name': name, 'data': data},
-        ),
-      );
-    });
+    return _execute(
+      RpcRequest(
+        type: 'CreateSwarmConfig',
+        params: {'swarm': swarmIdOrName, 'name': name, 'data': data},
+      ),
+    );
   }
 
-  Future<Either<Failure, void>> removeConfigs({
+  Future<Either<Failure, UpdateOutcome>> removeConfigs({
     required String swarmIdOrName,
     required List<String> configs,
   }) async {
-    return apiCall(() async {
-      await _client.execute(
-        RpcRequest(
-          type: 'RemoveSwarmConfigs',
-          params: {'swarm': swarmIdOrName, 'configs': configs},
-        ),
-      );
-    });
+    return _execute(
+      RpcRequest(
+        type: 'RemoveSwarmConfigs',
+        params: {'swarm': swarmIdOrName, 'configs': configs},
+      ),
+    );
   }
 
-  Future<Either<Failure, void>> createSecret({
+  Future<Either<Failure, UpdateOutcome>> createSecret({
     required String swarmIdOrName,
     required String name,
     required String data,
   }) async {
-    return apiCall(() async {
-      await _client.execute(
-        RpcRequest(
-          type: 'CreateSwarmSecret',
-          params: {'swarm': swarmIdOrName, 'name': name, 'data': data},
-        ),
-      );
-    });
+    return _execute(
+      RpcRequest(
+        type: 'CreateSwarmSecret',
+        params: {'swarm': swarmIdOrName, 'name': name, 'data': data},
+      ),
+    );
   }
 
-  Future<Either<Failure, void>> removeSecrets({
+  Future<Either<Failure, UpdateOutcome>> removeSecrets({
     required String swarmIdOrName,
     required List<String> secrets,
   }) async {
-    return apiCall(() async {
-      await _client.execute(
-        RpcRequest(
-          type: 'RemoveSwarmSecrets',
-          params: {'swarm': swarmIdOrName, 'secrets': secrets},
-        ),
-      );
-    });
+    return _execute(
+      RpcRequest(
+        type: 'RemoveSwarmSecrets',
+        params: {'swarm': swarmIdOrName, 'secrets': secrets},
+      ),
+    );
   }
+
+  /// Runs an operation and waits for the `Update` it returns, so a failure
+  /// while it runs is reported instead of counted as done.
+  Future<Either<Failure, UpdateOutcome>> _execute(
+    RpcRequest<Map<String, dynamic>> request,
+  ) => apiCall(
+    () async => resolveUpdateOutcome(
+      _client,
+      await _client.execute(request),
+      timeout: updateWaitTimeout,
+      pollInterval: updatePollInterval,
+    ),
+  );
 }
 
 @riverpod

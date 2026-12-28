@@ -1,8 +1,14 @@
+import 'dart:async';
+
+import 'package:flutter/widgets.dart' show AppLifecycleState;
 import 'package:komodo_go/core/error/provider_error.dart';
+import 'package:komodo_go/core/network/app_lifecycle_provider.dart';
+import 'package:komodo_go/core/network/network_status.dart';
 import 'package:komodo_go/features/notifications/data/models/resource_target.dart';
 import 'package:komodo_go/features/notifications/data/models/update_list_item.dart';
 import 'package:komodo_go/features/notifications/data/repositories/notifications_repository.dart';
 import 'package:komodo_go/features/notifications/presentation/providers/updates_provider.dart';
+import 'package:komodo_go/shared/resources/providers/resource_activity_provider.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'stack_updates_provider.g.dart';
@@ -11,6 +17,7 @@ part 'stack_updates_provider.g.dart';
 class StackUpdates extends _$StackUpdates {
   @override
   Future<UpdatesState> build(String stackId) async {
+    ref.refreshOnActivity(ActivityScope.stacks);
     final repository = ref.watch(notificationsRepositoryProvider);
     if (repository == null || stackId.trim().isEmpty) {
       return const UpdatesState(items: <UpdateListItem>[], nextPage: null);
@@ -21,8 +28,53 @@ class StackUpdates extends _$StackUpdates {
       query: _stackUpdatesQuery(stackId),
     );
     final page = unwrapOrThrow(result);
+    // One repeating timer; ticks only fetch while an update is unfinished.
+    final timer = Timer.periodic(
+      const Duration(seconds: 5),
+      (_) => unawaited(_pollTick()),
+    );
+    ref.onDispose(timer.cancel);
     return UpdatesState(items: page.updates, nextPage: page.nextPage);
   }
+
+  final _pollGate = PollGate();
+  var _polling = false;
+
+  /// Follows queued and running updates until they finish. Only the first page
+  /// is fetched; older pages stay as loaded.
+  Future<void> _pollTick() async {
+    final current = state.value;
+    if (_polling || current == null || state.isLoading) return;
+    if (current.isLoadingMore || !current.items.any(_isActive)) return;
+    if (ref.read(appLifecycleProvider) != AppLifecycleState.resumed) return;
+    if (!_pollGate.shouldRun(ref.read(networkStatusProvider))) return;
+    final repository = ref.read(notificationsRepositoryProvider);
+    if (repository == null) return;
+
+    _polling = true;
+    try {
+      final result = await repository.listUpdates(
+        page: 0,
+        query: _stackUpdatesQuery(stackId),
+      );
+      if (!ref.mounted) return;
+      final latest = state.value;
+      // A reload or a further page won the race; the next tick catches up.
+      if (latest == null || !identical(latest, current)) return;
+      result.fold((_) {}, (page) {
+        state = AsyncData(
+          latest.copyWith(
+            items: appendDedupedById(page.updates, latest.items, (i) => i.id),
+          ),
+        );
+      });
+    } finally {
+      _polling = false;
+    }
+  }
+
+  static bool _isActive(UpdateListItem item) =>
+      item.status == UpdateStatus.queued || item.status == UpdateStatus.running;
 
   Future<void> refresh() async {
     ref.invalidateSelf();

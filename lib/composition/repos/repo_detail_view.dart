@@ -27,8 +27,10 @@ import 'package:komodo_go/features/repos/presentation/providers/repos_provider.d
 import 'package:komodo_go/features/repos/presentation/widgets/repo_card.dart';
 import 'package:komodo_go/features/servers/data/models/server.dart';
 import 'package:komodo_go/features/servers/presentation/providers/servers_provider.dart';
+import 'package:komodo_go/features/servers/presentation/widgets/server_card.dart';
 import 'package:komodo_go/shared/resources/models/resource_kind.dart';
 import 'package:komodo_go/shared/resources/models/resource_metadata.dart';
+import 'package:komodo_go/shared/widgets/active_state_poller.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// View displaying detailed repo information.
@@ -129,218 +131,233 @@ class _RepoDetailViewState extends ConsumerState<RepoDetailView>
     final isBuilding = listItem?.info.state == RepoState.building;
     final hasBuilder = (repo?.config.builderId ?? '').isNotEmpty;
 
-    return UnsavedChangesGuard(
-      dirty: _dirty,
-      onDiscarded: hideDirtySnackBar,
-      child: Scaffold(
-        appBar: MainAppBar(
-          title: widget.repoName,
-          icon: AppIcons.repos,
-          markColor: AppTokens.resourceRepos,
-          markUseGradient: true,
-          centerTitle: true,
-          status: repoAppBarStatus(listItem: listItem, repo: repo),
-        ),
-        body: Stack(
-          children: [
-            DetailTabScaffold(
-              onRefresh: _pullAll,
-              headerSlivers: [
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      AppSpacing.lg,
-                      AppSpacing.md,
-                      AppSpacing.lg,
-                      AppSpacing.sm,
+    final status = repoAppBarStatus(listItem: listItem, repo: repo);
+
+    return ActiveStatePoller(
+      active: switch (listItem?.info.state) {
+        RepoState.cloning || RepoState.pulling || RepoState.building => true,
+        _ => false,
+      },
+      onPoll: () => ref.read(reposProvider.notifier).pollRefresh(),
+      onSettled: () => ref.invalidate(repoDetailProvider(widget.repoId)),
+      child: UnsavedChangesGuard(
+        dirty: _dirty,
+        onDiscarded: hideDirtySnackBar,
+        child: Scaffold(
+          appBar: MainAppBar(
+            title: widget.repoName,
+            icon: AppIcons.repos,
+            status: status,
+          ),
+          bottomNavigationBar: repo == null
+              ? null
+              : DetailActionBar(
+                  primary: notCloned
+                      ? DetailActionButton(
+                          label: 'Clone',
+                          icon: AppIcons.download,
+                          onPressed: () => _handleAction(
+                            context,
+                            ref,
+                            widget.repoId,
+                            RepoAction.clone,
+                          ),
+                        )
+                      : DetailActionButton(
+                          label: 'Pull',
+                          icon: AppIcons.refresh,
+                          onPressed: () => _handleAction(
+                            context,
+                            ref,
+                            widget.repoId,
+                            RepoAction.pull,
+                          ),
+                        ),
+                  secondary: [
+                    if (isBuilding)
+                      DetailActionButton(
+                        label: 'Cancel build',
+                        icon: AppIcons.canceled,
+                        onPressed: () => _handleAction(
+                          context,
+                          ref,
+                          widget.repoId,
+                          RepoAction.cancelBuild,
+                        ),
+                      )
+                    else if (hasBuilder)
+                      DetailActionButton(
+                        label: 'Build',
+                        icon: AppIcons.builds,
+                        onPressed: () => _handleAction(
+                          context,
+                          ref,
+                          widget.repoId,
+                          RepoAction.build,
+                        ),
+                      ),
+                  ],
+                  moreGroups: [
+                    if (!notCloned)
+                      DetailActionGroup(
+                        label: 'Repo',
+                        items: [
+                          DetailActionItem(
+                            label: 'Clone again',
+                            icon: AppIcons.download,
+                            onSelected: () => _handleAction(
+                              context,
+                              ref,
+                              widget.repoId,
+                              RepoAction.clone,
+                            ),
+                          ),
+                        ],
+                      ),
+                    buildResourceManageGroup(
+                      context: context,
+                      ref: ref,
+                      metadata: ResourceMetadata(
+                        kind: ResourceKind.repos,
+                        id: repo.id,
+                        name: repo.name,
+                        description: repo.description,
+                        template: repo.template,
+                        tags: repo.tags,
+                      ),
+                      onMutated: () {
+                        ref
+                          ..invalidate(reposProvider)
+                          ..invalidate(
+                            repoDetailProvider(widget.repoId),
+                          );
+                      },
                     ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        AsyncContent<KomodoRepo?>(
-                          value: repoAsync,
-                          errorTitle: 'Failed to load repo',
-                          onRetry: _retry,
-                          showProgress: !_pulling,
-                          bannerPadding: const EdgeInsets.only(
-                            bottom: AppSpacing.sm,
-                          ),
-                          skeletonBuilder: (_) => const DetailHeaderSkeleton(
-                            facts: 2,
-                            showActions: false,
-                          ),
-                          builder: (context, repo) => repo != null
-                              ? _RepoHeader(
-                                  repo: repo,
-                                  listItem: listItem,
-                                  serverName: serverNameForId(
-                                    repo.config.serverId,
-                                  ),
-                                  onServerTap: repo.config.serverId.isEmpty
-                                      ? null
-                                      : () => context.push(
-                                          resourceDetailRoute(
-                                            AppRoutes.servers,
-                                            repo.config.serverId,
-                                            name: serverNameForId(
+                  ],
+                ),
+          body: Stack(
+            children: [
+              DetailTabScaffold(
+                tone: status?.tone,
+                onRefresh: _pullAll,
+                headerSlivers: [
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpacing.lg,
+                        AppSpacing.md,
+                        AppSpacing.lg,
+                        AppSpacing.sm,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          AsyncContent<KomodoRepo?>(
+                            value: repoAsync,
+                            errorTitle: 'Failed to load repo',
+                            onRetry: _retry,
+                            showProgress: !_pulling,
+                            bannerPadding: const EdgeInsets.only(
+                              bottom: AppSpacing.sm,
+                            ),
+                            skeletonBuilder: (_) => const DetailHeaderSkeleton(
+                              facts: 2,
+                              showActions: false,
+                            ),
+                            builder: (context, repo) => repo != null
+                                ? _RepoHeader(
+                                    repo: repo,
+                                    listItem: listItem,
+                                    serverName: serverNameForId(
+                                      repo.config.serverId,
+                                    ),
+                                    serverTone: serverToneOf(
+                                      serversListAsync.value ?? const [],
+                                      repo.config.serverId,
+                                    ),
+                                    onServerTap: repo.config.serverId.isEmpty
+                                        ? null
+                                        : () => context.push(
+                                            resourceDetailRoute(
+                                              AppRoutes.servers,
                                               repo.config.serverId,
+                                              name: serverNameForId(
+                                                repo.config.serverId,
+                                              ),
                                             ),
                                           ),
-                                        ),
-                                  onPull: () => _handleAction(
-                                    context,
-                                    ref,
-                                    widget.repoId,
-                                    RepoAction.pull,
-                                  ),
-                                )
-                              : const _MessageSurface(
-                                  message: 'Repo not found',
-                                ),
-                        ),
-                        const Gap(AppSpacing.md),
-                        DetailActionBar(
-                          primary: notCloned
-                              ? DetailActionButton(
-                                  label: 'Clone',
-                                  icon: AppIcons.download,
-                                  onPressed: () => _handleAction(
-                                    context,
-                                    ref,
-                                    widget.repoId,
-                                    RepoAction.clone,
-                                  ),
-                                )
-                              : DetailActionButton(
-                                  label: 'Pull',
-                                  icon: AppIcons.refresh,
-                                  onPressed: () => _handleAction(
-                                    context,
-                                    ref,
-                                    widget.repoId,
-                                    RepoAction.pull,
-                                  ),
-                                ),
-                          secondary: isBuilding
-                              ? DetailActionButton(
-                                  label: 'Cancel build',
-                                  icon: AppIcons.canceled,
-                                  onPressed: () => _handleAction(
-                                    context,
-                                    ref,
-                                    widget.repoId,
-                                    RepoAction.cancelBuild,
-                                  ),
-                                )
-                              : hasBuilder
-                              ? DetailActionButton(
-                                  label: 'Build',
-                                  icon: AppIcons.builds,
-                                  onPressed: () => _handleAction(
-                                    context,
-                                    ref,
-                                    widget.repoId,
-                                    RepoAction.build,
-                                  ),
-                                )
-                              : null,
-                          moreGroups: [
-                            if (!notCloned && repo != null)
-                              DetailActionGroup(
-                                label: 'Repo',
-                                items: [
-                                  DetailActionItem(
-                                    label: 'Clone again',
-                                    icon: AppIcons.download,
-                                    onSelected: () => _handleAction(
+                                    onPull: () => _handleAction(
                                       context,
                                       ref,
                                       widget.repoId,
-                                      RepoAction.clone,
+                                      RepoAction.pull,
                                     ),
+                                  )
+                                : const _MessageSurface(
+                                    message: 'Repo not found',
                                   ),
-                                ],
-                              ),
-                            if (repo != null)
-                              buildResourceManageGroup(
-                                context: context,
-                                ref: ref,
-                                metadata: ResourceMetadata(
-                                  kind: ResourceKind.repos,
-                                  id: repo.id,
-                                  name: repo.name,
-                                  description: repo.description,
-                                  template: repo.template,
-                                  tags: repo.tags,
-                                ),
-                                onMutated: () {
-                                  ref
-                                    ..invalidate(reposProvider)
-                                    ..invalidate(
-                                      repoDetailProvider(widget.repoId),
-                                    );
-                                },
-                              ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-              tabs: [
-                DetailTabSpec(
-                  id: 'config',
-                  label: 'Config',
-                  icon: AppIcons.bolt,
-                  body: DetailTabScrollView.box(
-                    scrollKey: PageStorageKey('repo_${widget.repoId}_config'),
-                    child: EditorHost<KomodoRepo>(
-                      value: repoAsync,
-                      isDirty: () => _dirty,
-                      errorTitle: 'Failed to load repo',
-                      onRetry: _retry,
-                      showProgress: false,
-                      showStaleBanner: false,
-                      skeletonBuilder: (_) => const DetailTabSkeleton(),
-                      emptyBuilder: (_) =>
-                          const _MessageSurface(message: 'Repo not found'),
-                      builder: (context, repo) => RepoConfigEditorContent(
-                        key: _configEditorKey,
-                        initialConfig: repo.config,
-                        servers: servers,
-                        builders: builders,
-                        gitProviders: gitProviders,
-                        onDirtyChanged: (dirty) => _onDirtyChanged(dirty, repo),
+                          ),
+                        ],
                       ),
                     ),
                   ),
-                ),
-                DetailTabSpec(
-                  id: 'builds',
-                  label: 'Builds',
-                  icon: AppIcons.builds,
-                  body: DetailTabScrollView.box(
-                    scrollKey: PageStorageKey(
-                      'repo_${widget.repoId}_build_status',
-                    ),
-                    child: AsyncContent<KomodoRepo?>(
-                      value: repoAsync,
-                      errorTitle: 'Failed to load repo',
-                      onRetry: _retry,
-                      showProgress: false,
-                      showStaleBanner: false,
-                      skeletonBuilder: (_) => const DetailTabSkeleton(count: 2),
-                      builder: (context, repo) => repo != null
-                          ? _RepoBuildContent(info: repo.info)
-                          : const _MessageSurface(message: 'Repo not found'),
+                ],
+                tabs: [
+                  DetailTabSpec(
+                    id: 'config',
+                    label: 'Config',
+                    icon: AppIcons.config,
+                    body: DetailTabScrollView.box(
+                      scrollKey: PageStorageKey('repo_${widget.repoId}_config'),
+                      child: EditorHost<KomodoRepo>(
+                        value: repoAsync,
+                        isDirty: () => _dirty,
+                        errorTitle: 'Failed to load repo',
+                        onRetry: _retry,
+                        showProgress: false,
+                        showStaleBanner: false,
+                        skeletonBuilder: (_) => const DetailTabSkeleton(),
+                        emptyBuilder: (_) =>
+                            const _MessageSurface(message: 'Repo not found'),
+                        builder: (context, repo) => RepoConfigEditorContent(
+                          key: _configEditorKey,
+                          initialConfig: repo.config,
+                          servers: servers,
+                          builders: builders,
+                          gitProviders: gitProviders,
+                          onDirtyChanged: (dirty) =>
+                              _onDirtyChanged(dirty, repo),
+                        ),
+                      ),
                     ),
                   ),
-                ),
-              ],
-            ),
-            ActionBusyOverlay(busy: actionsState.isLoading),
-          ],
+                  DetailTabSpec(
+                    id: 'builds',
+                    label: 'Builds',
+                    icon: AppIcons.builds,
+                    body: DetailTabScrollView.box(
+                      scrollKey: PageStorageKey(
+                        'repo_${widget.repoId}_build_status',
+                      ),
+                      child: AsyncContent<KomodoRepo?>(
+                        value: repoAsync,
+                        errorTitle: 'Failed to load repo',
+                        onRetry: _retry,
+                        showProgress: false,
+                        showStaleBanner: false,
+                        skeletonBuilder: (_) =>
+                            const DetailTabSkeleton(count: 2),
+                        builder: (context, repo) => repo != null
+                            ? _RepoBuildContent(info: repo.info)
+                            : const _MessageSurface(message: 'Repo not found'),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              ActionBusyOverlay(busy: actionsState.isLoading),
+            ],
+          ),
         ),
       ),
     );
@@ -469,27 +486,15 @@ MainAppBarStatus? repoAppBarStatus({
 }) {
   if (listItem == null) return null;
   final pulledAt = repo?.info.lastPulledAt ?? listItem.info.lastPulledAt;
-  final ago = pulledAt > 0 ? ' · pulled ${formatTimeAgo(pulledAt)}' : '';
-  return switch (listItem.info.state) {
-    RepoState.ok => MainAppBarStatus(label: 'Ok$ago', tone: PillTone.success),
-    RepoState.failed => MainAppBarStatus(
-      label: 'Failed$ago',
-      tone: PillTone.alert,
-    ),
-    RepoState.cloning => const MainAppBarStatus(
-      label: 'Cloning',
-      tone: PillTone.warning,
-    ),
-    RepoState.pulling => const MainAppBarStatus(
-      label: 'Pulling',
-      tone: PillTone.warning,
-    ),
-    RepoState.building => const MainAppBarStatus(
-      label: 'Building',
-      tone: PillTone.warning,
-    ),
-    RepoState.unknown => const MainAppBarStatus(label: 'Unknown'),
-  };
+  final state = listItem.info.state;
+  final settled = state == RepoState.ok || state == RepoState.failed;
+  return MainAppBarStatus(
+    label: state.displayName,
+    detail: settled && pulledAt > 0
+        ? 'Pulled ${formatTimeAgo(pulledAt)}'
+        : null,
+    tone: repoStateTone(state),
+  );
 }
 
 class _RepoHeader extends StatelessWidget {
@@ -497,6 +502,7 @@ class _RepoHeader extends StatelessWidget {
     required this.repo,
     required this.listItem,
     required this.serverName,
+    this.serverTone,
     this.onServerTap,
     this.onPull,
   });
@@ -504,6 +510,7 @@ class _RepoHeader extends StatelessWidget {
   final KomodoRepo repo;
   final RepoListItem? listItem;
   final String? serverName;
+  final PillTone? serverTone;
   final VoidCallback? onServerTap;
   final VoidCallback? onPull;
 
@@ -546,18 +553,21 @@ class _RepoHeader extends StatelessWidget {
           DetailFact(
             icon: AppIcons.repos,
             label: 'Repo',
-            value: config.branch.isEmpty
-                ? config.repo
-                : '${config.repo} · ${config.branch}',
-            fullValue: config.branch.isEmpty
-                ? config.repo
-                : '${config.repo} (${config.branch})',
+            value: config.repo,
+            fullValue: config.repo,
+          ),
+        if (config.branch.isNotEmpty)
+          DetailFact(
+            icon: AppIcons.branch,
+            label: 'Branch',
+            value: config.branch,
           ),
         if (config.serverId.isNotEmpty)
           DetailFact(
             icon: AppIcons.server,
             label: 'Server',
             value: serverName ?? config.serverId,
+            tone: serverTone,
             onTap: onServerTap,
           ),
       ],

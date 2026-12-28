@@ -1,6 +1,5 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:komodo_go/core/ui/app_icons.dart';
 import 'package:komodo_go/main.dart' as app;
 import 'package:patrol/patrol.dart';
 
@@ -37,12 +36,11 @@ void registerBuildsRunCancelTests() {
         await $(find.text(buildName)).waitUntilVisible();
         await $(find.text(buildName)).tap();
 
-        await $(find.byIcon(AppIcons.moreVertical)).tap();
         await $(find.text('Run build')).tap();
         await $.pumpAndSettle();
 
-        await $(find.byIcon(AppIcons.moreVertical)).tap();
-        await $(find.text('Cancel')).tap();
+        await $(find.text('Cancel build')).tap();
+        await $(find.text('Cancel build').last).tap();
         await $.pumpAndSettle();
 
         if (backend.isFake) {

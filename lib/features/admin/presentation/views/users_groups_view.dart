@@ -13,8 +13,10 @@ import 'package:komodo_go/core/widgets/async/detail_skeletons.dart';
 import 'package:komodo_go/core/widgets/detail/detail_widgets.dart';
 import 'package:komodo_go/core/widgets/dialogs/confirm_destructive_dialog.dart';
 import 'package:komodo_go/core/widgets/main_app_bar.dart';
+import 'package:komodo_go/core/widgets/resource_list/resource_card.dart';
 import 'package:komodo_go/core/widgets/segmented/app_segmented_control.dart';
 import 'package:komodo_go/core/widgets/surfaces/app_card_surface.dart';
+import 'package:komodo_go/core/widgets/surfaces/row_group.dart';
 import 'package:komodo_go/features/admin/data/models/admin_models.dart';
 import 'package:komodo_go/features/admin/presentation/providers/admin_provider.dart';
 import 'package:komodo_go/features/admin/presentation/widgets/admin_access.dart';
@@ -45,7 +47,6 @@ class _UsersGroupsViewState extends ConsumerState<UsersGroupsView> {
       appBar: MainAppBar(
         title: 'Users & Groups',
         icon: AppIcons.users,
-        centerTitle: true,
         actions: [
           IconButton(
             tooltip: _tab == _UsersGroupsTab.users
@@ -110,15 +111,14 @@ class _UsersGroupsViewState extends ConsumerState<UsersGroupsView> {
                           message: 'No users found.',
                         );
                       }
-                      return Column(
+                      return RowGroup(
                         children: [
-                          for (final user in users) ...[
-                            _UserCard(
+                          for (final user in users)
+                            _UserRow(
+                              key: ValueKey(user.id),
                               user: user,
                               onTap: () => _openUserSheet(user),
                             ),
-                            const Gap(AppSpacing.sm),
-                          ],
                         ],
                       );
                     },
@@ -137,17 +137,16 @@ class _UsersGroupsViewState extends ConsumerState<UsersGroupsView> {
                           message: 'No user groups yet. Tap + to create a permission group.',
                         );
                       }
-                      return Column(
+                      return RowGroup(
                         children: [
-                          for (final group in groups) ...[
-                            _GroupCard(
+                          for (final group in groups)
+                            _GroupRow(
+                              key: ValueKey(group.id),
                               group: group,
                               onDelete: busy
                                   ? null
                                   : () => unawaited(_deleteGroup(group)),
                             ),
-                            const Gap(AppSpacing.sm),
-                          ],
                         ],
                       );
                     },
@@ -244,158 +243,76 @@ class _UsersGroupsViewState extends ConsumerState<UsersGroupsView> {
   }
 }
 
-class _UserCard extends StatelessWidget {
-  const _UserCard({required this.user, required this.onTap});
+class _UserRow extends StatelessWidget {
+  const _UserRow({required this.user, required this.onTap, super.key});
 
   final KomodoUser user;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
-
-    return AppCardSurface(
-      radius: 18,
-      padding: EdgeInsets.zero,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(18),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.md),
-          child: Row(
-            children: [
-              Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  color: scheme.primary.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Icon(
-                  user.isServiceUser ? AppIcons.key : AppIcons.user,
-                  size: 18,
-                  color: scheme.primary,
-                ),
-              ),
-              const Gap(AppSpacing.sm),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      user.username,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    const Gap(4),
-                    Wrap(
-                      spacing: AppSpacing.xs,
-                      runSpacing: AppSpacing.xxs,
-                      children: [
-                        if (user.superAdmin)
-                          const TextPill(
-                            label: 'Super Admin',
-                            tone: PillTone.warning,
-                          )
-                        else if (user.admin)
-                          const TextPill(
-                            label: 'Admin',
-                            tone: PillTone.success,
-                          ),
-                        TextPill(label: user.configType),
-                        if (!user.enabled)
-                          const TextPill(
-                            label: 'Disabled',
-                            tone: PillTone.alert,
-                          ),
-                      ],
-                    ),
-                    if (user.serviceDescription.isNotEmpty) ...[
-                      const Gap(4),
-                      Text(
-                        user.serviceDescription,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: textTheme.bodySmall?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              Icon(AppIcons.chevron, size: 18, color: scheme.onSurfaceVariant),
-            ],
-          ),
-        ),
-      ),
+    return ResourceCard(
+      icon: user.isServiceUser ? AppIcons.key : AppIcons.user,
+      iconColor: user.enabled ? Theme.of(context).colorScheme.primary : null,
+      title: user.username,
+      status: user.enabled
+          ? null
+          : const ResourceStatusSpec(
+              label: 'Disabled',
+              icon: AppIcons.paused,
+              tone: PillTone.alert,
+            ),
+      subtitle: [
+        user.configType,
+        user.serviceDescription,
+      ].where((part) => part.isNotEmpty).join(' · '),
+      pills: [
+        if (user.superAdmin)
+          const TextPill(label: 'Super Admin', tone: PillTone.warning)
+        else if (user.admin)
+          const TextPill(label: 'Admin', tone: PillTone.success),
+      ],
+      trailing: const RowChevron(),
+      onTap: onTap,
     );
   }
 }
 
-class _GroupCard extends StatelessWidget {
-  const _GroupCard({required this.group, required this.onDelete});
+class _GroupRow extends StatelessWidget {
+  const _GroupRow({required this.group, required this.onDelete, super.key});
 
   final KomodoUserGroup group;
   final VoidCallback? onDelete;
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
-    return AppCardSurface(
-      radius: 18,
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.md,
-        AppSpacing.sm,
-        AppSpacing.xs,
-        AppSpacing.sm,
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: scheme.primary.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(10),
+    final members = group.users.length;
+    return ResourceCard(
+      icon: AppIcons.users,
+      iconColor: Theme.of(context).colorScheme.primary,
+      title: group.name,
+      meta: [
+        ResourceIconLabel(
+          icon: AppIcons.user,
+          label: members == 1 ? '1 member' : '$members members',
+        ),
+      ],
+      pills: [
+        if (group.everyone)
+          const TextPill(label: 'Everyone', tone: PillTone.success),
+      ],
+      menu: [
+        DetailActionGroup(
+          items: [
+            DetailActionItem(
+              label: 'Delete group',
+              icon: AppIcons.delete,
+              destructive: true,
+              onSelected: onDelete,
             ),
-            child: Icon(AppIcons.users, size: 18, color: scheme.primary),
-          ),
-          const Gap(AppSpacing.sm),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  group.name,
-                  style: textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const Gap(4),
-                Wrap(
-                  spacing: AppSpacing.xs,
-                  children: [
-                    ValuePill(label: 'Members', value: '${group.users.length}'),
-                    if (group.everyone)
-                      const TextPill(label: 'Everyone', tone: PillTone.success),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          IconButton(
-            tooltip: 'Delete group',
-            icon: Icon(AppIcons.delete, size: 18, color: scheme.error),
-            onPressed: onDelete,
-          ),
-        ],
-      ),
+          ],
+        ),
+      ],
     );
   }
 }
@@ -441,7 +358,7 @@ class _UserDetailSheet extends ConsumerWidget {
                   height: 38,
                   decoration: BoxDecoration(
                     color: scheme.primary.withValues(alpha: 0.14),
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(AppTokens.radiusMd),
                   ),
                   child: Icon(
                     user.isServiceUser ? AppIcons.key : AppIcons.user,
@@ -609,7 +526,7 @@ class _UserDetailSheet extends ConsumerWidget {
     );
   }
 
-  /// Awaits [request] and shows an error snackbar when it fails.
+  /// Awaits [request] and shows an error dialog when it fails.
   Future<void> _applyChange(
     BuildContext context,
     WidgetRef ref,
@@ -645,12 +562,7 @@ class _UserDetailSheet extends ConsumerWidget {
         tone: AppSnackBarTone.success,
       );
     } else {
-      final err = ref.read(adminActionsProvider).asError?.error;
-      AppSnackBar.show(
-        context,
-        err != null ? 'Failed: $err' : 'Failed to delete user',
-        tone: AppSnackBarTone.error,
-      );
+      _showActionError(context, ref, 'Failed to delete user');
     }
   }
 }
@@ -811,12 +723,22 @@ class _ServiceUserApiKeysCard extends ConsumerWidget {
 }
 
 /// Shows the last admin action error, or [fallback] when none is recorded.
+///
+/// A dialog, because the user sheet would cover a snackbar.
 void _showActionError(BuildContext context, WidgetRef ref, String fallback) {
   final err = ref.read(adminActionsProvider).asError?.error;
-  AppSnackBar.show(
-    context,
-    err != null ? 'Failed: $err' : fallback,
-    tone: AppSnackBarTone.error,
+  showDialog<void>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: Text(fallback),
+      content: err == null ? null : Text('$err'),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('OK'),
+        ),
+      ],
+    ),
   );
 }
 

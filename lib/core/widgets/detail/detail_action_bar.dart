@@ -10,10 +10,13 @@ class DetailActionItem {
     required this.label,
     required this.icon,
     required this.onSelected,
+    this.key,
     this.destructive = false,
     this.enabled = true,
   });
 
+  /// Key of the menu entry, for tests.
+  final Key? key;
   final String label;
   final IconData icon;
   final VoidCallback? onSelected;
@@ -68,6 +71,7 @@ List<PopupMenuEntry<DetailActionItem>> buildDetailActionMenuEntries(
 
   PopupMenuEntry<DetailActionItem> row(DetailActionItem item) {
     return PopupMenuItem<DetailActionItem>(
+      key: item.key,
       value: item,
       enabled: item.enabled && item.onSelected != null,
       padding: const EdgeInsets.symmetric(
@@ -149,6 +153,7 @@ Future<void> showDetailActionSheet(
     sheetAnimationStyle: AppMotion.sheetStyle(context),
     useSafeArea: true,
     useRootNavigator: true,
+    isScrollControlled: true,
     showDragHandle: true,
     builder: (sheetContext) {
       final scheme = Theme.of(sheetContext).colorScheme;
@@ -165,23 +170,35 @@ Future<void> showDetailActionSheet(
               ),
             ),
           ),
-          for (final item in group.items)
-            ListTile(
-              enabled: item.enabled && item.onSelected != null,
-              leading: Icon(
-                item.icon,
-                color: item.destructive ? scheme.error : null,
-              ),
-              title: Text(
-                item.label,
-                style: item.destructive ? TextStyle(color: scheme.error) : null,
-              ),
-              onTap: () {
-                Navigator.of(sheetContext).pop();
-                item.onSelected?.call();
-              },
+          Flexible(
+            child: ListView(
+              shrinkWrap: true,
+              padding: EdgeInsets.zero,
+              children: [
+                for (final item in group.items)
+                  ListTile(
+                    enabled: item.enabled && item.onSelected != null,
+                    leading: Icon(
+                      item.icon,
+                      color: item.destructive ? scheme.error : null,
+                    ),
+                    title: Text(
+                      item.label,
+                      style: item.destructive
+                          ? TextStyle(color: scheme.error)
+                          : null,
+                    ),
+                    onTap: () {
+                      Navigator.of(sheetContext).pop();
+                      item.onSelected?.call();
+                    },
+                  ),
+              ],
             ),
-          const SizedBox(height: AppSpacing.sm),
+          ),
+          SizedBox(
+            height: AppSpacing.sm + MediaQuery.paddingOf(sheetContext).bottom,
+          ),
         ],
       );
     },
@@ -218,6 +235,7 @@ class DetailActionMenuButton extends StatelessWidget {
     this.child,
     this.tooltip = 'More',
     this.icon = AppIcons.moreVertical,
+    this.compact = false,
   });
 
   final List<DetailActionGroup> groups;
@@ -228,10 +246,24 @@ class DetailActionMenuButton extends StatelessWidget {
   final String tooltip;
   final IconData icon;
 
+  /// Narrower button with a small, muted icon for list rows.
+  final bool compact;
+
   @override
   Widget build(BuildContext context) {
     return PopupMenuButton<DetailActionItem>(
       tooltip: tooltip,
+      iconSize: compact ? 18 : null,
+      iconColor: compact
+          ? Theme.of(context).colorScheme.onSurfaceVariant
+          : null,
+      padding: compact ? EdgeInsets.zero : const EdgeInsets.all(8),
+      style: compact
+          ? IconButton.styleFrom(
+              minimumSize: const Size(40, 44),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            )
+          : null,
       icon: child == null ? Icon(icon) : null,
       child: child,
       onSelected: (item) => item.onSelected?.call(),
@@ -243,92 +275,171 @@ class DetailActionMenuButton extends StatelessWidget {
   }
 }
 
-/// Row placed below the detail header: one primary action, an optional
-/// secondary action and a "More" menu built from grouped entries.
-class DetailActionBar extends StatelessWidget {
+/// Bar at the bottom of a detail screen: one filled primary action, outlined
+/// secondary actions and a "More" menu built from grouped entries.
+///
+/// Belongs in the detail `Scaffold.bottomNavigationBar`; the app's bottom
+/// navigation is hidden on detail routes. Hidden while the keyboard is open
+/// so editors keep the height.
+class DetailActionBar extends StatefulWidget {
   const DetailActionBar({
     required this.primary,
     super.key,
-    this.secondary,
+    this.secondary = const [],
     this.moreGroups = const [],
-    this.padding = EdgeInsets.zero,
   });
 
   final DetailActionButton primary;
-  final DetailActionButton? secondary;
+
+  /// At most two fit next to the primary action on a phone.
+  final List<DetailActionButton> secondary;
   final List<DetailActionGroup> moreGroups;
-  final EdgeInsetsGeometry padding;
+
+  /// Buttons stop growing here on wide panes.
+  static const double maxContentWidth = 640;
+
+  /// Height above the bottom safe area.
+  static const double height = 59;
+
+  @override
+  State<DetailActionBar> createState() => _DetailActionBarState();
+}
+
+class _DetailActionBarState extends State<DetailActionBar>
+    with WidgetsBindingObserver {
+  var _keyboardOpen = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  // The shell strips the keyboard inset from MediaQuery, so ask the view.
+  @override
+  void didChangeMetrics() {
+    final open = View.of(context).viewInsets.bottom > 0;
+    if (open != _keyboardOpen) setState(() => _keyboardOpen = open);
+  }
 
   @override
   Widget build(BuildContext context) {
+    if (_keyboardOpen) return const SizedBox.shrink();
     final scheme = Theme.of(context).colorScheme;
-    final hasMore = moreGroups.any((g) => g.items.isNotEmpty);
-    final secondary = this.secondary;
-
-    Widget fit(String label) => FittedBox(
-      fit: BoxFit.scaleDown,
-      child: Text(label, maxLines: 1, softWrap: false),
+    final hasMore = widget.moreGroups.any((g) => g.items.isNotEmpty);
+    const size = Size(0, 48);
+    const padding = EdgeInsets.symmetric(horizontal: 10);
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(AppTokens.radiusLg),
     );
 
-    return Padding(
-      padding: padding,
+    Widget content(DetailActionButton button) => FittedBox(
+      fit: BoxFit.scaleDown,
       child: Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Expanded(
-            child: FilledButton.icon(
-              onPressed: primary.loading ? null : primary.onPressed,
-              icon: primary.loading
-                  ? SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: scheme.onSurface.withValues(alpha: 0.5),
+          if (button.loading)
+            SizedBox(
+              width: 16,
+              height: 16,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: scheme.onSurface.withValues(alpha: 0.5),
+              ),
+            )
+          else
+            Icon(button.icon, size: 18),
+          const SizedBox(width: 8),
+          Text(button.label, maxLines: 1, softWrap: false),
+        ],
+      ),
+    );
+
+    VoidCallback? onPressed(DetailActionButton button) =>
+        button.loading ? null : button.onPressed;
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: scheme.surface,
+        border: Border(top: BorderSide(color: scheme.outlineVariant)),
+      ),
+      child: SafeArea(
+        top: false,
+        minimum: const EdgeInsets.only(bottom: 10),
+        child: Align(
+          heightFactor: 1,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              maxWidth: DetailActionBar.maxContentWidth,
+            ),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: FilledButton(
+                      onPressed: onPressed(widget.primary),
+                      style: FilledButton.styleFrom(
+                        minimumSize: size,
+                        padding: padding,
+                        shape: shape,
                       ),
-                    )
-                  : Icon(primary.icon, size: 18),
-              label: fit(primary.label),
+                      child: content(widget.primary),
+                    ),
+                  ),
+                  for (final button in widget.secondary) ...[
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: onPressed(button),
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: size,
+                          padding: padding,
+                          shape: shape,
+                          foregroundColor: scheme.onSurface,
+                          backgroundColor: scheme.surfaceContainerLow,
+                          side: BorderSide(color: scheme.outlineVariant),
+                        ),
+                        child: content(button),
+                      ),
+                    ),
+                  ],
+                  if (hasMore) ...[
+                    const SizedBox(width: AppSpacing.sm),
+                    DetailActionMenuButton(
+                      groups: widget.moreGroups,
+                      tooltip: 'More actions',
+                      child: Container(
+                        key: const ValueKey('detail_action_bar_more'),
+                        width: 48,
+                        height: 48,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: scheme.surfaceContainerLow,
+                          borderRadius: BorderRadius.circular(
+                            AppTokens.radiusLg,
+                          ),
+                          border: Border.all(color: scheme.outlineVariant),
+                        ),
+                        child: Icon(
+                          AppIcons.moreVertical,
+                          size: 20,
+                          color: scheme.onSurface,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
             ),
           ),
-          if (secondary != null) ...[
-            const SizedBox(width: AppSpacing.sm),
-            Expanded(
-              child: FilledButton.tonalIcon(
-                onPressed: secondary.loading ? null : secondary.onPressed,
-                icon: secondary.loading
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : Icon(secondary.icon, size: 18),
-                label: fit(secondary.label),
-              ),
-            ),
-          ],
-          if (hasMore) ...[
-            const SizedBox(width: AppSpacing.sm),
-            DetailActionMenuButton(
-              groups: moreGroups,
-              tooltip: 'More actions',
-              child: Container(
-                key: const ValueKey('detail_action_bar_more'),
-                width: 48,
-                height: 48,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(AppTokens.radiusLg),
-                  border: Border.all(color: scheme.outlineVariant),
-                ),
-                child: Icon(
-                  AppIcons.moreVertical,
-                  size: 20,
-                  color: scheme.onSurface,
-                ),
-              ),
-            ),
-          ],
-        ],
+        ),
       ),
     );
   }

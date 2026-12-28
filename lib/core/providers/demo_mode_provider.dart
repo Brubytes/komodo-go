@@ -26,12 +26,9 @@ class DemoModeNotifier extends AsyncNotifier<bool> {
     final demoConnections = connections.where(isDemoConnection).toList();
 
     if (!enabled) {
-      final activeId = await store.getActiveConnectionId();
+      // Also clears the active connection if it was the demo.
       for (final connection in demoConnections) {
         await store.deleteConnection(connection.id);
-      }
-      if (activeId != null && demoConnections.any((c) => c.id == activeId)) {
-        await ref.read(connectionsProvider.notifier).setActiveConnection(null);
       }
       await ref.read(connectionsProvider.notifier).reload();
       return;

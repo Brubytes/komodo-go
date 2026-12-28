@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:gap/gap.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
 import 'package:komodo_go/core/widgets/detail/detail_surface.dart';
@@ -68,6 +69,7 @@ class _AlertTypesPickerSheetState extends State<AlertTypesPickerSheet> {
     return EditorSheetScaffold(
       title: 'Alert types',
       saveLabel: 'Done',
+      dirty: !setEquals(_selected, widget.initial),
       onSave: () => Navigator.of(context).pop(_selected),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -84,7 +86,7 @@ class _AlertTypesPickerSheetState extends State<AlertTypesPickerSheet> {
             textInputAction: TextInputAction.search,
             decoration: InputDecoration(
               labelText: 'Search alert types',
-              prefixIcon: const Icon(Icons.search),
+              prefixIcon: const Icon(AppIcons.search),
               suffixIcon: _searchController.text.trim().isEmpty
                   ? null
                   : IconButton(
@@ -115,7 +117,6 @@ class _AlertTypesPickerSheetState extends State<AlertTypesPickerSheet> {
           const Gap(12),
           DetailSurface(
             padding: EdgeInsets.zero,
-            radius: 16,
             child: Column(
               children: [
                 if (filtered.isEmpty)

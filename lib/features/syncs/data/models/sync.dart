@@ -28,6 +28,7 @@ sealed class ResourceSyncListItemInfo with _$ResourceSyncListItemInfo {
     @Default(false) bool managed,
     @JsonKey(name: 'resource_path') @Default([]) List<String> resourcePath,
     @JsonKey(name: 'linked_repo') @Default('') String linkedRepo,
+    @JsonKey(name: 'linked_repo_name') @Default('') String linkedRepoName,
     @JsonKey(name: 'git_provider') @Default('') String gitProvider,
     @Default('') String repo,
     @Default('') String branch,

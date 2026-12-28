@@ -4,6 +4,7 @@ import 'package:komodo_go/composition/resources/resource_name_resolver_provider.
 import 'package:komodo_go/core/demo/demo_bootstrap.dart';
 import 'package:komodo_go/core/error/provider_error.dart';
 import 'package:komodo_go/core/syntax_highlight/app_syntax_highlight.dart';
+import 'package:komodo_go/core/utils/debug_log.dart';
 import 'package:komodo_go/shared/resources/providers/resource_name_resolver_provider.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -11,8 +12,8 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // Independent startup work runs concurrently instead of back to back.
   await Future.wait<void>([
-    AppSyntaxHighlight.ensureInitialized(),
-    DemoBootstrap.ensureInitialized(),
+    _optional('Syntax highlighting', AppSyntaxHighlight.ensureInitialized),
+    _optional('Demo', DemoBootstrap.ensureInitialized),
   ]);
 
   runApp(
@@ -26,4 +27,14 @@ Future<void> main() async {
       child: const KomodoApp(),
     ),
   );
+}
+
+/// Runs startup work the app can live without. A failure (keychain not
+/// readable, no free port) must not leave the user on the launch screen.
+Future<void> _optional(String name, Future<void> Function() start) async {
+  try {
+    await start();
+  } on Object catch (e) {
+    debugLog('$name is unavailable', name: 'Startup', error: e);
+  }
 }

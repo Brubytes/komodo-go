@@ -284,10 +284,9 @@ class _ServerLogViewerState extends State<ServerLogViewer> {
   @override
   Widget build(BuildContext context) {
     final output = AppCardSurface(
-      radius: 16,
       padding: EdgeInsets.zero,
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppTokens.radiusLg),
         child: _buildBody(context),
       ),
     );
@@ -297,6 +296,8 @@ class _ServerLogViewerState extends State<ServerLogViewer> {
           ? _controller.error == null
                 ? 'Pending'
                 : 'Unavailable'
+          : _controller.error != null && _controller.log != null
+          ? 'Refresh failed'
           : _controller.isSearching
           ? 'Filtered'
           : 'Unfiltered',

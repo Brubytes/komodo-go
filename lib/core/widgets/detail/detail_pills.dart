@@ -2,15 +2,68 @@ import 'package:gap/gap.dart';
 import 'package:komodo_go/core/theme/status_colors.dart';
 import 'package:material_ui/material_ui.dart';
 
-enum PillTone { success, neutral, warning, alert }
+/// State tone. [info] and [unknown] match the web's "Neutral" (blue) and
+/// "Unknown" (purple) intentions; [neutral] is plain gray for non-state facts.
+enum PillTone { success, neutral, warning, alert, info, unknown }
 
-/// Text/icon color for [tone] on a plain (non-pill) surface.
+/// Text color for [tone].
 Color pillToneForeground(ColorScheme scheme, PillTone tone) => switch (tone) {
   PillTone.success => scheme.statusSuccess,
   PillTone.warning => scheme.statusWarning,
-  PillTone.alert => scheme.error,
+  PillTone.alert => scheme.statusCritical,
+  PillTone.info => scheme.statusNeutral,
+  PillTone.unknown => scheme.statusUnknown,
   PillTone.neutral => scheme.onSurfaceVariant,
 };
+
+/// The web's own state color for [tone]: icons, charts and indicators.
+Color pillToneAccent(ColorScheme scheme, PillTone tone) => switch (tone) {
+  PillTone.success => scheme.stateGood,
+  PillTone.warning => scheme.stateWarning,
+  PillTone.alert => scheme.stateCritical,
+  PillTone.info => scheme.stateNeutral,
+  PillTone.unknown => scheme.stateUnknown,
+  PillTone.neutral => scheme.onSurfaceVariant,
+};
+
+/// Tinted background for pills, banners and detail headers.
+Color pillToneContainer(ColorScheme scheme, PillTone tone) =>
+    tone == PillTone.neutral
+    ? scheme.surfaceContainerHighest
+    : scheme.stateContainer(pillToneAccent(scheme, tone));
+
+/// Compact uppercase state label, as in the web's tables ("RUNNING").
+class StatePill extends StatelessWidget {
+  const StatePill({required this.label, required this.tone, super.key});
+
+  final String label;
+  final PillTone tone;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Semantics(
+      label: label,
+      excludeSemantics: true,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+        decoration: BoxDecoration(
+          color: pillToneContainer(scheme, tone),
+          borderRadius: BorderRadius.circular(6),
+        ),
+        child: Text(
+          label.toUpperCase(),
+          maxLines: 1,
+          style: Theme.of(context).textTheme.labelSmall?.copyWith(
+            color: pillToneForeground(scheme, tone),
+            fontWeight: FontWeight.w700,
+            letterSpacing: 0.3,
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 class TextPill extends StatelessWidget {
   const TextPill({
@@ -27,32 +80,16 @@ class TextPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    final (Color bg, Color fg) = switch (tone) {
-      PillTone.success => (
-        scheme.statusSuccessContainer,
-        scheme.statusSuccess,
-      ),
-      PillTone.warning => (
-        scheme.statusWarningContainer,
-        scheme.statusWarning,
-      ),
-      PillTone.alert => (
-        scheme.errorContainer,
-        scheme.onErrorContainer,
-      ),
-      PillTone.neutral => (
-        isDark ? scheme.surfaceContainerHighest : scheme.surfaceContainerHigh,
-        scheme.onSurface,
-      ),
-    };
+    final bg = pillToneContainer(scheme, tone);
+    final fg = tone == PillTone.neutral
+        ? scheme.onSurface
+        : pillToneForeground(scheme, tone);
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: BorderRadius.circular(6),
       ),
       child: icon == null
           ? Text(
@@ -65,7 +102,7 @@ class TextPill extends StatelessWidget {
           : Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(icon, size: 16, color: fg),
+                Icon(icon, size: 14, color: fg),
                 const Gap(6),
                 Text(
                   label,
@@ -111,41 +148,20 @@ class StatusPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    final (Color bg, Color fg, Color iconColor) = switch (tone) {
-      PillTone.success => (
-        scheme.statusSuccessContainer,
-        scheme.statusSuccess,
-        scheme.statusSuccess,
-      ),
-      PillTone.warning => (
-        scheme.statusWarningContainer,
-        scheme.statusWarning,
-        scheme.statusWarning,
-      ),
-      PillTone.alert => (
-        scheme.errorContainer,
-        scheme.onErrorContainer,
-        scheme.onErrorContainer,
-      ),
-      PillTone.neutral => (
-        isDark ? scheme.surfaceContainerHighest : scheme.surfaceContainerHigh,
-        scheme.onSurface,
-        scheme.onSurfaceVariant,
-      ),
-    };
+    final bg = pillToneContainer(scheme, tone);
+    final iconColor = pillToneForeground(scheme, tone);
+    final fg = tone == PillTone.neutral ? scheme.onSurface : iconColor;
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: BorderRadius.circular(6),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 16, color: iconColor),
+          Icon(icon, size: 14, color: iconColor),
           const Gap(6),
           Text(
             label,
@@ -171,10 +187,10 @@ class ValuePill extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
-        color: scheme.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(999),
+        color: scheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(6),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,

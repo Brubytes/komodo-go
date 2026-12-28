@@ -6,13 +6,17 @@ import 'package:komodo_go/core/router/app_router.dart';
 import 'package:komodo_go/core/theme/app_tokens.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
 import 'package:komodo_go/core/utils/relative_time.dart';
+import 'package:komodo_go/core/widgets/async/detail_skeletons.dart';
 import 'package:komodo_go/core/widgets/detail/detail_widgets.dart';
 import 'package:komodo_go/core/widgets/empty_state_view.dart';
+import 'package:komodo_go/core/widgets/surfaces/app_card_surface.dart';
+import 'package:komodo_go/core/widgets/surfaces/row_group.dart';
 import 'package:komodo_go/features/builds/data/models/build.dart';
 import 'package:komodo_go/features/builds/presentation/providers/builds_provider.dart';
 import 'package:komodo_go/features/notifications/data/models/resource_target.dart';
 import 'package:komodo_go/features/notifications/data/models/update_detail.dart';
 import 'package:komodo_go/features/notifications/data/models/update_list_item.dart';
+import 'package:komodo_go/features/notifications/presentation/views/notifications/notifications_sections.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Shows historical versions (`ListBuildVersions`) and 30-day build activity
@@ -105,7 +109,10 @@ class BuildObservabilityCard extends ConsumerWidget {
                 value: '${stats.totalCount.round()} total',
                 child: SparklineChart(
                   values: [for (final d in stats.days) d.count],
-                  color: AppTokens.resourceBuilds,
+                  color: pillToneAccent(
+                    Theme.of(context).colorScheme,
+                    PillTone.info,
+                  ),
                 ),
               ),
             ],
@@ -127,8 +134,8 @@ class BuildObservabilityCard extends ConsumerWidget {
   }
 }
 
-/// Recent build execution updates (`ListUpdates` / `GetUpdate`) with inline
-/// stage log output for the latest run.
+/// Recent runs of a build (`ListUpdates`). A failed latest run comes first
+/// with the error taken from its log (`GetUpdate`).
 class BuildExecutionLogsSection extends ConsumerWidget {
   const BuildExecutionLogsSection({
     required this.buildId,
@@ -161,126 +168,79 @@ class BuildExecutionLogsSection extends ConsumerWidget {
                 (updates.length == 1 ||
                     (updates.last.startTs > 0 &&
                         latestRun.timestamp != updates[1].timestamp))));
-    final latestDetailAsync = !identified
+    final latestDetailAsync = !identified || !failed
         ? null
         : ref.watch(buildUpdateDetailProvider(latestRun.id));
     final detail = latestDetailAsync?.value;
-    final latestDetail =
+    final failure =
         detail != null &&
             detail.id == latestRun?.id &&
             detail.target?.type == ResourceTargetType.build &&
             detail.target?.id == buildId &&
             detail.operation == latestRun?.operation &&
-            (!failed || detail.status == UpdateStatus.failed)
+            detail.status == UpdateStatus.failed
         ? detail
         : null;
 
-    final scheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
+    if (updates.isEmpty) {
+      return switch (updatesAsync) {
+        AsyncValue(isLoading: true) => const DetailTabSkeleton(count: 1),
+        AsyncValue(hasError: true) => TextButton(
+          onPressed: () => ref.invalidate(buildUpdatesProvider(buildId)),
+          child: const Text('Could not load build history. Retry'),
+        ),
+        _ => EmptyStateView.inline(
+          icon: AppIcons.logs,
+          title: 'No build runs recorded yet',
+          message: failed
+              ? 'No execution was found for this failure.'
+              : 'Run this build to see its log here.',
+        ),
+      };
+    }
 
-    return DetailSubCard(
+    final Widget? notice;
+    if (latestDetailAsync?.isLoading ?? false) {
+      notice = const LinearProgressIndicator();
+    } else if (latestDetailAsync?.hasError ?? false) {
+      notice = TextButton(
+        onPressed: () =>
+            ref.invalidate(buildUpdateDetailProvider(latestRun!.id)),
+        child: const Text('Could not load the build log. Retry'),
+      );
+    } else if (failed && failure == null) {
+      notice = const Text(
+        'Could not identify the failed run. Select a run below.',
+      );
+    } else {
+      notice = null;
+    }
+    final others = updates.where((u) => u.id != failure?.id).take(10);
+
+    return Column(
       key: const ValueKey('build_execution_logs_card'),
-      title: 'Build Execution Logs',
-      icon: AppIcons.logs,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (updatesAsync.isLoading && updates.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 12),
-              child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
-            )
-          else if (updatesAsync.hasError)
-            TextButton(
-              onPressed: () => ref.invalidate(buildUpdatesProvider(buildId)),
-              child: const Text('Could not load build history. Retry'),
-            )
-          else if (updates.isEmpty)
-            EmptyStateView.inline(
-              icon: AppIcons.logs,
-              title: 'No build runs recorded yet',
-              message: failed
-                  ? 'No execution was found for this failure.'
-                  : 'Run this build to inspect execution logs here.',
-            )
-          else ...[
-            if (latestDetailAsync?.isLoading ?? false)
-              const LinearProgressIndicator()
-            else if (latestDetailAsync?.hasError ?? false)
-              TextButton(
-                onPressed: () =>
-                    ref.invalidate(buildUpdateDetailProvider(latestRun!.id)),
-                child: const Text('Could not load execution logs. Retry'),
-              )
-            else if (failed && latestDetail == null)
-              const Text(
-                'Could not identify the failed run. Select a run below.',
-              )
-            else if (failed && latestDetail != null)
-              _FailureSummary(detail: latestDetail),
-            for (var i = 0; i < updates.take(5).length; i++) ...[
-              if (i > 0) const Divider(height: 1),
-              _BuildUpdateRow(update: updates[i]),
-            ],
-            if (latestDetail != null && latestDetail.logs.isNotEmpty) ...[
-              const Gap(12),
-              Text(
-                'Latest run output',
-                style: textTheme.labelLarge?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const Gap(8),
-              for (final log in latestDetail.logs) ...[
-                if (log.stage.trim().isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 4),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            log.stage,
-                            style: textTheme.labelMedium?.copyWith(
-                              fontWeight: FontWeight.w700,
-                              color: scheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ),
-                        StatusPill.onOff(
-                          isOn: log.success,
-                          onLabel: 'Ok',
-                          offLabel: 'Failed',
-                        ),
-                      ],
-                    ),
-                  ),
-                if (log.stdout.trim().isNotEmpty) ...[
-                  DetailCodeBlock(
-                    code: log.stdout.trim(),
-                    maxHeight: 240,
-                    tabletMaxHeight: 360,
-                  ),
-                  const Gap(8),
-                ],
-                if (log.stderr.trim().isNotEmpty) ...[
-                  DetailCodeBlock(
-                    code: log.stderr.trim(),
-                    maxHeight: 200,
-                    tabletMaxHeight: 320,
-                  ),
-                  const Gap(8),
-                ],
-              ],
-            ],
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (failure != null) _FailureCard(detail: failure),
+        if (notice != null) ...[notice, const Gap(12)],
+        if (others.isNotEmpty) ...[
+          if (failure != null) ...[
+            const Gap(20),
+            const GroupHeader(icon: AppIcons.history, title: 'Earlier updates'),
           ],
+          RowGroup(
+            children: [
+              for (final update in others) UpdateSummaryRow(update: update),
+            ],
+          ),
         ],
-      ),
+      ],
     );
   }
 }
 
-class _FailureSummary extends StatelessWidget {
-  const _FailureSummary({required this.detail});
+class _FailureCard extends StatelessWidget {
+  const _FailureCard({required this.detail});
 
   final UpdateDetail detail;
 
@@ -311,89 +271,101 @@ class _FailureSummary extends StatelessWidget {
     final error =
         lines.where(errorPattern.hasMatch).lastOrNull ?? lines.lastOrNull;
     final duration = detail.duration;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          [
-            if (stage.isEmpty) 'Build failed' else 'Failed at $stage',
-            if (duration != null &&
-                detail.startTs > 0 &&
-                detail.endTs! >= detail.startTs)
-              if (duration.inMinutes > 0)
-                '${duration.inMinutes}m ${duration.inSeconds.remainder(60)}s'
-              else
-                '${duration.inSeconds}s',
-          ].join(' · '),
-          style: Theme.of(context).textTheme.titleSmall,
-        ),
-        const Gap(4),
-        SelectableText(error ?? 'No error output recorded.'),
-      ],
-    );
-  }
-}
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final accent = pillToneAccent(scheme, PillTone.alert);
+    final summary = [
+      if (stage.isEmpty) 'Build failed' else 'Failed at $stage',
+      if (duration != null &&
+          detail.startTs > 0 &&
+          detail.endTs! >= detail.startTs)
+        if (duration.inMinutes > 0)
+          '${duration.inMinutes}m ${duration.inSeconds.remainder(60)}s'
+        else
+          '${duration.inSeconds}s',
+      if (detail.startTs > 0) formatTimeAgo(detail.startTs),
+    ].join(' · ');
 
-class _BuildUpdateRow extends StatelessWidget {
-  const _BuildUpdateRow({required this.update});
-
-  final UpdateListItem update;
-
-  @override
-  Widget build(BuildContext context) {
-    final tone = switch (update.status) {
-      UpdateStatus.running || UpdateStatus.queued => PillTone.warning,
-      UpdateStatus.success => PillTone.success,
-      UpdateStatus.failed => PillTone.alert,
-      UpdateStatus.canceled || UpdateStatus.unknown => PillTone.neutral,
-    };
-    final label = switch (update.status) {
-      UpdateStatus.running => 'Running',
-      UpdateStatus.queued => 'Queued',
-      UpdateStatus.success => 'Success',
-      UpdateStatus.failed => 'Failed',
-      UpdateStatus.canceled => 'Canceled',
-      UpdateStatus.unknown => 'Unknown',
-    };
-
-    return InkWell(
-      onTap: () => context.push('${AppRoutes.updateDetails}/${update.id}'),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 10),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+    return AppCardSurface(
+      borderColor: accent.withValues(alpha: 0.6),
+      padding: EdgeInsets.zero,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(AppIcons.close, size: 20, color: accent),
+                const Gap(12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Run Build',
+                        style: textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      Text(
+                        summary,
+                        style: textTheme.bodyMedium?.copyWith(
+                          fontSize: 13,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Container(
+            margin: const EdgeInsets.symmetric(horizontal: 14),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: pillToneContainer(scheme, PillTone.alert),
+              borderRadius: BorderRadius.circular(AppTokens.radiusMd),
+            ),
+            child: SelectableText(
+              error ?? 'No error output recorded.',
+              style: textTheme.bodySmall?.copyWith(
+                fontFamily: 'monospace',
+                fontSize: 13,
+                height: 1.45,
+                color: pillToneForeground(scheme, PillTone.alert),
+              ),
+            ),
+          ),
+          InkWell(
+            onTap: () =>
+                context.push('${AppRoutes.updateDetails}/${detail.id}'),
+            borderRadius: const BorderRadius.vertical(
+              bottom: Radius.circular(AppTokens.radiusLg),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Row(
                 children: [
-                  Text(
-                    update.operation,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
+                  Icon(AppIcons.logs, size: 18, color: scheme.primary),
+                  const Gap(10),
+                  Expanded(
+                    child: Text(
+                      'View full log',
+                      style: textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: scheme.primary,
+                      ),
                     ),
                   ),
-                  const Gap(2),
-                  Text(
-                    [
-                      if (update.startTs > 0) formatTimeAgo(update.startTs),
-                      if (update.username.trim().isNotEmpty) update.username,
-                    ].join(' · '),
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
-                  ),
+                  Icon(AppIcons.chevron, size: 18, color: scheme.primary),
                 ],
               ),
             ),
-            TextPill(label: label, tone: tone),
-            const Gap(6),
-            Icon(
-              AppIcons.chevron,
-              size: 16,
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

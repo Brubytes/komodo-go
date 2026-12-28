@@ -2,7 +2,6 @@ import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:komodo_go/core/providers/dio_provider.dart';
 import 'package:komodo_go/core/syntax_highlight/app_syntax_highlight.dart';
-import 'package:komodo_go/core/theme/app_tokens.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
 import 'package:komodo_go/core/widgets/detail/detail_widgets.dart';
 import 'package:komodo_go/core/widgets/main_app_bar.dart';
@@ -22,22 +21,14 @@ import 'package:syntax_highlight/syntax_highlight.dart';
 /// App bar status line for a deployment: its current state.
 MainAppBarStatus deploymentAppBarStatus(Deployment deployment) {
   final state = deployment.info?.state ?? DeploymentState.unknown;
+  final hasUpdate =
+      state.isRunning && (deployment.info?.updateAvailable ?? false);
   return MainAppBarStatus(
     label: state.displayName,
-    tone: _deploymentStateTone(state),
+    detail: hasUpdate ? 'Update available' : null,
+    tone: deploymentStateTone(state, hasUpdate: hasUpdate),
   );
 }
-
-PillTone _deploymentStateTone(DeploymentState state) => switch (state) {
-  DeploymentState.running => PillTone.success,
-  DeploymentState.dead || DeploymentState.unhealthy => PillTone.alert,
-  DeploymentState.deploying ||
-  DeploymentState.restarting ||
-  DeploymentState.stopping ||
-  DeploymentState.removing ||
-  DeploymentState.paused => PillTone.warning,
-  _ => PillTone.neutral,
-};
 
 class DeploymentHeader extends StatelessWidget {
   const DeploymentHeader({
@@ -45,6 +36,7 @@ class DeploymentHeader extends StatelessWidget {
     required this.serverName,
     required this.buildName,
     required this.onAction,
+    this.serverTone,
     this.onServerTap,
     this.onBuildTap,
     super.key,
@@ -52,6 +44,7 @@ class DeploymentHeader extends StatelessWidget {
 
   final Deployment deployment;
   final String? serverName;
+  final PillTone? serverTone;
   final String? buildName;
   final ValueChanged<DeploymentAction> onAction;
   final VoidCallback? onServerTap;
@@ -60,25 +53,29 @@ class DeploymentHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final state = deployment.info?.state ?? DeploymentState.unknown;
-    final updateAvailable = deployment.info?.updateAvailable ?? false;
     final image = deployment.imageLabel;
     final serverId =
         deployment.config?.serverId ?? deployment.info?.serverId ?? '';
     final buildId = deployment.info?.buildId?.trim() ?? '';
 
     return DetailResourceHeader(
-      banner: _banner(state: state, updateAvailable: updateAvailable),
+      banner: _banner(
+        state,
+        // Core refuses the container actions for a deployment in Swarm mode.
+        onSwarm: deployment.info?.swarmId.isNotEmpty ?? false,
+      ),
       facts: [
         if (serverId.isNotEmpty)
           DetailFact(
             icon: AppIcons.server,
             label: 'Server',
             value: (serverName ?? '').isNotEmpty ? serverName! : serverId,
+            tone: serverTone,
             onTap: onServerTap,
           ),
         if (image.isNotEmpty)
           DetailFact(
-            icon: AppIcons.deployments,
+            icon: AppIcons.package,
             label: 'Image',
             value: image,
             fullValue: image,
@@ -96,10 +93,7 @@ class DeploymentHeader extends StatelessWidget {
     );
   }
 
-  Widget? _banner({
-    required DeploymentState state,
-    required bool updateAvailable,
-  }) {
+  Widget? _banner(DeploymentState state, {required bool onSwarm}) {
     if (state == DeploymentState.dead) {
       return DetailAttentionBanner(
         icon: AppIcons.error,
@@ -114,8 +108,8 @@ class DeploymentHeader extends StatelessWidget {
         icon: AppIcons.error,
         message: 'Container healthcheck is failing',
         tone: PillTone.alert,
-        actionLabel: 'Restart',
-        onAction: () => onAction(DeploymentAction.restart),
+        actionLabel: onSwarm ? null : 'Restart',
+        onAction: onSwarm ? null : () => onAction(DeploymentAction.restart),
       );
     }
     if (state == DeploymentState.restarting) {
@@ -124,19 +118,6 @@ class DeploymentHeader extends StatelessWidget {
         message: 'Container is restarting',
         tone: PillTone.alert,
         actionLabel: 'Redeploy',
-        onAction: () => onAction(DeploymentAction.deploy),
-      );
-    }
-    if (updateAvailable) {
-      final deployLabel =
-          (state == DeploymentState.notDeployed ||
-              state == DeploymentState.unknown)
-          ? 'Deploy'
-          : 'Redeploy';
-      return DetailAttentionBanner(
-        icon: AppIcons.updateAvailable,
-        message: 'Image update available',
-        actionLabel: deployLabel,
         onAction: () => onAction(DeploymentAction.deploy),
       );
     }
@@ -1219,8 +1200,14 @@ class DeploymentConfigEditorContentState
             ? a.domain.toLowerCase().compareTo(b.domain.toLowerCase())
             : a.username.toLowerCase().compareTo(b.username.toLowerCase()),
       );
-    final registryInList = sortedRegistries.any(
-      (r) => r.id == _imageRegistryAccount.text,
+    // Core stores the username and takes the domain from the image, so
+    // accounts sharing a username are one choice.
+    final registryDomains = <String, List<String>>{};
+    for (final registry in sortedRegistries) {
+      (registryDomains[registry.username] ??= []).add(registry.domain);
+    }
+    final registryInList = registryDomains.containsKey(
+      _imageRegistryAccount.text,
     );
 
     final networkInList = _networkOptions.contains(_network.text);
@@ -1371,10 +1358,11 @@ class DeploymentConfigEditorContentState
                 items: sortedRegistries.isNotEmpty
                     ? [
                         const KomodoSelectMenuItem(value: '', label: '—'),
-                        for (final registry in sortedRegistries)
+                        for (final MapEntry(key: username, value: domains)
+                            in registryDomains.entries)
                           KomodoSelectMenuItem(
-                            value: registry.id,
-                            label: '${registry.username}@${registry.domain}',
+                            value: username,
+                            label: '$username@${domains.join(', ')}',
                           ),
                       ]
                     : const [
@@ -1882,9 +1870,8 @@ class DeploymentMessageSurface extends StatelessWidget {
 
 /// State-aware action bar for the deployment detail screen.
 ///
-/// Primary: Deploy / Redeploy / Start / Restart / Resume depending on the
-/// container state. The "More" menu only
-/// lists actions valid for the current state.
+/// Deploy leads, with Restart and Stop next to it while the container runs.
+/// The "More" menu only lists actions valid for the current state.
 class DeploymentActionBar extends StatelessWidget {
   const DeploymentActionBar({
     required this.deployment,
@@ -1916,70 +1903,109 @@ class DeploymentActionBar extends StatelessWidget {
         state == DeploymentState.dead;
     final canStart =
         state == DeploymentState.created || state == DeploymentState.exited;
-    final running = state.isRunning;
+    // Core refuses the container actions for a deployment in Swarm mode.
+    final onSwarm = deployment.info?.swarmId.isNotEmpty ?? false;
+    final running = state.isRunning || state == DeploymentState.restarting;
     final paused = state.isPaused;
 
-    final DeploymentAction primaryAction;
-    final String primaryLabel;
-    final IconData primaryIcon;
-    if (notDeployed) {
-      primaryAction = DeploymentAction.deploy;
-      primaryLabel = 'Deploy';
-      primaryIcon = AppIcons.deployments;
-    } else if (updateAvailable) {
-      primaryAction = DeploymentAction.deploy;
-      primaryLabel = 'Redeploy';
-      primaryIcon = AppIcons.deployments;
-    } else if (canStart) {
-      primaryAction = DeploymentAction.start;
-      primaryLabel = 'Start';
-      primaryIcon = AppIcons.play;
-    } else if (paused) {
-      primaryAction = DeploymentAction.unpause;
-      primaryLabel = 'Resume';
-      primaryIcon = AppIcons.play;
-    } else if (running) {
-      primaryAction = DeploymentAction.restart;
-      primaryLabel = 'Restart';
-      primaryIcon = AppIcons.refresh;
-    } else {
-      primaryAction = DeploymentAction.deploy;
-      primaryLabel = 'Redeploy';
-      primaryIcon = AppIcons.deployments;
+    if (state == DeploymentState.deploying) {
+      return DetailActionBar(
+        primary: const DetailActionButton(
+          label: 'Deploying',
+          icon: AppIcons.deployments,
+          loading: true,
+          onPressed: null,
+        ),
+        secondary: [
+          if (canCancelDeploy)
+            DetailActionButton(
+              label: 'Cancel deploy',
+              icon: AppIcons.canceled,
+              onPressed: () => onAction(DeploymentAction.cancelDeploy),
+            ),
+        ],
+        moreGroups: [?manageGroup],
+      );
     }
 
     VoidCallback call(DeploymentAction action) =>
         () => onAction(action);
 
-    final lifecycle = <DetailActionItem>[
-      if (canStart && primaryAction != DeploymentAction.start)
-        ResourceMenuItems.start(call(DeploymentAction.start)),
-      if ((running || paused) && primaryAction != DeploymentAction.restart)
-        ResourceMenuItems.restart(call(DeploymentAction.restart)),
-      if (running) ResourceMenuItems.pause(call(DeploymentAction.pause)),
-      if (paused && primaryAction != DeploymentAction.unpause)
-        ResourceMenuItems.unpause(call(DeploymentAction.unpause)),
-      if (running || paused)
-        ResourceMenuItems.stop(call(DeploymentAction.stop)),
-    ];
+    final restart = DetailActionButton(
+      label: 'Restart',
+      icon: AppIcons.restart,
+      onPressed: call(DeploymentAction.restart),
+    );
+
+    // A deploy replaces the container, so it is only the first choice when it
+    // changes something. Otherwise the everyday action leads.
+    final deploy = DetailActionButton(
+      label: notDeployed ? 'Deploy' : 'Redeploy',
+      icon: AppIcons.deployments,
+      onPressed: call(DeploymentAction.deploy),
+    );
+
+    if (onSwarm) {
+      return DetailActionBar(
+        primary: deploy,
+        moreGroups: [
+          ...resourceMenuGroups(
+            maintenance: [
+              if (hasImage)
+                ResourceMenuItems.checkUpdates(
+                  call(DeploymentAction.checkUpdates),
+                ),
+            ],
+            danger: [
+              if (state != DeploymentState.notDeployed)
+                ResourceMenuItems.destroy(call(DeploymentAction.destroy)),
+            ],
+          ),
+          ?manageGroup,
+        ],
+      );
+    }
 
     return DetailActionBar(
-      padding: const EdgeInsets.only(bottom: AppSpacing.md),
-      primary: DetailActionButton(
-        label: primaryLabel,
-        icon: primaryIcon,
-        onPressed: () => onAction(primaryAction),
-      ),
-      secondary: canCancelDeploy && state == DeploymentState.deploying
+      primary: paused
           ? DetailActionButton(
-              label: 'Cancel deploy',
-              icon: AppIcons.canceled,
-              onPressed: call(DeploymentAction.cancelDeploy),
+              label: 'Resume',
+              icon: AppIcons.play,
+              onPressed: call(DeploymentAction.unpause),
             )
-          : null,
+          : running && !updateAvailable
+          ? restart
+          : canStart && !updateAvailable
+          ? DetailActionButton(
+              label: 'Start',
+              icon: AppIcons.play,
+              onPressed: call(DeploymentAction.start),
+            )
+          : deploy,
+      secondary: [
+        if (canStart && updateAvailable)
+          DetailActionButton(
+            label: 'Start',
+            icon: AppIcons.play,
+            onPressed: call(DeploymentAction.start),
+          ),
+        if (paused || ((running || canStart) && !updateAvailable)) deploy,
+        if (running && updateAvailable) restart,
+        if (running || paused)
+          DetailActionButton(
+            label: 'Stop',
+            icon: AppIcons.stop,
+            onPressed: call(DeploymentAction.stop),
+          ),
+      ],
       moreGroups: [
         ...resourceMenuGroups(
-          lifecycle: lifecycle,
+          lifecycle: [
+            if (state.isRunning)
+              ResourceMenuItems.pause(call(DeploymentAction.pause)),
+            if (paused)
+              ResourceMenuItems.restart(call(DeploymentAction.restart)),
+          ],
           maintenance: [
             if (hasImage)
               ResourceMenuItems.pullImages(call(DeploymentAction.pullImages)),
@@ -1987,8 +2013,6 @@ class DeploymentActionBar extends StatelessWidget {
               ResourceMenuItems.checkUpdates(
                 call(DeploymentAction.checkUpdates),
               ),
-            if (!notDeployed && primaryAction != DeploymentAction.deploy)
-              ResourceMenuItems.redeploy(call(DeploymentAction.deploy)),
           ],
           danger: [
             if (state != DeploymentState.notDeployed)

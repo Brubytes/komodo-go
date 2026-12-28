@@ -116,7 +116,9 @@ class _PruneOptionTile extends StatelessWidget {
         horizontal: AppSpacing.xs,
         vertical: 2,
       ),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppTokens.radiusMd),
+      ),
       leading: Container(
         width: 36,
         height: 36,

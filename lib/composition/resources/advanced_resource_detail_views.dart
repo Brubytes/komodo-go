@@ -1,9 +1,14 @@
+import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:komodo_go/composition/resources/resource_catalog_provider.dart';
 import 'package:komodo_go/composition/resources/resource_manage_actions.dart';
 import 'package:komodo_go/composition/resources/resource_name_resolver_provider.dart';
+import 'package:komodo_go/composition/servers/server_resources_section.dart';
+import 'package:komodo_go/core/router/app_router.dart';
 import 'package:komodo_go/features/actions/presentation/providers/actions_provider.dart';
 import 'package:komodo_go/features/actions/presentation/views/action_detail_view.dart';
+import 'package:komodo_go/features/notifications/data/models/resource_target.dart';
+import 'package:komodo_go/features/notifications/presentation/providers/alerts_provider.dart';
 import 'package:komodo_go/features/procedures/presentation/providers/procedures_provider.dart';
 import 'package:komodo_go/features/procedures/presentation/views/procedure_detail_view.dart';
 import 'package:komodo_go/features/servers/presentation/providers/servers_provider.dart';
@@ -117,9 +122,29 @@ class AdvancedServerDetailView extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final server = ref.watch(serverDetailProvider(serverId)).value;
+    final alertId = ref.watch(
+      alertsProvider.select(
+        (alerts) => alerts.value?.items
+            .where(
+              (alert) =>
+                  !alert.resolved &&
+                  alert.id.isNotEmpty &&
+                  alert.target?.type == ResourceTargetType.server &&
+                  alert.target?.id == serverId,
+            )
+            .firstOrNull
+            ?.id,
+      ),
+    );
     return ServerDetailView(
       serverId: serverId,
       serverName: serverName,
+      resources: ServerResourcesSection(serverId: serverId),
+      onViewAlert: alertId == null
+          ? null
+          : () => context.push(
+              '${AppRoutes.alertDetails}/${Uri.encodeComponent(alertId)}',
+            ),
       manageGroups: [
         if (server != null)
           buildResourceManageGroup(

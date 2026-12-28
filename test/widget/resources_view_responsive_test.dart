@@ -169,13 +169,13 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Unhealthy'), findsOneWidget);
       if (extraState) {
-        expect(find.text('Deploying'), findsOneWidget);
+        expect(find.text('Stopped'), findsOneWidget);
+        expect(find.text('Deploying'), findsNothing);
         await tester.tap(find.text('+2 more'));
         await tester.pumpAndSettle();
         expect(find.text('31 Running'), findsOneWidget);
         expect(find.text('1 Stopped'), findsOneWidget);
       } else {
-        expect(find.text('33'), findsOneWidget);
         expect(find.text('31'), findsOneWidget);
         expect(find.text('Running'), findsOneWidget);
         expect(find.text('Stopped'), findsOneWidget);

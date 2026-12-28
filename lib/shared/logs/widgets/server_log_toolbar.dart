@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:gap/gap.dart';
+import 'package:komodo_go/core/theme/app_tokens.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
 import 'package:komodo_go/shared/logs/server_log.dart';
 import 'package:komodo_go/shared/logs/server_log_controller.dart';
@@ -183,7 +184,7 @@ class _ServerLogToolbarState extends State<ServerLogToolbar> {
   Widget _buildSearchField() {
     final scheme = Theme.of(context).colorScheme;
     final border = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(AppTokens.radiusMd),
       borderSide: BorderSide(color: scheme.outlineVariant),
     );
     return TextField(

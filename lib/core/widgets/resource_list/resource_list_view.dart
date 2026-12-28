@@ -20,6 +20,7 @@ import 'package:komodo_go/core/widgets/resource_list/resource_card_support.dart'
 import 'package:komodo_go/core/widgets/resource_list/resource_filter_disclosure.dart';
 import 'package:komodo_go/core/widgets/resource_list/resource_view_controls.dart';
 import 'package:komodo_go/core/widgets/surfaces/app_card_surface.dart';
+import 'package:komodo_go/core/widgets/surfaces/row_group.dart';
 import 'package:komodo_go/shared/resources/models/resource_kind.dart';
 import 'package:komodo_go/shared/resources/models/resource_list_config.dart';
 import 'package:komodo_go/shared/resources/providers/resource_filters_provider.dart';
@@ -368,9 +369,6 @@ class _ResourceListViewState<T> extends ConsumerState<ResourceListView<T>>
             MainAppBar(
               title: config.title,
               icon: config.icon,
-              markColor: config.markColor,
-              markUseGradient: true,
-              centerTitle: true,
               actions: [
                 filterToggleButton,
                 ResourceListActionsMenu(
@@ -581,7 +579,8 @@ class _ResourceListViewState<T> extends ConsumerState<ResourceListView<T>>
                               ],
                             ),
                           ],
-                          const Gap(12),
+                          if (_isSearchVisible || activeFilterCount > 0)
+                            const Gap(12),
                         ],
                       ),
                     ),
@@ -653,7 +652,7 @@ class _ResourceListViewState<T> extends ConsumerState<ResourceListView<T>>
                             16,
                             24 + MediaQuery.paddingOf(context).bottom,
                           ),
-                          sliver: SliverList.builder(
+                          sliver: SliverRowGroup(
                             itemCount: filtered.length,
                             itemBuilder: (context, i) {
                               final item = filtered[i];
@@ -671,19 +670,16 @@ class _ResourceListViewState<T> extends ConsumerState<ResourceListView<T>>
                                 key: card.key == null
                                     ? null
                                     : ObjectKey(card.key),
-                                child: Padding(
-                                  padding: const EdgeInsets.only(bottom: 12),
-                                  child: _intro.wrap(
-                                    i,
-                                    SelectionHighlight(
-                                      selected:
-                                          widget.selectedId != null &&
-                                          idOf != null &&
-                                          idOf(item) == widget.selectedId,
-                                      child: card,
-                                    ),
-                                    id: card.key,
+                                child: _intro.wrap(
+                                  i,
+                                  SelectionHighlight(
+                                    selected:
+                                        widget.selectedId != null &&
+                                        idOf != null &&
+                                        idOf(item) == widget.selectedId,
+                                    child: card,
                                   ),
+                                  id: card.key,
                                 ),
                               );
                             },
@@ -920,7 +916,7 @@ class _SearchField extends StatelessWidget {
       textInputAction: TextInputAction.search,
       decoration: InputDecoration(
         labelText: 'Search',
-        prefixIcon: const Icon(Icons.search),
+        prefixIcon: const Icon(AppIcons.search),
         suffixIcon: controller.text.trim().isEmpty
             ? null
             : IconButton(

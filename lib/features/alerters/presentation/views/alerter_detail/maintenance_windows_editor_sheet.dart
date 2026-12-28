@@ -22,7 +22,7 @@ abstract final class MaintenanceWindowsEditorSheet {
         hour: w.hour,
         minute: w.minute,
         durationMinutes: w.durationMinutes,
-        timezone: w.timezone.isEmpty ? 'UTC' : w.timezone,
+        timezone: w.timezone,
         enabled: w.enabled,
       ),
       fromDraft: (d) => AlerterMaintenanceWindow(

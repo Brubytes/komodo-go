@@ -1,3 +1,7 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:komodo_go/core/providers/dio_provider.dart';
 import 'package:komodo_go/features/notifications/data/models/resource_target.dart';
 import 'package:komodo_go/features/notifications/presentation/providers/target_name_cache_provider.dart';
@@ -8,6 +12,11 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 part 'target_display_name_provider.g.dart';
 
+/// How long a generic fallback ("Server") is shown before the next look at the
+/// target tries to resolve its name again.
+@visibleForTesting
+Duration fallbackNameLifetime = const Duration(seconds: 30);
+
 /// Display name of an alert/update target, resolved once per target.
 ///
 /// Kept alive so list tiles that scroll out and back in get the name in the
@@ -15,11 +24,12 @@ part 'target_display_name_provider.g.dart';
 /// whose height depends on the name would resize above the viewport, which
 /// makes a lazy list correct its scroll offset (visible as flicker while
 /// scrolling up). Entries are tiny and the name cache is unbounded per
-/// connection anyway.
+/// connection anyway. Only a fallback name is looked up again.
 @Riverpod(keepAlive: true)
 Future<String> targetDisplayName(Ref ref, ResourceTarget target) async {
-  final active = ref.watch(activeConnectionProvider);
-  final connectionId = active?.connectionId;
+  final connectionId = ref.watch(
+    activeConnectionProvider.select((active) => active?.connectionId),
+  );
   if (connectionId == null || connectionId.isEmpty) {
     return target.displayName;
   }
@@ -30,12 +40,23 @@ Future<String> targetDisplayName(Ref ref, ResourceTarget target) async {
     return existing;
   }
 
-  return cache.getOrFetch(
+  final name = await cache.getOrFetch(
     connectionId: connectionId,
     target: target,
     fetch: () => _fetchName(ref, target),
     shouldCache: (name) => name != target.displayName,
   );
+  if (name == target.displayName && ref.mounted) {
+    final age = Stopwatch()..start();
+    ref.onResume(() {
+      if (age.elapsed < fallbackNameLifetime) return;
+      // Riverpod forbids using `ref` directly inside a life-cycle callback.
+      scheduleMicrotask(() {
+        if (ref.mounted) ref.invalidateSelf();
+      });
+    });
+  }
+  return name;
 }
 
 Future<String> _fetchName(Ref ref, ResourceTarget target) async {

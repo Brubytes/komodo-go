@@ -151,7 +151,8 @@ void main() {
 
     await tester.pumpAndSettle();
 
-    expect(find.text('Config'), findsOneWidget);
+    await tester.tap(find.text('Config'));
+    await tester.pumpAndSettle();
     expect(find.text('Image'), findsWidgets);
   });
 }

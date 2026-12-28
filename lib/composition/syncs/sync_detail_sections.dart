@@ -1,8 +1,10 @@
 import 'package:gap/gap.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
 import 'package:komodo_go/core/widgets/detail/detail_widgets.dart';
+import 'package:komodo_go/core/widgets/inputs/literal_text_form_field.dart';
 import 'package:komodo_go/core/widgets/menus/komodo_select_menu_field.dart';
 import 'package:komodo_go/features/providers/data/models/git_provider_account.dart';
+import 'package:komodo_go/features/providers/presentation/widgets/git_account_fields.dart';
 import 'package:komodo_go/features/repos/data/models/repo.dart';
 import 'package:komodo_go/features/syncs/data/models/sync.dart';
 import 'package:material_ui/material_ui.dart';
@@ -297,49 +299,12 @@ class SyncConfigEditorContentState extends State<SyncConfigEditorContent> {
     final sortedRepos = [...widget.repos]
       ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
 
-    final linkedRepoInList =
-        _linkedRepo.text.isEmpty ||
-        sortedRepos.any((r) => r.id == _linkedRepo.text);
-
     final repoPathOptions =
         <String>{
             for (final r in sortedRepos)
               if (r.info.repo.trim().isNotEmpty) r.info.repo.trim(),
           }.toList(growable: false)
           ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
-
-    final repoInList =
-        _repo.text.trim().isEmpty ||
-        repoPathOptions.contains(_repo.text.trim());
-
-    final sortedAccounts = [...widget.gitProviders]
-      ..sort((a, b) {
-        final d = a.domain.toLowerCase().compareTo(b.domain.toLowerCase());
-        if (d != 0) return d;
-        return a.username.toLowerCase().compareTo(b.username.toLowerCase());
-      });
-
-    final gitProviderDomains =
-        <String>{
-            for (final a in sortedAccounts)
-              if (a.domain.trim().isNotEmpty) a.domain.trim(),
-          }.toList(growable: false)
-          ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
-
-    final providerDomainInList =
-        _gitProvider.text.isEmpty ||
-        gitProviderDomains.contains(_gitProvider.text.trim());
-
-    final selectedDomain = _gitProvider.text.trim();
-    final accountsForDomain = selectedDomain.isEmpty
-        ? <GitProviderAccount>[]
-        : sortedAccounts
-              .where((a) => a.domain.trim() == selectedDomain)
-              .toList(growable: false);
-
-    final accountInList =
-        _gitAccount.text.isEmpty ||
-        accountsForDomain.any((a) => a.username == _gitAccount.text.trim());
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -441,7 +406,7 @@ class SyncConfigEditorContentState extends State<SyncConfigEditorContent> {
                   _notifyDirtyIfChanged();
                 },
               ),
-              TextFormField(
+              LiteralTextFormField(
                 controller: _matchTags,
                 minLines: 2,
                 maxLines: 6,
@@ -460,145 +425,27 @@ class SyncConfigEditorContentState extends State<SyncConfigEditorContent> {
           icon: AppIcons.repos,
           child: Column(
             children: [
-              if (sortedRepos.isNotEmpty)
-                KomodoSelectMenuField<String>(
-                  key: ValueKey('sync_linked_repo_${sortedRepos.length}'),
-                  value: linkedRepoInList ? _linkedRepo.text : null,
-                  decoration: const InputDecoration(
-                    labelText: 'Linked repo',
-                    prefixIcon: Icon(AppIcons.repos),
-                  ),
-                  items: [
-                    const KomodoSelectMenuItem(value: '', label: '—'),
-                    for (final repo in sortedRepos)
-                      KomodoSelectMenuItem(
-                        value: repo.id,
-                        label: repo.info.repo.trim().isNotEmpty
-                            ? '${repo.name} · ${repo.info.repo.trim()}'
-                            : repo.name,
-                      ),
-                  ],
-                  onChanged: (value) {
-                    if (value == null) return;
-                    setState(() => _linkedRepo.text = value);
-                  },
-                )
-              else
-                TextFormField(
-                  controller: _linkedRepo,
-                  decoration: const InputDecoration(
-                    labelText: 'Linked repo',
-                    prefixIcon: Icon(AppIcons.repos),
-                  ),
-                ),
-              if (sortedRepos.isNotEmpty && !linkedRepoInList) ...[
-                const Gap(8),
-                TextFormField(
-                  controller: _linkedRepo,
-                  decoration: const InputDecoration(
-                    labelText: 'Linked repo ID (manual)',
-                    prefixIcon: Icon(AppIcons.tag),
-                    helperText: 'Current value not found in repo list.',
-                  ),
-                ),
-              ],
+              KomodoSelectOrCustomField(
+                controller: _linkedRepo,
+                label: 'Linked repo',
+                customLabel: 'Linked repo (id)',
+                icon: AppIcons.repos,
+                options: [
+                  for (final repo in sortedRepos)
+                    KomodoSelectMenuItem(
+                      value: repo.id,
+                      label: repo.info.repo.trim().isNotEmpty
+                          ? '${repo.name} · ${repo.info.repo.trim()}'
+                          : repo.name,
+                    ),
+                ],
+              ),
               const Gap(12),
-              if (gitProviderDomains.isNotEmpty)
-                KomodoSelectMenuField<String>(
-                  key: ValueKey(
-                    'sync_git_provider_${gitProviderDomains.length}',
-                  ),
-                  value: providerDomainInList ? _gitProvider.text.trim() : null,
-                  decoration: const InputDecoration(
-                    labelText: 'Git provider',
-                    prefixIcon: Icon(AppIcons.repos),
-                  ),
-                  items: [
-                    const KomodoSelectMenuItem(value: '', label: '—'),
-                    for (final domain in gitProviderDomains)
-                      KomodoSelectMenuItem(value: domain, label: domain),
-                  ],
-                  onChanged: (value) {
-                    if (value == null) return;
-                    setState(() {
-                      _gitProvider.text = value;
-                      final newDomain = value.trim();
-                      final options = sortedAccounts
-                          .where((a) => a.domain.trim() == newDomain)
-                          .map((a) => a.username)
-                          .toSet();
-                      if (!options.contains(_gitAccount.text.trim())) {
-                        _gitAccount.text = '';
-                      }
-                    });
-                  },
-                )
-              else
-                TextFormField(
-                  controller: _gitProvider,
-                  decoration: const InputDecoration(
-                    labelText: 'Git provider',
-                    prefixIcon: Icon(AppIcons.repos),
-                  ),
-                ),
-              if (gitProviderDomains.isNotEmpty && !providerDomainInList) ...[
-                const Gap(8),
-                TextFormField(
-                  controller: _gitProvider,
-                  decoration: const InputDecoration(
-                    labelText: 'Git provider (manual)',
-                    prefixIcon: Icon(AppIcons.tag),
-                    helperText: 'Current value not found in provider list.',
-                  ),
-                ),
-              ],
-              const Gap(12),
-              if (accountsForDomain.isNotEmpty)
-                KomodoSelectMenuField<String>(
-                  key: ValueKey(
-                    '${selectedDomain}_${accountsForDomain.length}',
-                  ),
-                  value: accountInList ? _gitAccount.text.trim() : null,
-                  decoration: const InputDecoration(
-                    labelText: 'Git account',
-                    prefixIcon: Icon(AppIcons.user),
-                  ),
-                  items: [
-                    const KomodoSelectMenuItem(value: '', label: '—'),
-                    for (final account in accountsForDomain)
-                      KomodoSelectMenuItem(
-                        value: account.username,
-                        label: account.username,
-                      ),
-                  ],
-                  onChanged: (value) {
-                    if (value == null) return;
-                    setState(() => _gitAccount.text = value);
-                  },
-                )
-              else
-                TextFormField(
-                  controller: _gitAccount,
-                  decoration: InputDecoration(
-                    labelText: 'Git account',
-                    prefixIcon: const Icon(AppIcons.user),
-                    helperStyle: TextStyle(color: scheme.onSurfaceVariant),
-                    helperText: selectedDomain.isEmpty
-                        ? 'Select a git provider to see accounts.'
-                        : 'No accounts for this provider; enter manually.',
-                  ),
-                ),
-              if (accountsForDomain.isNotEmpty && !accountInList) ...[
-                const Gap(8),
-                TextFormField(
-                  controller: _gitAccount,
-                  decoration: const InputDecoration(
-                    labelText: 'Git account (manual)',
-                    prefixIcon: Icon(AppIcons.tag),
-                    helperText: 'Current value not found in account list.',
-                  ),
-                ),
-              ],
+              GitAccountFields(
+                provider: _gitProvider,
+                account: _gitAccount,
+                accounts: widget.gitProviders,
+              ),
               const Gap(12),
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
@@ -610,33 +457,17 @@ class SyncConfigEditorContentState extends State<SyncConfigEditorContent> {
                 },
               ),
               const Gap(12),
-              if (repoPathOptions.isNotEmpty)
-                KomodoSelectMenuField<String>(
-                  key: ValueKey('sync_repo_${repoPathOptions.length}'),
-                  value: repoInList ? _repo.text.trim() : null,
-                  decoration: const InputDecoration(
-                    labelText: 'Repo',
-                    prefixIcon: Icon(AppIcons.repos),
-                  ),
-                  items: [
-                    for (final repoPath in repoPathOptions)
-                      KomodoSelectMenuItem(value: repoPath, label: repoPath),
-                  ],
-                  onChanged: (value) {
-                    if (value == null) return;
-                    setState(() => _repo.text = value);
-                  },
-                )
-              else
-                TextFormField(
-                  controller: _repo,
-                  decoration: const InputDecoration(
-                    labelText: 'Repo',
-                    prefixIcon: Icon(AppIcons.repos),
-                  ),
-                ),
+              KomodoSelectOrCustomField(
+                controller: _repo,
+                label: 'Repo',
+                icon: AppIcons.repos,
+                options: [
+                  for (final path in repoPathOptions)
+                    KomodoSelectMenuItem(value: path, label: path),
+                ],
+              ),
               const Gap(12),
-              TextFormField(
+              LiteralTextFormField(
                 controller: _branch,
                 decoration: const InputDecoration(
                   labelText: 'Branch',
@@ -644,7 +475,7 @@ class SyncConfigEditorContentState extends State<SyncConfigEditorContent> {
                 ),
               ),
               const Gap(12),
-              TextFormField(
+              LiteralTextFormField(
                 controller: _commit,
                 decoration: const InputDecoration(
                   labelText: 'Commit',
@@ -674,7 +505,7 @@ class SyncConfigEditorContentState extends State<SyncConfigEditorContent> {
                   _notifyDirtyIfChanged();
                 },
               ),
-              TextFormField(
+              LiteralTextFormField(
                 controller: _webhookSecret,
                 decoration: const InputDecoration(
                   labelText: 'Webhook secret',
@@ -698,7 +529,7 @@ class SyncConfigEditorContentState extends State<SyncConfigEditorContent> {
           modified: _modified(const ['resource_path']),
           child: Column(
             children: [
-              TextFormField(
+              LiteralTextFormField(
                 controller: _resourcePath,
                 maxLines: 3,
                 minLines: 1,
@@ -724,7 +555,7 @@ class SyncConfigEditorContentState extends State<SyncConfigEditorContent> {
           modified: _modified(const ['file_contents']),
           child: Column(
             children: [
-              TextFormField(
+              LiteralTextFormField(
                 controller: _fileContents,
                 minLines: 4,
                 maxLines: 12,

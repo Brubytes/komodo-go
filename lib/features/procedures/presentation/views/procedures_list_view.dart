@@ -1,9 +1,9 @@
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:komodo_go/composition/resources/resource_tag_options_provider.dart';
 import 'package:komodo_go/core/router/app_router.dart';
-import 'package:komodo_go/core/theme/app_tokens.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
 import 'package:komodo_go/core/ui/app_snack_bar.dart';
+import 'package:komodo_go/core/widgets/dialogs/confirm_destructive_dialog.dart';
 import 'package:komodo_go/core/widgets/layout/list_detail_layout.dart';
 import 'package:komodo_go/core/widgets/resource_list/resource_list_view.dart';
 import 'package:komodo_go/features/procedures/data/models/procedure.dart';
@@ -36,7 +36,6 @@ final _proceduresListConfig = ResourceListConfig<ProcedureListItem>(
   title: 'Procedures',
   resourceName: 'procedures',
   icon: AppIcons.procedures,
-  markColor: AppTokens.resourceProcedures,
   searchFieldKey: const ValueKey('procedures_search'),
   skeletonTitle: 'Procedure name',
   skeletonSubtitle: 'Owner - Last run - Duration',
@@ -67,17 +66,26 @@ final _proceduresListConfig = ResourceListConfig<ProcedureListItem>(
     onTap: () => context.openDetail(
       '${AppRoutes.procedures}/${item.id}?name=${Uri.encodeComponent(item.name)}',
     ),
-    onRun: () => _runProcedure(context, ref, item.id),
+    onRun: () => _runProcedure(context, ref, item),
   ),
 );
 
 Future<void> _runProcedure(
   BuildContext context,
   WidgetRef ref,
-  String procedureId,
+  ProcedureListItem procedure,
 ) async {
+  final confirmed = await confirmDestructive(
+    context,
+    title: 'Run ${procedure.name}?',
+    message: 'Executes all stages in order.',
+    confirmLabel: 'Run',
+    destructive: false,
+  );
+  if (!confirmed || !context.mounted) return;
+
   final actions = ref.read(procedureActionsProvider.notifier);
-  final success = await actions.run(procedureId);
+  final success = await actions.run(procedure.id);
 
   if (context.mounted) {
     AppSnackBar.show(

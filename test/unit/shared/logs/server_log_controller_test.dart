@@ -65,4 +65,26 @@ void main() {
       expect(loads, 2);
     });
   });
+
+  test('a failed refresh stays visible until a refresh succeeds', () async {
+    var fail = false;
+    final controller = ServerLogController(
+      autoRefresh: false,
+      loader: (_) async {
+        if (fail) throw Exception('offline');
+        return const ServerLogSnapshot(stdout: 'line');
+      },
+    );
+    addTearDown(controller.dispose);
+    await controller.load();
+    fail = true;
+    await controller.load();
+    expect(controller.error, isNotNull);
+
+    fail = false;
+    final retry = controller.load();
+    expect(controller.error, isNotNull);
+    await retry;
+    expect(controller.error, isNull);
+  });
 }

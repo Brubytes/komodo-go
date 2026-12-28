@@ -129,7 +129,9 @@ class ServerLogController extends ChangeNotifier {
     final request = this.request;
     final version = _queryVersion;
     _loading = true;
-    _error = null;
+    // A plain refresh keeps the last error until it succeeds, so a failing
+    // poll does not flicker between failed and fine.
+    if (awaitingResults) _error = null;
     notifyListeners();
     try {
       final value = await loader(request);
@@ -138,6 +140,7 @@ class ServerLogController extends ChangeNotifier {
       if (version != _queryVersion) return;
       _log = value.capped(tail: request.tail);
       _logVersion = version;
+      _error = null;
       _updatedAt = DateTime.now();
     } on Object catch (error) {
       if (_disposed || version != _queryVersion) return;

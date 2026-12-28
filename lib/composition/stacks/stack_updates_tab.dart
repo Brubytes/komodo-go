@@ -9,10 +9,15 @@ import 'package:komodo_go/core/widgets/async/async_content.dart';
 import 'package:komodo_go/core/widgets/detail/detail_widgets.dart';
 import 'package:komodo_go/core/widgets/loading/app_skeleton.dart';
 import 'package:komodo_go/core/widgets/scroll/new_items_hold.dart';
+import 'package:komodo_go/core/widgets/surfaces/row_group.dart';
 import 'package:komodo_go/features/notifications/presentation/providers/updates_provider.dart'
     show UpdatesState;
 import 'package:komodo_go/features/notifications/presentation/views/notifications/notifications_sections.dart'
-    show NotificationsEmptyState, PaginationFooter, UpdateTile;
+    show
+        NotificationsEmptyState,
+        PaginationFooter,
+        UpdateSummaryRow,
+        UpdateTile;
 import 'package:komodo_go/shared/resources/providers/resource_name_resolver_provider.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -96,30 +101,28 @@ class _StackUpdatesTabState extends ConsumerState<StackUpdatesTab>
               );
             }
 
-            final itemCount = items.length + (state.nextPage == null ? 0 : 1);
-            final sliverChildCount = itemCount * 2 - 1;
-
-            return SliverList(
-              delegate: SliverChildBuilderDelegate((context, index) {
-                if (index.isOdd) return const Gap(12);
-
-                final itemIndex = index ~/ 2;
-                final isFooter = itemIndex >= items.length;
-                if (isFooter) {
-                  return PaginationFooter(
-                    isLoading: state.isLoadingMore,
-                    onLoadMore: () => ref
-                        .read(stackUpdatesProvider(stackId).notifier)
-                        .fetchNextPage(),
-                  );
-                }
-
-                final update = items[itemIndex];
-                return UpdateTile(
-                  update: update,
-                  currentTargetId: stackId,
-                );
-              }, childCount: sliverChildCount),
+            return SliverMainAxisGroup(
+              slivers: [
+                SliverRowGroup(
+                  itemCount: items.length,
+                  itemBuilder: (context, index) => UpdateTile(
+                    update: items[index],
+                    currentTargetId: stackId,
+                  ),
+                ),
+                if (state.nextPage != null)
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 12),
+                      child: PaginationFooter(
+                        isLoading: state.isLoadingMore,
+                        onLoadMore: () => ref
+                            .read(stackUpdatesProvider(stackId).notifier)
+                            .fetchNextPage(),
+                      ),
+                    ),
+                  ),
+              ],
             );
           },
         ),
@@ -147,6 +150,47 @@ class _StackUpdatesTabState extends ConsumerState<StackUpdatesTab>
                 ).layoutExtent ??
                 0,
             onPressed: () => unawaited(showHeldItems()),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The last few updates of a stack, below its services. Shows nothing while
+/// they load or when there are none.
+class RecentStackUpdates extends ConsumerWidget {
+  const RecentStackUpdates({
+    required this.stackId,
+    required this.onShowAll,
+    super.key,
+  });
+
+  final String stackId;
+  final VoidCallback onShowAll;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final updates = ref.watch(stackUpdatesProvider(stackId)).value?.items;
+    if (updates == null || updates.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Column(
+        children: [
+          GroupHeader(
+            icon: AppIcons.notifications,
+            title: 'Updates',
+            padding: const EdgeInsets.only(left: 4),
+            trailing: TextButton(
+              onPressed: onShowAll,
+              child: const Text('Show all'),
+            ),
+          ),
+          RowGroup(
+            children: [
+              for (final update in updates.take(3))
+                UpdateSummaryRow(update: update),
+            ],
           ),
         ],
       ),

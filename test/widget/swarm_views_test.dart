@@ -41,9 +41,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Production Swarm'), findsOneWidget);
-      expect(find.text('Healthy'), findsOneWidget);
-      expect(find.text('Servers'), findsOneWidget);
-      expect(find.text('2'), findsOneWidget);
+      expect(find.text('HEALTHY'), findsOneWidget);
+      expect(find.text('2 servers'), findsOneWidget);
     },
   );
 
@@ -137,14 +136,14 @@ void main() {
       expect(find.text('prod-manager'), findsOneWidget);
       expect(find.byType(DetailAttentionBanner), findsNothing);
       expect(find.text('api-gateway'), findsOneWidget);
-      expect(find.text('3/3'), findsOneWidget);
+      expect(find.textContaining('3/3 replicas'), findsOneWidget);
 
       await tester.tap(
         find.descendant(of: find.byType(TabBar), matching: find.text('Nodes')),
       );
       await tester.pumpAndSettle();
       expect(find.text('prod-node-01'), findsOneWidget);
-      expect(find.text('Manager'), findsOneWidget);
+      expect(find.textContaining('Manager'), findsOneWidget);
 
       await tester.tap(
         find.descendant(of: find.byType(TabBar), matching: find.text('Tasks')),

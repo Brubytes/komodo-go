@@ -1,7 +1,6 @@
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:komodo_go/composition/resources/resource_tag_options_provider.dart';
 import 'package:komodo_go/core/router/app_router.dart';
-import 'package:komodo_go/core/theme/app_tokens.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
 import 'package:komodo_go/core/widgets/async/refresh_helpers.dart';
 import 'package:komodo_go/core/widgets/layout/list_detail_layout.dart';
@@ -35,7 +34,6 @@ final _serversListConfig = ResourceListConfig<Server>(
   title: 'Servers',
   resourceName: 'servers',
   icon: AppIcons.server,
-  markColor: AppTokens.resourceServers,
   searchFieldKey: const ValueKey('servers_search'),
   skeletonTitle: 'Server name',
   skeletonSubtitle: '192.168.0.10:8120',

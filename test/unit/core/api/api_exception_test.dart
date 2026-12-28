@@ -52,5 +52,47 @@ void main() {
       expect(exception.statusCode, 400);
       expect(exception.message, 'Invalid payload');
     });
+
+    ApiException badResponse(Object? data) {
+      final requestOptions = RequestOptions(path: '/read');
+      return ApiException.fromDioException(
+        DioException.badResponse(
+          statusCode: 502,
+          requestOptions: requestOptions,
+          response: Response<dynamic>(
+            requestOptions: requestOptions,
+            statusCode: 502,
+            statusMessage: 'Bad Gateway',
+            data: data,
+          ),
+        ),
+      );
+    }
+
+    test('reports the status instead of an HTML error page', () {
+      expect(
+        badResponse('<html><body>502 Bad Gateway</body></html>').message,
+        'HTTP 502 Bad Gateway',
+      );
+      expect(badResponse('upstream is down').message, 'upstream is down');
+    });
+
+    test('explains failed TLS handshakes', () {
+      String message(String cause) => ApiException.fromDioException(
+        DioException(
+          requestOptions: RequestOptions(path: '/read'),
+          error: cause,
+        ),
+      ).message;
+
+      expect(
+        message('HandshakeException: WRONG_VERSION_NUMBER(tls_record.cc:242)'),
+        contains('http://'),
+      );
+      expect(
+        message('HandshakeException: CERTIFICATE_VERIFY_FAILED: self signed'),
+        contains('does not trust'),
+      );
+    });
   });
 }

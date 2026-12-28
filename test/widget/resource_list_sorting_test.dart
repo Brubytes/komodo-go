@@ -27,7 +27,6 @@ ResourceListConfig<_Item> _config() => ResourceListConfig<_Item>(
   title: 'Fakes',
   resourceName: 'fakes',
   icon: Icons.widgets,
-  markColor: Colors.teal,
   searchFieldKey: const ValueKey('fakes_search'),
   skeletonTitle: 't',
   skeletonSubtitle: 's',

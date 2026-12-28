@@ -1,16 +1,27 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:komodo_go/shared/logs/log_line.dart';
 
+/// `HH:mm:ss` of a UTC timestamp in the time zone the test runs in.
+String _localTime(String utc) =>
+    DateTime.parse(utc).toLocal().toIso8601String().substring(11, 19);
+
 void main() {
   group('parseLogLine', () {
     test('splits docker timestamps into date, time and message', () {
       final line = parseLogLine(
-        '2026-10-10T09:41:07.123456789Z  INFO  GET /health 200',
+        '2026-10-10T12:41:07.123456789Z  INFO  GET /health 200',
       );
       expect(line.date, '2026-10-10');
-      expect(line.time, '09:41:07');
+      // Docker writes UTC, the app shows local time.
+      expect(line.time, _localTime('2026-10-10T12:41:07Z'));
       expect(line.message, 'INFO  GET /health 200');
       expect(line.severity, LogSeverity.normal);
+    });
+
+    test('keeps timestamps without a zone as written', () {
+      final line = parseLogLine('2026-10-10 09:41:07 INFO ready');
+      expect(line.date, '2026-10-10');
+      expect(line.time, '09:41:07');
     });
 
     test('keeps lines without timestamps intact', () {
@@ -41,7 +52,7 @@ void main() {
         'redis-1  | 2026-10-10T17:41:46.322188048Z 1:M Ready to accept',
       );
       expect(line.service, 'redis-1');
-      expect(line.time, '17:41:46');
+      expect(line.time, _localTime('2026-10-10T17:41:46Z'));
       expect(line.message, '1:M Ready to accept');
     });
 
@@ -50,7 +61,7 @@ void main() {
         'ebc-test  | 2026-10-11T08:00:00.674190271Z started job',
       );
       expect(line.service, 'ebc-test');
-      expect(line.time, '08:00:00');
+      expect(line.time, _localTime('2026-10-11T08:00:00Z'));
       expect(line.message, 'started job');
     });
 
@@ -167,10 +178,10 @@ void main() {
   test('parseLogEntries inserts a divider per new date', () {
     final entries = parseLogEntries(
       [
-        '2026-10-09T23:59:59Z a',
-        '2026-10-09T23:59:59Z b',
+        '2026-10-09T23:59:59 a',
+        '2026-10-09T23:59:59 b',
         'continuation',
-        '2026-10-10T00:00:01Z c',
+        '2026-10-10T00:00:01 c',
       ].join('\n'),
     );
     expect(entries.map((e) => e.runtimeType), [

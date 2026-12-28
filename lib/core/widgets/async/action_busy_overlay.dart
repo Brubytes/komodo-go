@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:komodo_go/core/theme/app_tokens.dart';
 import 'package:komodo_go/core/ui/app_motion.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -88,7 +89,7 @@ class _ActionBusyOverlayState extends State<ActionBusyOverlay> {
                   color: scheme.surfaceContainerHigh,
                   elevation: 2,
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
+                    borderRadius: BorderRadius.circular(AppTokens.radiusLg),
                   ),
                   child: const Padding(
                     padding: EdgeInsets.all(14),

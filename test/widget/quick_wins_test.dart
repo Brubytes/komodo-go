@@ -7,6 +7,7 @@ import 'package:komodo_go/composition/settings/add_connection_sheet.dart';
 import 'package:komodo_go/composition/syncs/sync_detail_sections.dart';
 import 'package:komodo_go/core/api/custom_header.dart';
 import 'package:komodo_go/core/api/komodo_api_capabilities.dart';
+import 'package:komodo_go/core/error/failures.dart';
 import 'package:komodo_go/core/platform/app_version.dart';
 import 'package:komodo_go/core/providers/dio_provider.dart';
 import 'package:komodo_go/core/syntax_highlight/app_syntax_highlight.dart';
@@ -127,7 +128,7 @@ class _SpyAuth extends Auth {
   Future<AuthState> build() async => const AuthState.unauthenticated();
 
   @override
-  Future<void> login({
+  Future<Failure?> addConnection({
     required String baseUrl,
     required String apiKey,
     required String apiSecret,
@@ -144,6 +145,7 @@ class _SpyAuth extends Auth {
     capturedProxyUsername = proxyAuthUsername;
     capturedProxyPassword = proxyAuthPassword;
     capturedHeaders = customHeaders;
+    return null;
   }
 }
 
@@ -210,7 +212,6 @@ void main() {
           home: Scaffold(
             body: StackActionBar(
               state: StackState.paused,
-              needsDeploy: false,
               onAction: actions.add,
             ),
           ),
@@ -583,12 +584,15 @@ void main() {
         Finder chip(String name) => find.byKey(ValueKey('alerts_filter_$name'));
         int? count(String name) =>
             tester.widget<AppFilterChip>(chip(name)).count;
+        await tester.tap(
+          find.byKey(const ValueKey('notifications_filter_button')),
+        );
+        await tester.pumpAndSettle();
         expect(find.text('Open (2)'), findsOneWidget);
         expect(find.text('1 failed'), findsOneWidget);
         expect(count('critical'), 0);
         expect(count('warning'), 2);
         expect(find.text('WARNING'), findsNWidgets(2));
-        expect(find.text('Resolved'), findsNothing);
         await tester.tap(find.text('History'));
         await tester.pumpAndSettle();
         expect(count('critical'), 1);
@@ -596,7 +600,6 @@ void main() {
         await tester.tap(chip('critical'));
         await tester.pumpAndSettle();
         expect(find.text('CRITICAL'), findsOneWidget);
-        expect(find.text('Resolved'), findsOneWidget);
         expect(
           find.byKey(const ValueKey('alert_open_resource_past')),
           findsOneWidget,
@@ -736,14 +739,14 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
 
       expect(calls, 1);
-      expect(find.textContaining('Running'), findsWidgets);
+      expect(find.textContaining('RUNNING'), findsWidgets);
 
       // Advance past the 3s polling interval.
       await tester.pump(const Duration(seconds: 3));
       await tester.pump(const Duration(milliseconds: 50));
 
       expect(calls, 2);
-      expect(find.textContaining('Success'), findsWidgets);
+      expect(find.textContaining('SUCCESS'), findsWidgets);
 
       // No further polls after completion.
       await tester.pump(const Duration(seconds: 6));
@@ -840,7 +843,7 @@ void main() {
         await tester.pumpAndSettle();
 
         await tester.enterText(
-          find.widgetWithText(TextFormField, 'Resource paths (one per line)'),
+          find.widgetWithText(TextField, 'Resource paths (one per line)'),
           'env/prod/stacks.toml\nenv/prod/repos.toml',
         );
         await tester.pump();

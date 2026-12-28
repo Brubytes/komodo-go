@@ -4,10 +4,12 @@ import 'package:komodo_go/core/ui/app_icons.dart';
 import 'package:komodo_go/core/utils/relative_time.dart';
 import 'package:komodo_go/core/widgets/detail/detail_widgets.dart';
 import 'package:komodo_go/core/widgets/empty_state_view.dart';
+import 'package:komodo_go/core/widgets/inputs/literal_text_form_field.dart';
 import 'package:komodo_go/core/widgets/main_app_bar.dart';
 import 'package:komodo_go/core/widgets/menus/komodo_select_menu_field.dart';
 import 'package:komodo_go/features/builders/data/models/builder_list_item.dart';
 import 'package:komodo_go/features/builds/data/models/build.dart';
+import 'package:komodo_go/features/builds/presentation/widgets/build_card.dart';
 import 'package:komodo_go/features/providers/data/models/docker_registry_account.dart';
 import 'package:komodo_go/features/repos/data/models/repo.dart';
 import 'package:material_ui/material_ui.dart';
@@ -20,22 +22,12 @@ MainAppBarStatus? buildAppBarStatus({
   if (listItem == null) return null;
   final state = listItem.info.state;
   final builtAt = build?.info.lastBuiltAt ?? listItem.info.lastBuiltAt;
-  final ago = builtAt > 0 ? ' · built ${formatTimeAgo(builtAt)}' : '';
-  return switch (state) {
-    BuildState.ok => MainAppBarStatus(
-      label: 'Ok$ago',
-      tone: PillTone.success,
-    ),
-    BuildState.failed => MainAppBarStatus(
-      label: 'Failed$ago',
-      tone: PillTone.alert,
-    ),
-    BuildState.building => const MainAppBarStatus(
-      label: 'Building',
-      tone: PillTone.warning,
-    ),
-    BuildState.unknown => const MainAppBarStatus(label: 'Unknown'),
-  };
+  final settled = state == BuildState.ok || state == BuildState.failed;
+  return MainAppBarStatus(
+    label: state.displayName,
+    detail: settled && builtAt > 0 ? 'Built ${formatTimeAgo(builtAt)}' : null,
+    tone: buildStateTone(state),
+  );
 }
 
 class BuildHeader extends StatelessWidget {
@@ -45,7 +37,6 @@ class BuildHeader extends StatelessWidget {
     required this.builderLabel,
     this.onBuilderTap,
     this.onRepoTap,
-    this.onRunBuild,
     super.key,
   });
 
@@ -54,14 +45,13 @@ class BuildHeader extends StatelessWidget {
   final String? builderLabel;
   final VoidCallback? onBuilderTap;
   final VoidCallback? onRepoTap;
-  final VoidCallback? onRunBuild;
 
   @override
   Widget build(BuildContext context) {
     final config = buildResource.config;
     final info = buildResource.info;
-    final state = listItem?.info.state;
     final outOfDate =
+        listItem?.info.state != BuildState.building &&
         info.latestHash != null &&
         info.builtHash != null &&
         info.latestHash != info.builtHash;
@@ -72,35 +62,8 @@ class BuildHeader extends StatelessWidget {
     final branch = config.branch.isNotEmpty
         ? config.branch
         : (listItem?.info.branch ?? '');
-    final repoValue = [
-      if (repo.isNotEmpty) repo,
-      if (branch.isNotEmpty) branch,
-    ].join(' · ');
-
-    DetailAttentionBanner? banner;
-    if (state == BuildState.failed) {
-      banner = const DetailAttentionBanner(
-        icon: AppIcons.error,
-        tone: PillTone.alert,
-        message: 'Last build failed',
-      );
-    } else if (outOfDate && state != BuildState.building) {
-      banner = DetailAttentionBanner(
-        icon: AppIcons.warning,
-        message: 'Source is out of date',
-        actionLabel: onRunBuild == null ? null : 'Build',
-        onAction: onRunBuild,
-      );
-    }
-
     return DetailResourceHeader(
-      banner: banner,
       facts: [
-        DetailFact(
-          icon: AppIcons.tag,
-          label: 'Version',
-          value: config.version.label,
-        ),
         if ((builderLabel ?? '').trim().isNotEmpty)
           DetailFact(
             icon: AppIcons.factory,
@@ -108,13 +71,31 @@ class BuildHeader extends StatelessWidget {
             value: builderLabel!,
             onTap: onBuilderTap,
           ),
-        if (repoValue.isNotEmpty)
+        if (repo.isNotEmpty)
           DetailFact(
             icon: AppIcons.repos,
             label: 'Repo',
-            value: repoValue,
-            fullValue: repoValue,
+            value: repo,
+            fullValue: repo,
             onTap: onRepoTap,
+          ),
+        if (branch.isNotEmpty)
+          DetailFact(
+            icon: AppIcons.branch,
+            label: 'Branch',
+            value: branch,
+          ),
+        DetailFact(
+          icon: AppIcons.tag,
+          label: 'Version',
+          value: 'v${config.version.label}',
+        ),
+        if (outOfDate)
+          const DetailFact(
+            icon: AppIcons.updateAvailable,
+            label: 'Source',
+            value: 'New commits',
+            tone: PillTone.warning,
           ),
       ],
       tags: buildResource.tags,
@@ -531,8 +512,9 @@ class BuildConfigEditorContentState extends State<BuildConfigEditorContent> {
     );
     setIfChanged('use_buildx', _useBuildx, _initial.useBuildx);
 
+    // Commas are part of an argument (`--platform=linux/amd64,linux/arm64`).
     final extraArgs = _extraArgs.text
-        .split(RegExp(r'[\n,]'))
+        .split('\n')
         .map((e) => e.trim())
         .where((e) => e.isNotEmpty)
         .toList();
@@ -602,16 +584,6 @@ class BuildConfigEditorContentState extends State<BuildConfigEditorContent> {
       ..sort((a, b) => a.name.compareTo(b.name));
     final repoItems = [...repos]..sort((a, b) => a.name.compareTo(b.name));
 
-    final builderIdOptions = builderItems.map((b) => b.id).toList();
-    final hasBuilderInOptions = builderIdOptions.contains(
-      _builderId.text.trim(),
-    );
-
-    final linkedRepoOptions = repoItems.map((r) => r.id).toList();
-    final hasLinkedRepoInOptions = linkedRepoOptions.contains(
-      _linkedRepo.text.trim(),
-    );
-
     final repoPathOptions =
         repoItems
             .map((r) => r.info.repo.trim())
@@ -627,9 +599,6 @@ class BuildConfigEditorContentState extends State<BuildConfigEditorContent> {
             .toList()
           ..sort();
 
-    final hasRepoInOptions = repoPathOptions.contains(_repo.text.trim());
-    final hasBranchInOptions = branchOptions.contains(_branch.text.trim());
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -638,39 +607,24 @@ class BuildConfigEditorContentState extends State<BuildConfigEditorContent> {
           icon: AppIcons.factory,
           child: Column(
             children: [
-              if (builderItems.isNotEmpty && hasBuilderInOptions)
-                KomodoSelectMenuFormField<String>(
-                  key: ValueKey('build_builder_${builderItems.length}'),
-                  initialValue: _builderId.text.trim().isNotEmpty
-                      ? _builderId.text.trim()
-                      : null,
-                  items: builderItems
-                      .map(
-                        (b) => KomodoSelectMenuItem(value: b.id, label: b.name),
-                      )
-                      .toList(),
-                  onChanged: (v) {
-                    if (v == null) return;
-                    setState(() => _builderId.text = v);
-                  },
-                  decoration: const InputDecoration(
-                    labelText: 'Builder',
-                    prefixIcon: Icon(AppIcons.factory),
-                  ),
-                )
-              else
-                TextFormField(
-                  controller: _builderId,
-                  decoration: const InputDecoration(
-                    labelText: 'Builder id/name',
-                    prefixIcon: Icon(AppIcons.factory),
-                  ),
-                ),
+              KomodoSelectOrCustomField(
+                controller: _builderId,
+                label: 'Builder',
+                customLabel: 'Builder id/name',
+                icon: AppIcons.factory,
+                options: [
+                  for (final builder in builderItems)
+                    KomodoSelectMenuItem(
+                      value: builder.id,
+                      label: builder.name,
+                    ),
+                ],
+              ),
               const Gap(12),
               Row(
                 children: [
                   Expanded(
-                    child: TextFormField(
+                    child: LiteralTextFormField(
                       controller: _versionMajor,
                       keyboardType: TextInputType.number,
                       decoration: InputDecoration(
@@ -689,7 +643,7 @@ class BuildConfigEditorContentState extends State<BuildConfigEditorContent> {
                   ),
                   const Gap(8),
                   Expanded(
-                    child: TextFormField(
+                    child: LiteralTextFormField(
                       controller: _versionMinor,
                       keyboardType: TextInputType.number,
                       decoration: InputDecoration(
@@ -708,7 +662,7 @@ class BuildConfigEditorContentState extends State<BuildConfigEditorContent> {
                   ),
                   const Gap(8),
                   Expanded(
-                    child: TextFormField(
+                    child: LiteralTextFormField(
                       controller: _versionPatch,
                       keyboardType: TextInputType.number,
                       decoration: InputDecoration(
@@ -736,7 +690,7 @@ class BuildConfigEditorContentState extends State<BuildConfigEditorContent> {
           icon: AppIcons.builds,
           child: Column(
             children: [
-              TextFormField(
+              LiteralTextFormField(
                 controller: _imageName,
                 decoration: const InputDecoration(
                   labelText: 'Image name',
@@ -744,7 +698,7 @@ class BuildConfigEditorContentState extends State<BuildConfigEditorContent> {
                 ),
               ),
               const Gap(12),
-              TextFormField(
+              LiteralTextFormField(
                 controller: _imageTag,
                 decoration: const InputDecoration(
                   labelText: 'Image tag',
@@ -752,12 +706,12 @@ class BuildConfigEditorContentState extends State<BuildConfigEditorContent> {
                 ),
               ),
               const Gap(12),
-              TextFormField(
+              LiteralTextFormField(
                 controller: _extraArgs,
                 minLines: 2,
                 maxLines: 8,
                 decoration: const InputDecoration(
-                  labelText: 'Extra args (comma or line separated)',
+                  labelText: 'Extra args (one per line)',
                   prefixIcon: Icon(AppIcons.settings),
                 ),
               ),
@@ -770,90 +724,39 @@ class BuildConfigEditorContentState extends State<BuildConfigEditorContent> {
           icon: AppIcons.repos,
           child: Column(
             children: [
-              if (repoItems.isNotEmpty && hasLinkedRepoInOptions)
-                KomodoSelectMenuFormField<String>(
-                  key: ValueKey('build_linked_repo_${repoItems.length}'),
-                  initialValue: _linkedRepo.text.trim().isNotEmpty
-                      ? _linkedRepo.text.trim()
-                      : null,
-                  items: repoItems
-                      .map(
-                        (r) => KomodoSelectMenuItem(value: r.id, label: r.name),
-                      )
-                      .toList(),
-                  onChanged: (v) {
-                    if (v == null) return;
-                    setState(() => _linkedRepo.text = v);
-                  },
-                  decoration: const InputDecoration(
-                    labelText: 'Linked repo',
-                    prefixIcon: Icon(AppIcons.repos),
-                  ),
-                )
-              else
-                TextFormField(
-                  controller: _linkedRepo,
-                  decoration: const InputDecoration(
-                    labelText: 'Linked repo (id)',
-                    prefixIcon: Icon(AppIcons.repos),
-                  ),
-                ),
+              KomodoSelectOrCustomField(
+                controller: _linkedRepo,
+                label: 'Linked repo',
+                customLabel: 'Linked repo (id)',
+                icon: AppIcons.repos,
+                options: [
+                  for (final repo in repoItems)
+                    KomodoSelectMenuItem(value: repo.id, label: repo.name),
+                ],
+              ),
               const Gap(12),
-              if (repoPathOptions.isNotEmpty && hasRepoInOptions)
-                KomodoSelectMenuFormField<String>(
-                  key: ValueKey('build_repo_${repoPathOptions.length}'),
-                  initialValue: _repo.text.trim().isNotEmpty
-                      ? _repo.text.trim()
-                      : null,
-                  items: repoPathOptions
-                      .map((r) => KomodoSelectMenuItem(value: r, label: r))
-                      .toList(),
-                  onChanged: (v) {
-                    if (v == null) return;
-                    setState(() => _repo.text = v);
-                  },
-                  decoration: const InputDecoration(
-                    labelText: 'Repo',
-                    prefixIcon: Icon(AppIcons.repos),
-                  ),
-                )
-              else
-                TextFormField(
-                  controller: _repo,
-                  decoration: const InputDecoration(
-                    labelText: 'Repo (e.g. org/name)',
-                    prefixIcon: Icon(AppIcons.repos),
-                  ),
-                ),
+              KomodoSelectOrCustomField(
+                controller: _repo,
+                label: 'Repo',
+                customLabel: 'Repo (e.g. org/name)',
+                icon: AppIcons.repos,
+                options: [
+                  for (final path in repoPathOptions)
+                    KomodoSelectMenuItem(value: path, label: path),
+                ],
+              ),
               const Gap(12),
-              if (branchOptions.isNotEmpty && hasBranchInOptions)
-                KomodoSelectMenuFormField<String>(
-                  key: ValueKey('build_branch_${branchOptions.length}'),
-                  initialValue: _branch.text.trim().isNotEmpty
-                      ? _branch.text.trim()
-                      : null,
-                  items: branchOptions
-                      .map((b) => KomodoSelectMenuItem(value: b, label: b))
-                      .toList(),
-                  onChanged: (v) {
-                    if (v == null) return;
-                    setState(() => _branch.text = v);
-                  },
-                  decoration: const InputDecoration(
-                    labelText: 'Branch',
-                    prefixIcon: Icon(AppIcons.tag),
-                  ),
-                )
-              else
-                TextFormField(
-                  controller: _branch,
-                  decoration: const InputDecoration(
-                    labelText: 'Branch',
-                    prefixIcon: Icon(AppIcons.tag),
-                  ),
-                ),
+              KomodoSelectOrCustomField(
+                controller: _branch,
+                label: 'Branch',
+                icon: AppIcons.tag,
+                options: [
+                  for (final branch in branchOptions)
+                    KomodoSelectMenuItem(value: branch, label: branch),
+                ],
+              ),
               const Gap(12),
-              TextFormField(
+              LiteralTextFormField(
                 controller: _commit,
                 decoration: const InputDecoration(
                   labelText: 'Commit (optional)',
@@ -861,7 +764,7 @@ class BuildConfigEditorContentState extends State<BuildConfigEditorContent> {
                 ),
               ),
               const Gap(12),
-              TextFormField(
+              LiteralTextFormField(
                 key: const ValueKey('build_git_provider_field'),
                 controller: _gitProvider,
                 decoration: const InputDecoration(
@@ -870,7 +773,7 @@ class BuildConfigEditorContentState extends State<BuildConfigEditorContent> {
                 ),
               ),
               const Gap(12),
-              TextFormField(
+              LiteralTextFormField(
                 key: const ValueKey('build_git_account_field'),
                 controller: _gitAccount,
                 decoration: const InputDecoration(
@@ -888,7 +791,7 @@ class BuildConfigEditorContentState extends State<BuildConfigEditorContent> {
                 secondary: const Icon(AppIcons.lock),
                 contentPadding: EdgeInsets.zero,
               ),
-              TextFormField(
+              LiteralTextFormField(
                 key: const ValueKey('build_webhook_secret_field'),
                 controller: _webhookSecret,
                 obscureText: _obscureWebhookSecret,
@@ -960,7 +863,7 @@ class BuildConfigEditorContentState extends State<BuildConfigEditorContent> {
                     ),
                   ],
                 ),
-                TextFormField(
+                LiteralTextFormField(
                   controller: _registryRows[i].domain,
                   decoration: const InputDecoration(
                     labelText: 'Domain',
@@ -968,14 +871,14 @@ class BuildConfigEditorContentState extends State<BuildConfigEditorContent> {
                   ),
                 ),
                 const Gap(8),
-                TextFormField(
+                LiteralTextFormField(
                   controller: _registryRows[i].account,
                   decoration: const InputDecoration(
                     labelText: 'Account username',
                   ),
                 ),
                 const Gap(8),
-                TextFormField(
+                LiteralTextFormField(
                   controller: _registryRows[i].organization,
                   decoration: const InputDecoration(
                     labelText: 'Organization / namespace (optional)',
@@ -1006,7 +909,7 @@ class BuildConfigEditorContentState extends State<BuildConfigEditorContent> {
           modified: _modified(const ['build_args', 'secret_args', 'labels']),
           child: Column(
             children: [
-              TextFormField(
+              LiteralTextFormField(
                 key: const ValueKey('build_args_field'),
                 controller: _buildArgs,
                 minLines: 2,
@@ -1019,7 +922,7 @@ class BuildConfigEditorContentState extends State<BuildConfigEditorContent> {
                 ),
               ),
               const Gap(12),
-              TextFormField(
+              LiteralTextFormField(
                 key: const ValueKey('build_secret_args_field'),
                 controller: _secretArgs,
                 minLines: 2,
@@ -1032,7 +935,7 @@ class BuildConfigEditorContentState extends State<BuildConfigEditorContent> {
                 ),
               ),
               const Gap(12),
-              TextFormField(
+              LiteralTextFormField(
                 key: const ValueKey('build_labels_field'),
                 controller: _labels,
                 minLines: 2,
@@ -1051,7 +954,7 @@ class BuildConfigEditorContentState extends State<BuildConfigEditorContent> {
         DetailSubCard(
           key: const ValueKey('build_pre_build_card'),
           title: 'Pre-build Command',
-          icon: AppIcons.bolt,
+          icon: AppIcons.config,
           collapsible: true,
           initiallyExpanded: false,
           summary: _preBuildCommand.text.trim().isEmpty
@@ -1060,7 +963,7 @@ class BuildConfigEditorContentState extends State<BuildConfigEditorContent> {
           modified: _modified(const ['pre_build']),
           child: Column(
             children: [
-              TextFormField(
+              LiteralTextFormField(
                 key: const ValueKey('build_pre_build_path'),
                 controller: _preBuildPath,
                 decoration: const InputDecoration(
@@ -1070,7 +973,7 @@ class BuildConfigEditorContentState extends State<BuildConfigEditorContent> {
                 ),
               ),
               const Gap(12),
-              TextFormField(
+              LiteralTextFormField(
                 key: const ValueKey('build_pre_build_command'),
                 controller: _preBuildCommand,
                 minLines: 2,
@@ -1094,7 +997,7 @@ class BuildConfigEditorContentState extends State<BuildConfigEditorContent> {
           initiallyExpanded: false,
           summary: _dockerfile.text.trim().isEmpty ? 'Empty' : 'Configured',
           modified: _modified(const ['dockerfile']),
-          child: TextFormField(
+          child: LiteralTextFormField(
             key: const ValueKey('build_dockerfile_field'),
             controller: _dockerfile,
             minLines: 5,
@@ -1118,7 +1021,7 @@ class BuildConfigEditorContentState extends State<BuildConfigEditorContent> {
           modified: _modified(const ['build_path', 'dockerfile_path']),
           child: Column(
             children: [
-              TextFormField(
+              LiteralTextFormField(
                 controller: _buildPath,
                 decoration: const InputDecoration(
                   labelText: 'Build path',
@@ -1126,7 +1029,7 @@ class BuildConfigEditorContentState extends State<BuildConfigEditorContent> {
                 ),
               ),
               const Gap(12),
-              TextFormField(
+              LiteralTextFormField(
                 controller: _dockerfilePath,
                 decoration: const InputDecoration(
                   labelText: 'Dockerfile path',

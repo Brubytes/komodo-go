@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:komodo_go/core/theme/app_tokens.dart';
 import 'package:komodo_go/core/ui/app_motion.dart';
+import 'package:komodo_go/core/widgets/detail/detail_pills.dart';
 import 'package:komodo_go/core/widgets/detail/detail_tab_bar.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -52,12 +52,11 @@ class PinnedTabBarHeaderDelegate extends SliverPersistentHeaderDelegate {
     bool overlapsContent,
   ) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
       decoration: BoxDecoration(
         color: backgroundColor,
         border: Border(
           bottom: BorderSide(
-            color: Theme.of(context).dividerColor.withValues(alpha: 0.4),
+            color: Theme.of(context).colorScheme.outlineVariant,
           ),
         ),
       ),
@@ -85,6 +84,7 @@ class DetailTabScaffold extends StatefulWidget {
     this.onTabChanged,
     this.onRefresh,
     this.backgroundColor,
+    this.tone,
   }) : assert(tabs.length > 0, 'At least one tab is required');
 
   /// Slivers placed above the pinned tab bar (hero panel, action bar, ...).
@@ -98,6 +98,9 @@ class DetailTabScaffold extends StatefulWidget {
   /// scrollable tab triggers a refresh.
   final Future<void> Function()? onRefresh;
   final Color? backgroundColor;
+
+  /// State of the resource; colors the selected tab's underline.
+  final PillTone? tone;
 
   /// Finds the enclosing [DetailTabScaffoldState], if any.
   static DetailTabScaffoldState? maybeOf(BuildContext context) =>
@@ -258,6 +261,12 @@ class DetailTabScaffoldState extends State<DetailTabScaffold>
                 tabBar: buildDetailTabBar(
                   context: context,
                   controller: _controller,
+                  indicatorColor: widget.tone == null
+                      ? null
+                      : pillToneAccent(
+                          Theme.of(context).colorScheme,
+                          widget.tone!,
+                        ),
                   nestedScrollKey: _nestedScrollKey,
                   tabs: [
                     for (final tab in widget.tabs)

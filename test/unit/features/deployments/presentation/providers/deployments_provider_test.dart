@@ -12,7 +12,59 @@ import '../../../../../support/provider_test_templates.dart';
 class _MockDeploymentRepository extends Mock implements DeploymentRepository;
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   group('Deployments provider', () {
+    testWidgets('list and detail follow a deploy until its state settles', (
+      tester,
+    ) async {
+      final repository = _MockDeploymentRepository();
+      var calls = 0;
+      when(repository.listDeployments).thenAnswer((_) async {
+        calls++;
+        return Right([
+          Deployment.fromJson({
+            'id': 'd1',
+            'name': 'QA',
+            'info': {'state': calls < 3 ? 'Deploying' : 'Running'},
+          }),
+        ]);
+      });
+      when(() => repository.getDeployment('d1')).thenAnswer(
+        (_) async => Right(
+          Deployment.fromJson(const {
+            'id': 'd1',
+            'name': 'QA',
+            'config': <String, dynamic>{},
+          }),
+        ),
+      );
+      final container = createProviderContainer(
+        overrides: [deploymentRepositoryProvider.overrideWithValue(repository)],
+      );
+      final subscription = listenProvider(
+        container,
+        deploymentDetailProvider('d1'),
+      );
+      await tester.pump();
+      expect(calls, 1);
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pump();
+      expect(
+        container
+            .read(deploymentDetailProvider('d1'))
+            .requireValue
+            ?.info
+            ?.state,
+        DeploymentState.running,
+      );
+      await tester.pump(const Duration(seconds: 10));
+      expect(calls, 3);
+      subscription.close();
+      container.dispose();
+    });
+
     test('returns deployments when repository succeeds', () async {
       final repository = _MockDeploymentRepository();
       when(repository.listDeployments).thenAnswer(

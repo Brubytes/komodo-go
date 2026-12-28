@@ -1,9 +1,9 @@
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:komodo_go/composition/resources/resource_tag_options_provider.dart';
 import 'package:komodo_go/core/router/app_router.dart';
-import 'package:komodo_go/core/theme/app_tokens.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
 import 'package:komodo_go/core/ui/app_snack_bar.dart';
+import 'package:komodo_go/core/widgets/dialogs/confirm_destructive_dialog.dart';
 import 'package:komodo_go/core/widgets/layout/list_detail_layout.dart';
 import 'package:komodo_go/core/widgets/resource_list/resource_list_view.dart';
 import 'package:komodo_go/features/actions/data/models/action.dart';
@@ -36,7 +36,6 @@ final _actionsListConfig = ResourceListConfig<ActionListItem>(
   title: 'Actions',
   resourceName: 'actions',
   icon: AppIcons.actions,
-  markColor: AppTokens.resourceActions,
   searchFieldKey: const ValueKey('actions_search'),
   skeletonTitle: 'Action name',
   skeletonSubtitle: 'Owner - Trigger - Resource',
@@ -66,17 +65,26 @@ final _actionsListConfig = ResourceListConfig<ActionListItem>(
     onTap: () => context.openDetail(
       '${AppRoutes.actions}/${item.id}?name=${Uri.encodeComponent(item.name)}',
     ),
-    onRun: () => _runAction(context, ref, item.id),
+    onRun: () => _runAction(context, ref, item),
   ),
 );
 
 Future<void> _runAction(
   BuildContext context,
   WidgetRef ref,
-  String actionId,
+  ActionListItem action,
 ) async {
+  final confirmed = await confirmDestructive(
+    context,
+    title: 'Run ${action.name}?',
+    message: 'Runs the script with its default arguments.',
+    confirmLabel: 'Run',
+    destructive: false,
+  );
+  if (!confirmed || !context.mounted) return;
+
   final actions = ref.read(actionActionsProvider.notifier);
-  final success = await actions.run(actionId);
+  final success = await actions.run(action.id);
 
   if (context.mounted) {
     AppSnackBar.show(

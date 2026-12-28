@@ -10,11 +10,15 @@ class ServerConfigEditorContent extends StatefulWidget {
   const ServerConfigEditorContent({
     required this.initialConfig,
     this.onDirtyChanged,
+    this.showPasskey = false,
     super.key,
   });
 
   final ServerConfig initialConfig;
   final ValueChanged<bool>? onDirtyChanged;
+
+  /// Core 2.4 removed the server passkey and ignores the field.
+  final bool showPasskey;
 
   @override
   State<ServerConfigEditorContent> createState() =>
@@ -410,7 +414,6 @@ class ServerConfigEditorContentState extends State<ServerConfigEditorContent> {
           .toList();
     }
 
-    params.removeWhere((k, v) => v is String && v.trim().isEmpty);
     return params;
   }
 
@@ -535,22 +538,30 @@ class ServerConfigEditorContentState extends State<ServerConfigEditorContent> {
           icon: AppIcons.lock,
           collapsible: true,
           initiallyExpanded: false,
-          summary:
-              'Passkey ${_passkey.text.trim().isEmpty ? 'unchanged' : 'will change'}'
-              ' · ${_countLabel(_ignoreMounts.length, 'ignored mount', 'ignored mounts')}',
+          summary: [
+            if (widget.showPasskey)
+              'Passkey ${_passkey.text.trim().isEmpty ? 'unchanged' : 'will change'}',
+            _countLabel(
+              _ignoreMounts.length,
+              'ignored mount',
+              'ignored mounts',
+            ),
+          ].join(' · '),
           modified: _modified(const ['passkey', 'ignore_mounts']),
           child: Column(
             children: [
-              TextFormField(
-                controller: _passkey,
-                obscureText: true,
-                decoration: const InputDecoration(
-                  labelText: 'Passkey',
-                  prefixIcon: Icon(AppIcons.key),
-                  helperText: 'Leave blank to keep the current passkey.',
+              if (widget.showPasskey) ...[
+                TextFormField(
+                  controller: _passkey,
+                  obscureText: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Passkey',
+                    prefixIcon: Icon(AppIcons.key),
+                    helperText: 'Leave blank to keep the current passkey.',
+                  ),
                 ),
-              ),
-              const Gap(12),
+                const Gap(12),
+              ],
               Align(
                 alignment: Alignment.centerLeft,
                 child: Text(
@@ -756,14 +767,14 @@ class ServerConfigEditorContentState extends State<ServerConfigEditorContent> {
               const Gap(AppSpacing.md),
               _thresholdRow(
                 label: 'Mem',
-                unit: 'GB',
+                unit: '%',
                 warn: _memWarning,
                 crit: _memCritical,
               ),
               const Gap(AppSpacing.md),
               _thresholdRow(
                 label: 'Disk',
-                unit: 'GB',
+                unit: '%',
                 warn: _diskWarning,
                 crit: _diskCritical,
               ),

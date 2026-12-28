@@ -5,19 +5,19 @@ import 'package:komodo_go/core/theme/app_tokens.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
 import 'package:komodo_go/core/ui/app_motion.dart';
 import 'package:komodo_go/core/ui/app_snack_bar.dart';
-import 'package:komodo_go/core/widgets/app_floating_action_button.dart';
 import 'package:komodo_go/core/widgets/async/action_busy_overlay.dart';
 import 'package:komodo_go/core/widgets/async/async_content.dart';
 import 'package:komodo_go/core/widgets/async/refresh_helpers.dart';
 import 'package:komodo_go/core/widgets/detail/detail_pills.dart';
 import 'package:komodo_go/core/widgets/dialogs/confirm_destructive_dialog.dart';
 import 'package:komodo_go/core/widgets/main_app_bar.dart';
-import 'package:komodo_go/core/widgets/surfaces/app_card_surface.dart';
+import 'package:komodo_go/core/widgets/resource_list/resource_card.dart';
+import 'package:komodo_go/core/widgets/resource_list/resource_card_support.dart';
+import 'package:komodo_go/core/widgets/surfaces/row_group_list_view.dart';
 import 'package:komodo_go/features/variables/data/models/variable.dart';
 import 'package:komodo_go/features/variables/presentation/providers/variables_provider.dart';
 import 'package:komodo_go/features/variables/presentation/widgets/variable_editor_sheet.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:skeletonizer/skeletonizer.dart';
 
 class VariablesView extends ConsumerStatefulWidget {
   const VariablesView({super.key});
@@ -35,37 +35,47 @@ class _VariablesViewState extends ConsumerState<VariablesView> {
     final actionsState = ref.watch(variableActionsProvider);
 
     return Scaffold(
-      appBar: const MainAppBar(
+      appBar: MainAppBar(
         title: 'Variables',
         icon: AppIcons.key,
-        centerTitle: true,
-      ),
-      floatingActionButton: AppSecondaryFab.extended(
-        onPressed: actionsState.isLoading
-            ? null
-            : () async {
-                final result = await VariableEditorSheet.show(context);
-                if (result == null) return;
-                if (!context.mounted) return;
+        actions: [
+          IconButton(
+            key: const ValueKey('variables_add'),
+            tooltip: 'Add variable',
+            icon: const Icon(AppIcons.add),
+            onPressed: actionsState.isLoading
+                ? null
+                : () async {
+                    final result = await VariableEditorSheet.show(
+                      context,
 
-                final ok = await ref
-                    .read(variableActionsProvider.notifier)
-                    .create(
-                      name: result.name,
-                      value: result.value,
-                      description: result.description,
-                      isSecret: result.isSecret,
+                      onSubmit: (result) async {
+                        final ok = await ref
+                            .read(variableActionsProvider.notifier)
+                            .create(
+                              name: result.name,
+                              value: result.value,
+                              description: result.description,
+                              isSecret: result.isSecret,
+                            );
+                        if (ok) return null;
+                        return ref
+                                .read(variableActionsProvider)
+                                .asError
+                                ?.error
+                                .toString() ??
+                            'Failed to create variable';
+                      },
                     );
-
-                if (!context.mounted) return;
-                AppSnackBar.show(
-                  context,
-                  ok ? 'Variable created' : 'Failed to create variable',
-                  tone: ok ? AppSnackBarTone.success : AppSnackBarTone.error,
-                );
-              },
-        icon: const Icon(AppIcons.add),
-        label: const Text('Add'),
+                    if (result == null || !context.mounted) return;
+                    AppSnackBar.show(
+                      context,
+                      'Variable created',
+                      tone: AppSnackBarTone.success,
+                    );
+                  },
+          ),
+        ],
       ),
       body: Stack(
         children: [
@@ -77,74 +87,73 @@ class _VariablesViewState extends ConsumerState<VariablesView> {
               showProgress: false,
               errorTitle: 'Failed to load variables',
               onRetry: () => ref.invalidate(variablesProvider),
-              skeletonBuilder: (_) => const _VariablesSkeletonList(),
+              skeletonBuilder: (_) => const ResourceCardSkeletonList(
+                title: 'Variable key',
+                subtitle: 'Description or value',
+              ),
               builder: (context, variables) {
                 if (variables.isEmpty) {
                   return const _EmptyState();
                 }
 
-                return ListView.separated(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.all(AppSpacing.lg),
-                  itemCount: variables.length,
-                  separatorBuilder: (_, _) => const Gap(AppSpacing.md),
-                  itemBuilder: (context, index) => _intro.wrap(
-                    index,
-                    _VariableTile(
-                      variable: variables[index],
-                      onEdit: () async {
-                        final variable = variables[index];
-                        final result = await VariableEditorSheet.show(
-                          context,
-                          initial: variable,
-                        );
-                        if (result == null) return;
-                        if (!context.mounted) return;
+                return RowGroupListView<KomodoVariable>(
+                  items: variables,
+                  idOf: (variable) => variable.name,
+                  intro: _intro,
+                  itemBuilder: (context, variable) => _VariableTile(
+                    variable: variable,
+                    onEdit: () async {
+                      final result = await VariableEditorSheet.show(
+                        context,
+                        initial: variable,
+                        onSubmit: (result) async {
+                          final ok = await ref
+                              .read(variableActionsProvider.notifier)
+                              .update(
+                                original: variable,
+                                value: result.value,
+                                description: result.description,
+                                isSecret: result.isSecret,
+                              );
+                          if (ok) return null;
+                          return ref
+                                  .read(variableActionsProvider)
+                                  .asError
+                                  ?.error
+                                  .toString() ??
+                              'Failed to update variable';
+                        },
+                      );
+                      if (result == null || !context.mounted) return;
+                      AppSnackBar.show(
+                        context,
+                        'Variable updated',
+                        tone: AppSnackBarTone.success,
+                      );
+                    },
+                    onDelete: () async {
+                      final confirmed = await confirmDestructive(
+                        context,
+                        title: 'Delete variable',
+                        message: 'Delete "${variable.name}"?',
+                        confirmLabel: 'Delete',
+                      );
+                      if (!confirmed) return;
+                      if (!context.mounted) return;
 
-                        final ok = await ref
-                            .read(variableActionsProvider.notifier)
-                            .update(
-                              original: variable,
-                              value: result.value,
-                              description: result.description,
-                              isSecret: result.isSecret,
-                            );
+                      final ok = await ref
+                          .read(variableActionsProvider.notifier)
+                          .delete(variable.name);
 
-                        if (!context.mounted) return;
-                        AppSnackBar.show(
-                          context,
-                          ok ? 'Variable updated' : 'Failed to update variable',
-                          tone: ok
-                              ? AppSnackBarTone.success
-                              : AppSnackBarTone.error,
-                        );
-                      },
-                      onDelete: () async {
-                        final variable = variables[index];
-                        final confirmed = await confirmDestructive(
-                          context,
-                          title: 'Delete variable',
-                          message: 'Delete "${variable.name}"?',
-                          confirmLabel: 'Delete',
-                        );
-                        if (!confirmed) return;
-                        if (!context.mounted) return;
-
-                        final ok = await ref
-                            .read(variableActionsProvider.notifier)
-                            .delete(variable.name);
-
-                        if (!context.mounted) return;
-                        AppSnackBar.show(
-                          context,
-                          ok ? 'Variable deleted' : 'Failed to delete variable',
-                          tone: ok
-                              ? AppSnackBarTone.success
-                              : AppSnackBarTone.error,
-                        );
-                      },
-                    ),
-                    id: variables[index].name,
+                      if (!context.mounted) return;
+                      AppSnackBar.show(
+                        context,
+                        ok ? 'Variable deleted' : 'Failed to delete variable',
+                        tone: ok
+                            ? AppSnackBarTone.success
+                            : AppSnackBarTone.error,
+                      );
+                    },
                   ),
                 );
               },
@@ -225,133 +234,34 @@ class _VariableTileState extends State<_VariableTile> {
         ? description
         : (variable.isSecret ? null : 'Value: ${variable.value}');
 
-    final cardRadius = BorderRadius.circular(AppTokens.radiusLg);
-
-    return AppCardSurface(
-      padding: EdgeInsets.zero,
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: cardRadius,
-        clipBehavior: Clip.antiAlias,
-        child: ListTile(
-          leading: Icon(
-            variable.isSecret ? AppIcons.lock : AppIcons.key,
-            color: variable.isSecret ? scheme.tertiary : scheme.primary,
-          ),
-          title: Text(
-            variable.name,
-            style: Theme.of(
-              context,
-            ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
-          ),
-          subtitle: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (subtitle != null)
-                Text(
-                  subtitle,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              if (variable.isSecret) _secretValueRow(context),
-            ],
-          ),
-          trailing: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (variable.isSecret) const TextPill(label: 'Secret'),
-              const Gap(AppSpacing.sm),
-              PopupMenuButton<_VariableAction>(
-                onSelected: (action) {
-                  switch (action) {
-                    case _VariableAction.edit:
-                      onEdit();
-                    case _VariableAction.delete:
-                      onDelete();
-                  }
-                },
-                itemBuilder: (context) => [
-                  PopupMenuItem(
-                    value: _VariableAction.edit,
-                    child: Row(
-                      children: [
-                        Icon(AppIcons.edit, color: scheme.primary, size: 18),
-                        const Gap(AppSpacing.sm),
-                        const Text('Edit'),
-                      ],
+    return ResourceCard(
+      icon: variable.isSecret ? AppIcons.lock : AppIcons.key,
+      iconColor: scheme.primary,
+      title: variable.name,
+      details: subtitle == null && !variable.isSecret
+          ? null
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (subtitle != null)
+                  Text(
+                    subtitle,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      fontSize: 13,
+                      color: scheme.onSurfaceVariant,
                     ),
                   ),
-                  PopupMenuItem(
-                    value: _VariableAction.delete,
-                    child: Row(
-                      children: [
-                        Icon(AppIcons.delete, color: scheme.error, size: 18),
-                        const Gap(AppSpacing.sm),
-                        const Text('Delete'),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-          onTap: onEdit,
-        ),
-      ),
+                if (variable.isSecret) _secretValueRow(context),
+              ],
+            ),
+      pills: [if (variable.isSecret) const TextPill(label: 'Secret')],
+      menuBuilder: () => editDeleteMenu(onEdit: onEdit, onDelete: onDelete),
+      onTap: onEdit,
     );
   }
 }
-
-class _VariablesSkeletonList extends StatelessWidget {
-  const _VariablesSkeletonList();
-
-  @override
-  Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-
-    return Skeletonizer(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        child: Column(
-          children: [
-            for (var i = 0; i < 6; i++) ...[
-              if (i > 0) const Gap(AppSpacing.md),
-              AppCardSurface(
-                padding: EdgeInsets.zero,
-                child: Padding(
-                  padding: const EdgeInsets.all(14),
-                  child: Row(
-                    children: [
-                      const CircleAvatar(radius: 16),
-                      const Gap(AppSpacing.sm),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text('Variable key', style: textTheme.titleSmall),
-                            const Gap(AppSpacing.xs),
-                            Text(
-                              'Description or value',
-                              style: textTheme.bodySmall,
-                            ),
-                          ],
-                        ),
-                      ),
-                      const Gap(AppSpacing.sm),
-                      const Chip(label: Text('Secret')),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-enum _VariableAction { edit, delete }
 
 class _EmptyState extends StatelessWidget {
   const _EmptyState();

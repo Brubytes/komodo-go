@@ -51,6 +51,7 @@ class HomeAttentionItem {
     this.timestamp,
     this.updateTarget,
     this.updateId,
+    this.targetType,
   });
 
   final HomeAttentionKind kind;
@@ -70,6 +71,21 @@ class HomeAttentionItem {
   /// For failed updates, the update id (used to dismiss it).
   final String? updateId;
 
+  /// For alerts, what the alert is about.
+  final ResourceTargetType? targetType;
+
+  HomeAttentionItem _at(DateTime timestamp) => HomeAttentionItem(
+    kind: kind,
+    title: title,
+    reason: reason,
+    route: route,
+    isCritical: isCritical,
+    timestamp: timestamp,
+    updateTarget: updateTarget,
+    updateId: updateId,
+    targetType: targetType,
+  );
+
   bool get isDismissible =>
       kind == HomeAttentionKind.failedUpdate && updateId != null;
 
@@ -83,7 +99,8 @@ class HomeAttentionItem {
       other.isCritical == isCritical &&
       other.timestamp == timestamp &&
       other.updateTarget == updateTarget &&
-      other.updateId == updateId;
+      other.updateId == updateId &&
+      other.targetType == targetType;
 
   @override
   int get hashCode => Object.hash(
@@ -95,25 +112,31 @@ class HomeAttentionItem {
     timestamp,
     updateTarget,
     updateId,
+    targetType,
   );
 }
 
 @immutable
 class HomeAttentionSnapshot {
-  const HomeAttentionSnapshot(this.items);
+  const HomeAttentionSnapshot(this.items, {this.incomplete = false});
 
   /// Sorted: critical first, then newest first.
   final List<HomeAttentionItem> items;
+
+  /// Alerts or updates could not be loaded, so an empty list proves nothing.
+  final bool incomplete;
 
   bool get isClear => items.isEmpty;
   int get total => items.length;
 
   @override
   bool operator ==(Object other) =>
-      other is HomeAttentionSnapshot && listEquals(other.items, items);
+      other is HomeAttentionSnapshot &&
+      other.incomplete == incomplete &&
+      listEquals(other.items, items);
 
   @override
-  int get hashCode => Object.hashAll(items);
+  int get hashCode => Object.hash(incomplete, Object.hashAll(items));
 }
 
 /// How long a failed update stays relevant on the home screen.
@@ -144,6 +167,20 @@ Map<(String, ResourceTargetType, String), DateTime> _latestSuccessByTarget(
   }
   return latest;
 }
+
+/// Whether an alert only repeats the state of its resource. Others, such as
+/// high memory usage, are news even when that resource is already listed.
+bool _reportsState(String variant) => const {
+  'ServerUnreachable',
+  'ContainerStateChange',
+  'ContainerUnhealthy',
+  'StackStateChange',
+  'StackUnhealthy',
+  'BuildFailed',
+  'RepoBuildFailed',
+  'ProcedureFailed',
+  'ActionFailed',
+}.contains(variant);
 
 /// Pure aggregation of everything that needs attention.
 HomeAttentionSnapshot buildHomeAttention({
@@ -289,14 +326,26 @@ HomeAttentionSnapshot buildHomeAttention({
   );
 
   for (final alert in alerts) {
-    if (alert.resolved || alert.level != SeverityLevel.critical) continue;
+    if (alert.resolved || alert.level == SeverityLevel.ok) continue;
+    final route = routeForAlert(alert);
+    // Usually the alert about a state collected above: it adds since when.
+    final known = route == null || !_reportsState(alert.payload.variant)
+        ? -1
+        : items.indexWhere((item) => item.route?.split('?').first == route);
+    if (known >= 0) {
+      final item = items[known];
+      if (item.timestamp == null) items[known] = item._at(alert.timestamp);
+      continue;
+    }
     items.add(
       HomeAttentionItem(
         kind: HomeAttentionKind.alert,
         title: alert.payload.primaryName ?? alert.payload.displayTitle,
-        reason: 'Critical alert · ${alert.payload.displayTitle}',
-        route: routeForAlert(alert),
+        reason: alert.payload.displayTitle,
+        route: route,
+        isCritical: alert.level == SeverityLevel.critical,
         timestamp: alert.timestamp,
+        targetType: alert.target?.type,
       ),
     );
   }
@@ -414,20 +463,29 @@ final homeAttentionProvider = Provider<AsyncValue<HomeAttentionSnapshot>>((
     }
   }
 
+  final snapshot = buildHomeAttention(
+    now: DateTime.now(),
+    servers: servers.value ?? const [],
+    stacks: stacks.value ?? const [],
+    deployments: deployments.value ?? const [],
+    builds: builds.value ?? const [],
+    repos: repos.value ?? const [],
+    procedures: procedures.value ?? const [],
+    actions: actions.value ?? const [],
+    syncs: syncs.value ?? const [],
+    alerts: alerts.value?.items ?? const [],
+    updates: updates.value?.items ?? const [],
+    dismissedUpdateIds: dismissed,
+  );
+  // Don't claim there is nothing before alerts and updates have answered.
+  if (snapshot.isClear &&
+      [alerts, updates].any((s) => !s.hasValue && !s.hasError)) {
+    return const AsyncValue.loading();
+  }
   return AsyncValue.data(
-    buildHomeAttention(
-      now: DateTime.now(),
-      servers: servers.value ?? const [],
-      stacks: stacks.value ?? const [],
-      deployments: deployments.value ?? const [],
-      builds: builds.value ?? const [],
-      repos: repos.value ?? const [],
-      procedures: procedures.value ?? const [],
-      actions: actions.value ?? const [],
-      syncs: syncs.value ?? const [],
-      alerts: alerts.value?.items ?? const [],
-      updates: updates.value?.items ?? const [],
-      dismissedUpdateIds: dismissed,
+    HomeAttentionSnapshot(
+      snapshot.items,
+      incomplete: !alerts.hasValue || !updates.hasValue,
     ),
   );
 });

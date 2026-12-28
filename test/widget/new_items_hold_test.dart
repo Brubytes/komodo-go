@@ -107,7 +107,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.drag(find.byType(ListView), const Offset(0, -1500));
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -1500));
       await tester.pumpAndSettle();
 
       // First fully visible tile is whatever sits at the top after scrolling.
@@ -173,13 +173,13 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.drag(find.byType(ListView), const Offset(0, -1500));
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -1500));
     await tester.pumpAndSettle();
     expect(
       tester
           .state<ScrollableState>(
             find.descendant(
-              of: find.byType(ListView),
+              of: find.byType(CustomScrollView),
               matching: find.byType(Scrollable),
             ),
           )

@@ -9,7 +9,9 @@ import 'package:komodo_go/core/widgets/async/detail_skeletons.dart';
 import 'package:komodo_go/core/widgets/detail/detail_pills.dart';
 import 'package:komodo_go/core/widgets/layout/list_detail_layout.dart';
 import 'package:komodo_go/core/widgets/main_app_bar.dart';
+import 'package:komodo_go/core/widgets/resource_list/resource_card.dart';
 import 'package:komodo_go/core/widgets/surfaces/app_card_surface.dart';
+import 'package:komodo_go/core/widgets/surfaces/row_group.dart';
 import 'package:komodo_go/features/swarms/data/models/swarm.dart';
 import 'package:komodo_go/features/swarms/presentation/providers/swarms_provider.dart';
 import 'package:komodo_go/shared/resources/providers/resource_view_prefs_provider.dart';
@@ -29,9 +31,6 @@ class SwarmsListView extends ConsumerWidget {
       appBar: const MainAppBar(
         title: 'Swarms',
         icon: AppIcons.swarms,
-        markColor: AppTokens.resourceSwarms,
-        markUseGradient: true,
-        centerTitle: true,
       ),
       body: RefreshIndicator(
         onRefresh: () => ref.read(swarmsProvider.notifier).refresh(),
@@ -86,10 +85,11 @@ class SwarmsListView extends ConsumerWidget {
                     ),
                   );
                 }
-                return Column(
+                return RowGroup(
                   children: [
-                    for (final swarm in swarms) ...[
-                      _SwarmListCard(
+                    for (final swarm in swarms)
+                      _SwarmRow(
+                        key: ValueKey('swarm_card_${swarm.id}'),
                         swarm: swarm,
                         selected: swarm.id == selectedId,
                         onTap: () => context.openDetail(
@@ -100,8 +100,6 @@ class SwarmsListView extends ConsumerWidget {
                           ),
                         ),
                       ),
-                      const Gap(AppSpacing.sm),
-                    ],
                   ],
                 );
               },
@@ -113,8 +111,28 @@ class SwarmsListView extends ConsumerWidget {
   }
 }
 
-class _SwarmListCard extends StatelessWidget {
-  const _SwarmListCard({
+/// Same mapping as the web UI.
+PillTone swarmStateTone(SwarmState state) => switch (state) {
+  SwarmState.healthy => PillTone.success,
+  SwarmState.unhealthy => PillTone.alert,
+  SwarmState.down => PillTone.info,
+  SwarmState.unknown => PillTone.unknown,
+};
+
+ResourceStatusSpec swarmStatusSpec(SwarmState state) => ResourceStatusSpec(
+  label: state.label,
+  icon: switch (state) {
+    SwarmState.healthy => AppIcons.ok,
+    SwarmState.unhealthy => AppIcons.error,
+    SwarmState.down => AppIcons.pending,
+    SwarmState.unknown => AppIcons.unknown,
+  },
+  tone: swarmStateTone(state),
+);
+
+class _SwarmRow extends StatelessWidget {
+  const _SwarmRow({
+    super.key,
     required this.swarm,
     required this.selected,
     required this.onTap,
@@ -126,83 +144,27 @@ class _SwarmListCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
-    final tone = switch (swarm.state) {
-      SwarmState.healthy => PillTone.success,
-      SwarmState.unhealthy => PillTone.warning,
-      SwarmState.down => PillTone.alert,
-      SwarmState.unknown => PillTone.neutral,
-    };
-
-    return AppCardSurface(
-      radius: 20,
-      padding: EdgeInsets.zero,
-      showBorder: selected,
-      tintColor: selected ? scheme.primary : null,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(20),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.md),
-          child: Row(
-            children: [
-              Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  color: AppTokens.resourceSwarms.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Icon(
-                  AppIcons.swarms,
-                  size: 20,
-                  color: AppTokens.resourceSwarms,
-                ),
-              ),
-              const Gap(AppSpacing.sm),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      swarm.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    const Gap(4),
-                    Wrap(
-                      spacing: AppSpacing.xs,
-                      runSpacing: AppSpacing.xs,
-                      children: [
-                        TextPill(label: swarm.state.label, tone: tone),
-                        ValuePill(
-                          label: 'Servers',
-                          value: '${swarm.serverIds.length}',
-                        ),
-                      ],
-                    ),
-                    if (swarm.error != null) ...[
-                      const Gap(4),
-                      Text(
-                        swarm.error!,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: textTheme.bodySmall?.copyWith(
-                          color: scheme.error,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              Icon(AppIcons.chevron, size: 18, color: scheme.onSurfaceVariant),
-            ],
+    final servers = swarm.serverIds.length;
+    final error = swarm.error?.trim() ?? '';
+    return SelectionHighlight(
+      selected: selected,
+      child: ResourceCard(
+        title: swarm.name,
+        icon: AppIcons.swarms,
+        status: swarmStatusSpec(swarm.state),
+        meta: [
+          ResourceIconLabel(
+            icon: AppIcons.server,
+            label: '$servers ${servers == 1 ? 'server' : 'servers'}',
           ),
-        ),
+          if (error.isNotEmpty)
+            ResourceIconLabel(
+              icon: AppIcons.warning,
+              label: error,
+              tone: PillTone.alert,
+            ),
+        ],
+        onTap: onTap,
       ),
     );
   }

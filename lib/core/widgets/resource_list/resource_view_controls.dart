@@ -91,7 +91,7 @@ class ResourceFilterToggleButton extends StatelessWidget {
         textColor: Theme.of(context).colorScheme.onSecondaryContainer,
         isLabelVisible: activeCount > 0 && !visible,
         label: Text('$activeCount'),
-        child: Icon(visible ? Icons.close : Icons.search),
+        child: Icon(visible ? Icons.close : AppIcons.search),
       ),
       onPressed: onPressed,
     );

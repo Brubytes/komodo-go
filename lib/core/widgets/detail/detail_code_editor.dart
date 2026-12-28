@@ -33,7 +33,6 @@ class DetailCodeEditor extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
 
     return AppCardSurface(
-      radius: 16,
       padding: const EdgeInsets.all(12),
       child: Stack(
         children: [
@@ -212,7 +211,6 @@ class _DetailCodeEditorFullscreen extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: AppCardSurface(
-            radius: 16,
             padding: const EdgeInsets.all(12),
             child: SizedBox.expand(
               child: LiteralCodeEditor(

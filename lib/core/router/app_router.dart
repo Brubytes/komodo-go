@@ -31,7 +31,9 @@ import 'package:komodo_go/core/ui/app_icons.dart';
 import 'package:komodo_go/core/ui/breakpoints.dart';
 import 'package:komodo_go/core/widgets/adaptive_bottom_navigation_bar.dart';
 import 'package:komodo_go/core/widgets/adaptive_navigation_rail.dart';
+import 'package:komodo_go/core/widgets/detail/detail_action_bar.dart';
 import 'package:komodo_go/core/widgets/layout/list_detail_layout.dart';
+import 'package:komodo_go/core/widgets/tag_color_scope.dart';
 import 'package:komodo_go/features/actions/presentation/views/actions_list_view.dart';
 import 'package:komodo_go/features/admin/presentation/views/core_maintenance_view.dart';
 import 'package:komodo_go/features/admin/presentation/views/onboarding_keys_view.dart';
@@ -57,6 +59,7 @@ import 'package:komodo_go/features/settings/presentation/views/credits_view.dart
 import 'package:komodo_go/features/swarms/presentation/views/swarm_detail_view.dart';
 import 'package:komodo_go/features/swarms/presentation/views/swarms_list_view.dart';
 import 'package:komodo_go/features/syncs/presentation/views/syncs_list_view.dart';
+import 'package:komodo_go/features/tags/presentation/providers/tags_provider.dart';
 import 'package:komodo_go/features/tags/presentation/views/tags_view.dart';
 import 'package:komodo_go/features/terminals/data/models/terminal_models.dart';
 import 'package:komodo_go/features/terminals/presentation/views/terminal_session_view.dart';
@@ -70,6 +73,12 @@ part 'app_router.g.dart';
 
 Page<void> _noTransitionTabPage(Widget child) =>
     NoTransitionPage<void>(child: child);
+
+/// Splash, login and shell replace each other without a transition. The shell
+/// holds the branch navigators under global keys, so an old shell that is still
+/// animating out while the new one is built breaks the widget tree.
+Page<void> _rootPage(GoRouterState state, Widget child) =>
+    NoTransitionPage<void>(key: state.pageKey, child: child);
 
 Page<void> _appStackPage(
   GoRouterState state,
@@ -261,10 +270,11 @@ String? authRedirect({
   final isOnSplash = matchedLocation == AppRoutes.splash;
   final isOnLogin = matchedLocation == AppRoutes.login;
 
-  // Gate on the splash screen only while no auth state exists yet (initial
-  // restore, explicit login/logout). During refreshes — e.g. a connection was
-  // renamed — the previous value is retained and navigation stays untouched.
-  if (authState.isLoading && !authState.hasValue) {
+  // Gate on the splash screen while no auth state exists yet (initial restore)
+  // and while switching connections. During refreshes the previous value is
+  // retained and navigation stays untouched.
+  final isConnecting = authState.value?.isLoading ?? authState.isLoading;
+  if (isConnecting) {
     return isOnSplash ? null : AppRoutes.splash;
   }
 
@@ -306,21 +316,25 @@ GoRouter appRouter(Ref ref) {
       // Startup splash while auth state is being restored/validated
       GoRoute(
         path: AppRoutes.splash,
-        builder: (context, state) =>
-            const VerticalBarSafeArea(child: AuthLoadingView()),
+        pageBuilder: (context, state) => _rootPage(
+          state,
+          const VerticalBarSafeArea(child: AuthLoadingView()),
+        ),
       ),
 
       // Login
       GoRoute(
         path: AppRoutes.login,
-        builder: (context, state) =>
-            const VerticalBarSafeArea(child: LoginView()),
+        pageBuilder: (context, state) => _rootPage(
+          state,
+          const VerticalBarSafeArea(child: LoginView()),
+        ),
       ),
 
       // Bottom navigation with stateful branch navigators.
       StatefulShellRoute.indexedStack(
-        builder: (context, state, navigationShell) =>
-            MainShell(navigationShell: navigationShell),
+        pageBuilder: (context, state, navigationShell) =>
+            _rootPage(state, MainShell(navigationShell: navigationShell)),
         branches: [
           StatefulShellBranch(
             observers: [appShellBranchObservers[0]],
@@ -739,6 +753,45 @@ class _NotificationsPlaceholder extends ConsumerWidget {
   }
 }
 
+/// Whether [location] is a detail or terminal screen that uses the bottom of
+/// a compact window for its own actions instead of the app navigation.
+bool hidesBottomNavigation(String location) {
+  final segments = Uri.parse(location).pathSegments;
+  return switch (segments) {
+    ['resources', _, 'new', ...] => false,
+    ['resources', _, _, ...] => true,
+    ['containers', _, _, ...] => true,
+    _ => false,
+  };
+}
+
+/// Keeps messages clear of a detail screen's own [DetailActionBar]: the shell's
+/// Scaffold shows them and doesn't know about that bar.
+class _MessagesAboveActionBar extends StatelessWidget {
+  const _MessagesAboveActionBar({required this.enabled, required this.child});
+
+  final bool enabled;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Theme(
+      data: theme.copyWith(
+        snackBarTheme: theme.snackBarTheme.copyWith(
+          insetPadding: EdgeInsets.fromLTRB(
+            15,
+            5,
+            15,
+            10 + (enabled ? DetailActionBar.height : 0),
+          ),
+        ),
+      ),
+      child: child,
+    );
+  }
+}
+
 /// Main shell: bottom navigation on compact windows, a left navigation rail
 /// on wider ones.
 ///
@@ -785,7 +838,7 @@ class _MainShellState extends ConsumerState<MainShell> {
         key: ValueKey('bottom_nav_home'),
         icon: Icon(AppIcons.home),
         activeIcon: Icon(AppIcons.home),
-        label: 'Home',
+        label: 'Dashboard',
       ),
       const AdaptiveNavigationItem(
         key: ValueKey('bottom_nav_resources'),
@@ -814,9 +867,38 @@ class _MainShellState extends ConsumerState<MainShell> {
       ),
     ];
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final width = constraints.maxWidth;
+    return TagColorScope(
+      colors: ref.watch(tagColorsProvider),
+      child: ListenableBuilder(
+        listenable: GoRouter.of(context).routerDelegate,
+        builder: (context, _) => LayoutBuilder(
+          builder: (context, constraints) => _buildLayout(
+            context,
+            constraints.maxWidth,
+            items: items,
+            // Detail screens have their own action bar at the bottom, so the
+            // navigation steps back until the user returns to a list.
+            onDetail: hidesBottomNavigation(
+              GoRouter.of(
+                context,
+              ).routerDelegate.currentConfiguration.last.matchedLocation,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildLayout(
+    BuildContext context,
+    double width, {
+    required List<AdaptiveNavigationItem> items,
+    required bool onDetail,
+  }) {
+    final showBottomBar = !onDetail;
+    final currentIndex = _shell.currentIndex;
+    return Builder(
+      builder: (context) {
         // The system may reserve a vertical bar strip (foldable iPhone inner
         // display). The app root leaves that inset to us: with a rail it is
         // the rail's home, otherwise it is padded here.
@@ -851,6 +933,7 @@ class _MainShellState extends ConsumerState<MainShell> {
         final content = MediaQuery(
           data: media
               .removePadding(
+                removeBottom: !useRail && showBottomBar,
                 removeLeft: railInStrip && !stripOnRight,
                 removeRight: railInStrip && stripOnRight,
               )
@@ -873,27 +956,30 @@ class _MainShellState extends ConsumerState<MainShell> {
           bottom: false,
           left: strip.left && !railInStrip,
           right: strip.right && !railInStrip,
-          child: Scaffold(
-            primary: false,
-            body: useRail
-                ? Row(
-                    children: [
-                      if (!railInStrip) rail(),
-                      if (railInStrip && !stripOnRight)
-                        rail(stripWidth: stripInset),
-                      Expanded(child: content),
-                      if (railInStrip && stripOnRight)
-                        rail(stripWidth: stripInset),
-                    ],
-                  )
-                : content,
-            bottomNavigationBar: useRail
-                ? null
-                : AdaptiveBottomNavigationBar(
-                    selectedIndex: currentIndex,
-                    onTap: _onItemTapped,
-                    items: items,
-                  ),
+          child: _MessagesAboveActionBar(
+            enabled: onDetail,
+            child: Scaffold(
+              primary: false,
+              body: useRail
+                  ? Row(
+                      children: [
+                        if (!railInStrip) rail(),
+                        if (railInStrip && !stripOnRight)
+                          rail(stripWidth: stripInset),
+                        Expanded(child: content),
+                        if (railInStrip && stripOnRight)
+                          rail(stripWidth: stripInset),
+                      ],
+                    )
+                  : content,
+              bottomNavigationBar: useRail || !showBottomBar
+                  ? null
+                  : AdaptiveBottomNavigationBar(
+                      selectedIndex: currentIndex,
+                      onTap: _onItemTapped,
+                      items: items,
+                    ),
+            ),
           ),
         );
       },

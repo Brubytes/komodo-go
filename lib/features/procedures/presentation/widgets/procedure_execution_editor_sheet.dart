@@ -1,8 +1,10 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:gap/gap.dart';
 import 'package:komodo_go/core/theme/app_tokens.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
+import 'package:komodo_go/core/widgets/inputs/literal_text_form_field.dart';
 import 'package:komodo_go/core/widgets/menus/komodo_select_menu_field.dart';
 import 'package:komodo_go/core/widgets/sheets/editor_sheet_scaffold.dart';
 import 'package:komodo_go/features/procedures/data/models/procedure.dart';
@@ -54,6 +56,7 @@ class _ProcedureExecutionEditorSheetState
 
   var _extraExpanded = false;
   String? _error;
+  late final List<Object> _initialValues;
 
   @override
   void initState() {
@@ -109,7 +112,29 @@ class _ProcedureExecutionEditorSheetState
           ? ''
           : const JsonEncoder.withIndent('  ').convert(extra),
     );
+
+    _initialValues = _values;
+    for (final c in _controllers) {
+      c.addListener(_onEdited);
+    }
   }
+
+  List<TextEditingController> get _controllers => [
+    _customTypeController,
+    _targetController,
+    _durationMsController,
+    _extraParamsController,
+  ];
+
+  List<Object> get _values => [
+    _enabled,
+    _category,
+    _executionType,
+    _isCustomType,
+    for (final c in _controllers) c.text,
+  ];
+
+  void _onEdited() => setState(() {});
 
   @override
   void dispose() {
@@ -195,6 +220,7 @@ class _ProcedureExecutionEditorSheetState
     return EditorSheetScaffold(
       title: widget.initial == null ? 'Add execution' : 'Edit execution',
       saveLabel: widget.initial == null ? 'Add' : 'Apply',
+      dirty: !listEquals(_values, _initialValues),
       onSave: _save,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -247,15 +273,13 @@ class _ProcedureExecutionEditorSheetState
           ),
           const Gap(AppSpacing.md),
           if (_isCustomType)
-            TextField(
+            LiteralTextFormField(
               key: const ValueKey('execution_custom_type_field'),
               controller: _customTypeController,
-              autocorrect: false,
-              enableSuggestions: false,
               decoration: const InputDecoration(
                 labelText: 'Execution type',
                 hintText: 'e.g. DeployStack, RunAction, Sleep',
-                prefixIcon: Icon(AppIcons.bolt),
+                prefixIcon: Icon(AppIcons.config),
               ),
             )
           else ...[
@@ -287,7 +311,7 @@ class _ProcedureExecutionEditorSheetState
               value: _executionType,
               decoration: const InputDecoration(
                 labelText: 'Execution',
-                prefixIcon: Icon(AppIcons.bolt),
+                prefixIcon: Icon(AppIcons.config),
               ),
               items: [
                 for (final item in _specsInCategory)
@@ -335,11 +359,9 @@ class _ProcedureExecutionEditorSheetState
               ),
               const Gap(AppSpacing.sm),
             ],
-            TextField(
+            LiteralTextFormField(
               key: const ValueKey('execution_target_field'),
               controller: _targetController,
-              autocorrect: false,
-              enableSuggestions: false,
               decoration: InputDecoration(
                 labelText: '${targetKind!.singularLabel} ID or name',
                 hintText: 'Resource ID or exact name',
@@ -349,7 +371,7 @@ class _ProcedureExecutionEditorSheetState
           ],
           if (spec?.isSleep ?? false) ...[
             const Gap(AppSpacing.md),
-            TextField(
+            LiteralTextFormField(
               key: const ValueKey('execution_duration_ms_field'),
               controller: _durationMsController,
               keyboardType: TextInputType.number,
@@ -381,11 +403,9 @@ class _ProcedureExecutionEditorSheetState
                 ),
                 children: [
                   const Gap(AppSpacing.xs),
-                  TextField(
+                  LiteralTextFormField(
                     key: const ValueKey('execution_extra_params_field'),
                     controller: _extraParamsController,
-                    autocorrect: false,
-                    enableSuggestions: false,
                     minLines: 3,
                     maxLines: 8,
                     style: const TextStyle(

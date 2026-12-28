@@ -1,6 +1,6 @@
-import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:komodo_go/main.dart' as app;
+import 'package:material_ui/material_ui.dart';
 import 'package:patrol/patrol.dart';
 
 import '../support/app_steps.dart';
@@ -52,7 +52,7 @@ void registerTagsCrudTests() {
         await $(find.byKey(const ValueKey('tag_tile_menu_tag-2'))).tap();
         await $(find.byKey(const ValueKey('tag_tile_delete_tag-2'))).tap();
 
-        await $(find.byKey(const ValueKey('tag_delete_confirm_tag-2'))).tap();
+        await $(find.widgetWithText(FilledButton, 'Delete')).tap();
         await $.pumpAndSettle();
 
         expect(find.text('Patrol Tag'), findsNothing);

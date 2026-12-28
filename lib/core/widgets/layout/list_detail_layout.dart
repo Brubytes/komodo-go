@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:go_router/go_router.dart';
 import 'package:komodo_go/core/theme/app_tokens.dart';
 import 'package:komodo_go/core/widgets/empty_state_view.dart';
+import 'package:komodo_go/core/widgets/surfaces/row_group.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Local width from which [ListDetailLayout] shows list and detail side by
@@ -230,7 +231,9 @@ class SelectionHighlight extends StatelessWidget {
   Widget build(BuildContext context) {
     if (!selected) return child;
     final scheme = Theme.of(context).colorScheme;
-    final radius = BorderRadius.circular(AppTokens.radiusLg);
+    final radius =
+        RowGroupItem.radiusOf(context) ??
+        BorderRadius.circular(AppTokens.radiusLg);
     return DecoratedBox(
       position: DecorationPosition.foreground,
       decoration: BoxDecoration(

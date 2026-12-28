@@ -21,6 +21,35 @@ Future<T?> showEditorSheet<T>(
   );
 }
 
+/// Saves from inside an editor sheet, so a failed request keeps the input.
+///
+/// The submit callback returns null on success, which closes the sheet with
+/// the result, or the error to show in it.
+mixin EditorSheetSubmitMixin<W extends StatefulWidget> on State<W> {
+  bool submitting = false;
+  String? submitError;
+
+  Future<void> submit<T>(T result, EditorSheetSubmit<T> onSubmit) async {
+    if (submitting) return;
+    setState(() {
+      submitting = true;
+      submitError = null;
+    });
+    final error = await onSubmit(result);
+    if (!mounted) return;
+    if (error == null) {
+      Navigator.of(context).pop(result);
+      return;
+    }
+    setState(() {
+      submitting = false;
+      submitError = error;
+    });
+  }
+}
+
+typedef EditorSheetSubmit<T> = Future<String?> Function(T result);
+
 /// Shared layout for modal bottom-sheet editors.
 ///
 /// Title row with Cancel (left) and Save (right), a scrollable body that
@@ -35,6 +64,7 @@ class EditorSheetScaffold extends StatelessWidget {
     this.canSave = true,
     this.saving = false,
     this.dirty = false,
+    this.error,
     this.onCancel,
   });
 
@@ -51,6 +81,9 @@ class EditorSheetScaffold extends StatelessWidget {
 
   /// When true, cancelling or dismissing asks to discard first.
   final bool dirty;
+
+  /// Shown above the body, e.g. why saving failed.
+  final String? error;
 
   /// Overrides the default cancel behaviour (pop the sheet).
   final VoidCallback? onCancel;
@@ -80,9 +113,9 @@ class EditorSheetScaffold extends StatelessWidget {
     final enabled = canSave && !saving && onSave != null;
 
     return PopScope<Object?>(
-      canPop: !dirty,
+      canPop: !dirty && !saving,
       onPopInvokedWithResult: (didPop, result) async {
-        if (didPop) return;
+        if (didPop || saving) return;
         final navigator = Navigator.of(context);
         final ok = await confirmDestructive(
           context,
@@ -137,6 +170,25 @@ class EditorSheetScaffold extends StatelessWidget {
                   ],
                 ),
               ),
+              if (error case final message?)
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.lg,
+                    vertical: AppSpacing.xs,
+                  ),
+                  child: Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      message,
+                      key: const ValueKey('editor_sheet_error'),
+                      maxLines: 4,
+                      overflow: TextOverflow.ellipsis,
+                      style: textTheme.bodyMedium?.copyWith(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
+                  ),
+                ),
               Flexible(
                 child: SingleChildScrollView(
                   keyboardDismissBehavior:

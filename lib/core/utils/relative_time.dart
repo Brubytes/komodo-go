@@ -21,3 +21,10 @@ String formatTimeUntil(int unix, {DateTime? now}) {
   if (diff.inMinutes > 0) return 'in ${diff.inMinutes}m';
   return diff.isNegative ? 'overdue' : 'in <1m';
 }
+
+/// `yyyy-MM-dd HH:mm:ss` in local time.
+String formatDateTime(DateTime dateTime) => dateTime
+    .toLocal()
+    .toIso8601String()
+    .substring(0, 19)
+    .replaceFirst('T', ' ');

@@ -1,5 +1,6 @@
 import 'package:komodo_go/core/error/failures.dart';
 import 'package:komodo_go/core/error/provider_error.dart';
+import 'package:komodo_go/core/network/refresh_in_place.dart';
 import 'package:komodo_go/features/notifications/data/models/alert.dart';
 import 'package:komodo_go/features/notifications/data/repositories/notifications_repository.dart';
 import 'package:komodo_go/features/notifications/presentation/providers/notification_filters_provider.dart';
@@ -13,23 +14,73 @@ class AlertsState {
     required this.items,
     required this.nextPage,
     this.isLoadingMore = false,
+    this.loadMoreFailure,
+    this.loadedPages = 1,
   });
 
   final List<Alert> items;
   final int? nextPage;
   final bool isLoadingMore;
 
+  /// Why the last attempt to load the next page failed.
+  final Failure? loadMoreFailure;
+
+  /// Number of pages merged into [items] (1 after the first page).
+  final int loadedPages;
+
+  /// Clears [loadMoreFailure] unless a new one is given.
   AlertsState copyWith({
     List<Alert>? items,
     int? nextPage,
     bool? isLoadingMore,
+    Failure? loadMoreFailure,
   }) {
     return AlertsState(
       items: items ?? this.items,
       nextPage: nextPage ?? this.nextPage,
       isLoadingMore: isLoadingMore ?? this.isLoadingMore,
+      loadMoreFailure: loadMoreFailure,
+      loadedPages: loadedPages,
     );
   }
+}
+
+/// Merges a fresh first page into [current] for a quiet refresh. Loaded older
+/// pages stay; alerts that left the first page (resolved meanwhile) go.
+AlertsState _mergeFirstPage(
+  AlertsState current,
+  AlertsPage page,
+  List<Alert> Function(List<Alert>) filter,
+) {
+  if (current.loadedPages == 1 || page.alerts.isEmpty) {
+    return AlertsState(items: filter(page.alerts), nextPage: page.nextPage);
+  }
+  final oldest = page.alerts.last.ts;
+  return AlertsState(
+    items: filter(
+      appendDedupedById(
+        page.alerts,
+        current.items.where((a) => a.ts <= oldest).toList(),
+        (a) => a.id,
+      ),
+    ),
+    nextPage: page.nextPage == null ? null : current.nextPage,
+    loadedPages: page.nextPage == null ? 1 : current.loadedPages,
+  );
+}
+
+bool _sameAlerts(AlertsState a, AlertsState b) {
+  if (a.nextPage != b.nextPage || a.items.length != b.items.length) {
+    return false;
+  }
+  for (var i = 0; i < a.items.length; i++) {
+    final x = a.items[i];
+    final y = b.items[i];
+    if (x.id != y.id || x.resolved != y.resolved || x.level != y.level) {
+      return false;
+    }
+  }
+  return true;
 }
 
 @riverpod
@@ -51,6 +102,34 @@ class Alerts extends _$Alerts {
     return AlertsState(
       items: _open.apply(page.alerts),
       nextPage: page.nextPage,
+    );
+  }
+
+  /// Checks for changes in place: no loading state, no rebuild when nothing
+  /// changed, and errors keep the shown data.
+  Future<void> pollRefresh() async {
+    final current = state.value;
+    final repository = ref.read(notificationsRepositoryProvider);
+    if (repository == null || state.isLoading) return;
+    if (current == null) return refresh();
+    if (current.isLoadingMore) return;
+    await refreshInPlace<AlertsState>(
+      current: current,
+      fetch: () async => _mergeFirstPage(
+        current,
+        unwrapOrThrow(
+          await repository.listAlerts(page: 0, query: _open.toApiQuery()),
+        ),
+        _open.apply,
+      ),
+      apply: (value) {
+        // A refresh or load-more that raced with this fetch owns the state.
+        if (state.isLoading || !identical(state.value, current)) return;
+        state = AsyncData(value);
+      },
+      // A success also has to clear an earlier refresh error.
+      equals: (a, b) => !state.hasError && _sameAlerts(a, b),
+      isMounted: () => ref.mounted,
     );
   }
 
@@ -81,8 +160,8 @@ class Alerts extends _$Alerts {
     );
     if (!ref.mounted) return;
     state = result.fold(
-      (_) {
-        return AsyncValue.data(current.copyWith(isLoadingMore: false));
+      (failure) {
+        return AsyncValue.data(current.copyWith(loadMoreFailure: failure));
       },
       (page) {
         return AsyncValue.data(
@@ -95,6 +174,7 @@ class Alerts extends _$Alerts {
               ),
             ),
             nextPage: page.nextPage,
+            loadedPages: current.loadedPages + 1,
           ),
         );
       },
@@ -124,6 +204,34 @@ class FilteredAlerts extends _$FilteredAlerts {
     );
   }
 
+  /// Checks for changes in place: no loading state, no rebuild when nothing
+  /// changed, and errors keep the shown data.
+  Future<void> pollRefresh() async {
+    final current = state.value;
+    final repository = ref.read(notificationsRepositoryProvider);
+    if (repository == null || state.isLoading) return;
+    if (current == null) return refresh();
+    if (current.isLoadingMore) return;
+    await refreshInPlace<AlertsState>(
+      current: current,
+      fetch: () async => _mergeFirstPage(
+        current,
+        unwrapOrThrow(
+          await repository.listAlerts(page: 0, query: filters.toApiQuery()),
+        ),
+        filters.apply,
+      ),
+      apply: (value) {
+        // A refresh or load-more that raced with this fetch owns the state.
+        if (state.isLoading || !identical(state.value, current)) return;
+        state = AsyncData(value);
+      },
+      // A success also has to clear an earlier refresh error.
+      equals: (a, b) => !state.hasError && _sameAlerts(a, b),
+      isMounted: () => ref.mounted,
+    );
+  }
+
   Future<void> refresh() async {
     ref.invalidateSelf();
     try {
@@ -151,13 +259,14 @@ class FilteredAlerts extends _$FilteredAlerts {
     );
     if (!ref.mounted) return;
     state = result.fold(
-      (_) => AsyncValue.data(current.copyWith(isLoadingMore: false)),
+      (failure) => AsyncValue.data(current.copyWith(loadMoreFailure: failure)),
       (page) => AsyncValue.data(
         AlertsState(
           items: filters.apply(
             appendDedupedById(current.items, page.alerts, (a) => a.id),
           ),
           nextPage: page.nextPage,
+          loadedPages: current.loadedPages + 1,
         ),
       ),
     );

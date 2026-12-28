@@ -19,10 +19,11 @@ class AppCardSurface extends StatelessWidget {
     super.key,
     this.padding = const EdgeInsets.all(16),
     this.radius = AppTokens.radiusLg,
-    this.showBorder = false,
-    this.enableShadow = true,
+    this.showBorder = true,
+    this.enableShadow = false,
     this.enableGradientInDark = false,
     this.tintColor,
+    this.borderColor,
     this.onTap,
   });
 
@@ -38,6 +39,9 @@ class AppCardSurface extends StatelessWidget {
   final bool enableGradientInDark;
   final Color? tintColor;
 
+  /// Overrides the hairline border color.
+  final Color? borderColor;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -47,9 +51,7 @@ class AppCardSurface extends StatelessWidget {
     final color = theme.cardTheme.color ?? scheme.surface;
     final tint = tintColor ?? scheme.primary;
 
-    final borderColor = scheme.outlineVariant.withValues(
-      alpha: isDark ? 0.35 : 0.55,
-    );
+    final borderColor = this.borderColor ?? scheme.outlineVariant;
 
     // Large blurred shadows are expensive to paint and nearly invisible on
     // dark surfaces, so they are only drawn in light mode.

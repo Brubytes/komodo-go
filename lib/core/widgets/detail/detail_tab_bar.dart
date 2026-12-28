@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:komodo_go/core/ui/app_motion.dart';
 import 'package:material_ui/material_ui.dart';
@@ -7,18 +8,18 @@ PreferredSizeWidget buildDetailTabBar({
   required BuildContext context,
   required TabController controller,
   required List<Widget> tabs,
-  EdgeInsetsGeometry labelPadding = const EdgeInsets.symmetric(horizontal: 8),
+  EdgeInsetsGeometry labelPadding = const EdgeInsets.symmetric(horizontal: 12),
   ScrollController? outerScrollController,
   GlobalKey<NestedScrollViewState>? nestedScrollKey,
   double outerScrollTopInset = 12,
   ValueChanged<int>? onTap,
   double bottomGap = 0,
+  Color? indicatorColor,
 }) {
   final scheme = Theme.of(context).colorScheme;
-  final labelStyle = Theme.of(context).textTheme.labelSmall?.copyWith(
-    fontSize: 12,
+  final labelStyle = Theme.of(context).textTheme.labelLarge?.copyWith(
+    fontSize: 15,
     fontWeight: FontWeight.w600,
-    height: 1.1,
   );
 
   // TabBar calls `controller.animateTo` before `onTap`, and re-selecting the
@@ -44,11 +45,17 @@ PreferredSizeWidget buildDetailTabBar({
     };
   }
 
-  const iconSize = 20.0;
-  const tabHeight = 56.0;
+  const iconSize = 18.0;
+  // Grows with the text size, so labels are never clipped.
+  final tabHeight = math.max<double>(
+    44,
+    MediaQuery.textScalerOf(context).scale(15) * 1.5,
+  );
+  // TabBar adds its indicator weight (2) to the height of the tabs.
+  final barHeight = tabHeight + 2;
 
-  // Icon stacked above the label; labels scale down instead of clipping so
-  // every tab keeps an equal-width slot.
+  // Icon next to the label as in the web UI. The bar scrolls when the tabs
+  // don't fit, so labels are never cut off.
   final compactTabs = [
     for (final tab in tabs)
       if (tab is Tab &&
@@ -57,9 +64,8 @@ PreferredSizeWidget buildDetailTabBar({
         Tab(
           key: tab.key,
           height: tabHeight,
-          child: Column(
+          child: Row(
             mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
             children: [
               if (tab.icon != null)
                 IconTheme.merge(
@@ -67,12 +73,8 @@ PreferredSizeWidget buildDetailTabBar({
                   child: tab.icon!,
                 ),
               if (tab.icon != null && tab.text != null)
-                const SizedBox(height: 4),
-              if (tab.text != null)
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(tab.text!, maxLines: 1, softWrap: false),
-                ),
+                const SizedBox(width: 7),
+              if (tab.text != null) Text(tab.text!, maxLines: 1),
             ],
           ),
         )
@@ -81,23 +83,30 @@ PreferredSizeWidget buildDetailTabBar({
   ];
 
   final tabBar = PreferredSize(
-    preferredSize: const Size.fromHeight(tabHeight + 2),
+    preferredSize: Size.fromHeight(barHeight),
     child: Listener(
       onPointerDown: (_) => indexAtPointerDown = controller.index,
       child: TabBar(
         controller: controller,
         tabs: compactTabs,
         onTap: resolvedOnTap,
+        isScrollable: true,
+        tabAlignment: TabAlignment.start,
+        padding: const EdgeInsets.symmetric(horizontal: 4),
         labelStyle: labelStyle,
-        unselectedLabelStyle: labelStyle,
-        labelColor: scheme.primary,
+        unselectedLabelStyle: labelStyle?.copyWith(
+          fontWeight: FontWeight.w500,
+        ),
+        labelColor: scheme.onSurface,
         unselectedLabelColor: scheme.onSurfaceVariant,
         indicator: UnderlineTabIndicator(
-          borderSide: BorderSide(width: 3, color: scheme.primary),
-          insets: const EdgeInsets.symmetric(horizontal: 14),
+          borderSide: BorderSide(
+            width: 3,
+            color: indicatorColor ?? scheme.primary,
+          ),
         ),
         indicatorSize: TabBarIndicatorSize.tab,
-        dividerColor: scheme.outlineVariant,
+        dividerHeight: 0,
         labelPadding: labelPadding,
       ),
     ),

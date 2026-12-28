@@ -6,6 +6,7 @@ import 'package:komodo_go/core/ui/app_icons.dart';
 import 'package:komodo_go/core/ui/app_snack_bar.dart';
 import 'package:komodo_go/core/widgets/detail/detail_widgets.dart';
 import 'package:komodo_go/core/widgets/menus/komodo_select_menu_field.dart';
+import 'package:komodo_go/core/widgets/segmented/app_segmented_control.dart';
 import 'package:komodo_go/features/providers/data/models/docker_registry_account.dart';
 import 'package:komodo_go/features/repos/data/models/repo.dart';
 import 'package:komodo_go/features/servers/data/models/server.dart';
@@ -16,11 +17,17 @@ import 'package:syntax_highlight/syntax_highlight.dart';
 /// Source mode controlling where a stack's compose files live.
 enum StackSourceMode { uiDefined, filesOnHost, gitRepo }
 
+/// Registry login of a stack, the way Core identifies it.
+typedef _Registry = ({String domain, String username});
+
+const _Registry _noRegistry = (domain: '', username: '');
+
 class StackConfigEditorContent extends StatefulWidget {
   const StackConfigEditorContent({
     required this.stackIdOrName,
     required this.initialConfig,
     this.webhookBaseUrl = '',
+    this.gitProvider = '',
     this.servers = const [],
     this.repos = const [],
     this.registryAccounts = const [],
@@ -32,6 +39,9 @@ class StackConfigEditorContent extends StatefulWidget {
   final String stackIdOrName;
   final StackConfig initialConfig;
   final String webhookBaseUrl;
+
+  /// Git host of the stack's repo; selects the webhook listener.
+  final String gitProvider;
   final List<Server> servers;
   final List<RepoListItem> repos;
   final List<DockerRegistryAccount> registryAccounts;
@@ -65,6 +75,7 @@ class StackConfigEditorContentState extends State<StackConfigEditorContent> {
   late final TextEditingController _webhookDeployUrlDisplay;
 
   late final TextEditingController _registryAccount;
+  late String _registryProvider;
 
   final List<TextEditingController> _linkControllers = [];
   final List<TextEditingController> _additionalEnvFileControllers = [];
@@ -132,6 +143,7 @@ class StackConfigEditorContentState extends State<StackConfigEditorContent> {
     _webhookSecret = TextEditingController(text: _initial.webhookSecret);
 
     _registryAccount = TextEditingController(text: _initial.registryAccount);
+    _registryProvider = _initial.registryProvider;
 
     _setRowControllers(_linkControllers, _initial.links);
     _setRowControllers(
@@ -208,6 +220,7 @@ class StackConfigEditorContentState extends State<StackConfigEditorContent> {
     super.didUpdateWidget(oldWidget);
 
     if (widget.webhookBaseUrl != oldWidget.webhookBaseUrl ||
+        widget.gitProvider != oldWidget.gitProvider ||
         widget.stackIdOrName != oldWidget.stackIdOrName) {
       _webhookDeployUrlDisplay.text = _computeDeployWebhookUrl(
         baseUrl: widget.webhookBaseUrl,
@@ -282,7 +295,11 @@ class StackConfigEditorContentState extends State<StackConfigEditorContent> {
     if (trimmed.isEmpty) return '';
     final normalized = trimmed.replaceAll(RegExp(r'/+$'), '');
     final stack = Uri.encodeComponent(widget.stackIdOrName);
-    return '$normalized/stack/$stack/deploy';
+    // Same default as the web UI: GitHub format unless the host is a GitLab.
+    final listener = widget.gitProvider.toLowerCase().contains('gitlab')
+        ? 'gitlab'
+        : 'github';
+    return '$normalized/listener/$listener/stack/$stack/deploy';
   }
 
   Future<void> _copyToClipboard(String value) async {
@@ -428,6 +445,7 @@ class StackConfigEditorContentState extends State<StackConfigEditorContent> {
       _runDirectory.text = config.runDirectory;
       _envFilePath.text = config.envFilePath;
       _registryAccount.text = config.registryAccount;
+      _registryProvider = config.registryProvider;
       _preDeployPath.text = config.preDeploy.path;
       _preDeployCommand.text = config.preDeploy.command;
       _postDeployPath.text = config.postDeploy.path;
@@ -552,12 +570,20 @@ class StackConfigEditorContentState extends State<StackConfigEditorContent> {
     final isFilesOnHost = _sourceMode == StackSourceMode.filesOnHost;
     setIfChanged('files_on_host', isFilesOnHost, _initial.filesOnHost);
 
-    final effectiveRepo = _sourceMode == StackSourceMode.gitRepo
+    // The web UI keeps the repo when a stack is switched to files on host, so
+    // only drop it here when the source was changed in this editor.
+    final isGitRepo = _sourceMode == StackSourceMode.gitRepo;
+    final sourceChanged = _sourceMode != _sourceModeFor(_initial);
+    final effectiveRepo = isGitRepo
         ? _repo.text.trim()
-        : '';
-    final effectiveLinkedRepo = _sourceMode == StackSourceMode.gitRepo
+        : sourceChanged
+        ? ''
+        : _initial.repo;
+    final effectiveLinkedRepo = isGitRepo
         ? _linkedRepo.text.trim()
-        : '';
+        : sourceChanged
+        ? ''
+        : _initial.linkedRepo;
     setIfChanged('repo', effectiveRepo, _initial.repo);
     setIfChanged('branch', _branch.text.trim(), _initial.branch);
     setIfChanged('commit', _commit.text.trim(), _initial.commit);
@@ -579,20 +605,12 @@ class StackConfigEditorContentState extends State<StackConfigEditorContent> {
       _initial.envFilePath,
     );
 
-    String registryProviderForAccount(String accountId) {
-      for (final a in widget.registryAccounts) {
-        if (a.id == accountId) return a.domain;
-      }
-      return '';
-    }
-
-    final currentRegistryAccount = _registryAccount.text.trim();
-    final initialRegistryAccount = _initial.registryAccount.trim();
-    if (currentRegistryAccount != initialRegistryAccount) {
-      params['registry_account'] = currentRegistryAccount;
-      params['registry_provider'] = currentRegistryAccount.isEmpty
-          ? ''
-          : registryProviderForAccount(currentRegistryAccount);
+    // Core looks registry tokens up by domain + username, not by account id.
+    final registry = _registry;
+    if (registry !=
+        _registryOf(_initial.registryProvider, _initial.registryAccount)) {
+      params['registry_provider'] = registry.domain;
+      params['registry_account'] = registry.username;
     }
 
     setIfChanged('auto_pull', _autoPull, _initial.autoPull);
@@ -689,6 +707,14 @@ class StackConfigEditorContentState extends State<StackConfigEditorContent> {
     if (env != _initial.environment) params['environment'] = env;
 
     return params;
+  }
+
+  _Registry get _registry =>
+      _registryOf(_registryProvider, _registryAccount.text);
+
+  static _Registry _registryOf(String domain, String username) {
+    final name = username.trim();
+    return name.isEmpty ? _noRegistry : (domain: domain.trim(), username: name);
   }
 
   bool _listEquals(List<String> a, List<String> b) {
@@ -809,10 +835,11 @@ class StackConfigEditorContentState extends State<StackConfigEditorContent> {
 
     final serverIdInList = sortedServers.any((s) => s.id == _serverId.text);
     final linkedRepoInList = sortedRepos.any((r) => r.id == _linkedRepo.text);
+    final registry = _registry;
     final registryInList =
-        _registryAccount.text.isEmpty ||
+        registry == _noRegistry ||
         sortedRegistries.any(
-          (r) => r.id == _registryAccount.text,
+          (r) => _registryOf(r.domain, r.username) == registry,
         );
 
     final isUiDefined = _sourceMode == StackSourceMode.uiDefined;
@@ -898,31 +925,28 @@ class StackConfigEditorContentState extends State<StackConfigEditorContent> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              SizedBox(
-                width: double.infinity,
-                child: SegmentedButton<StackSourceMode>(
-                  key: const ValueKey('stack_source_mode_selector'),
-                  segments: const [
-                    ButtonSegment(
-                      value: StackSourceMode.uiDefined,
-                      label: Text('UI Defined'),
-                    ),
-                    ButtonSegment(
-                      value: StackSourceMode.filesOnHost,
-                      label: Text('Files on Host'),
-                    ),
-                    ButtonSegment(
-                      value: StackSourceMode.gitRepo,
-                      label: Text('Git Repo'),
-                    ),
-                  ],
-                  selected: {_sourceMode},
-                  showSelectedIcon: false,
-                  onSelectionChanged: (selection) {
-                    setState(() => _sourceMode = selection.first);
-                    _notifyDirtyIfChanged();
-                  },
-                ),
+              AppSegmentedControl<StackSourceMode>(
+                key: const ValueKey('stack_source_mode_selector'),
+                segments: const [
+                  AppSegmentOption(
+                    value: StackSourceMode.uiDefined,
+                    label: 'UI Defined',
+                  ),
+                  AppSegmentOption(
+                    value: StackSourceMode.filesOnHost,
+                    label: 'Files on Host',
+                  ),
+                  AppSegmentOption(
+                    value: StackSourceMode.gitRepo,
+                    label: 'Git Repo',
+                  ),
+                ],
+                value: _sourceMode,
+
+                onChanged: (value) {
+                  setState(() => _sourceMode = value);
+                  _notifyDirtyIfChanged();
+                },
               ),
               const Gap(AppSpacing.xs),
               Text(
@@ -972,13 +996,16 @@ class StackConfigEditorContentState extends State<StackConfigEditorContent> {
                 if (sortedRepos.isNotEmpty)
                   KomodoSelectMenuField<String>(
                     key: ValueKey(sortedRepos.length),
-                    value: linkedRepoInList ? _linkedRepo.text : null,
+                    value: linkedRepoInList || !hasLinkedRepo
+                        ? _linkedRepo.text
+                        : null,
                     decoration: const InputDecoration(
                       labelText: 'Repo',
                       prefixIcon: Icon(AppIcons.repos),
                       helperText: 'Select an existing Repo to attach, or configure below.',
                     ),
                     items: [
+                      const KomodoSelectMenuItem(value: '', label: 'None'),
                       for (final repo in sortedRepos)
                         KomodoSelectMenuItem(
                           value: repo.id,
@@ -1598,6 +1625,9 @@ class StackConfigEditorContentState extends State<StackConfigEditorContent> {
                       'Leave empty to use the global default (if configured).',
                   prefixIcon: const Icon(AppIcons.lock),
                   suffixIcon: IconButton(
+                    tooltip: _obscureWebhookSecret
+                        ? 'Show secret'
+                        : 'Hide secret',
                     icon: Icon(
                       _obscureWebhookSecret ? AppIcons.eye : AppIcons.eyeOff,
                     ),
@@ -1790,10 +1820,10 @@ class StackConfigEditorContentState extends State<StackConfigEditorContent> {
                 ),
               ),
               const Gap(AppSpacing.sm),
-              if (sortedRegistries.isNotEmpty)
-                KomodoSelectMenuField<String>(
+              if (sortedRegistries.isNotEmpty || !registryInList)
+                KomodoSelectMenuField<_Registry>(
                   key: ValueKey(sortedRegistries.length),
-                  value: registryInList ? _registryAccount.text : null,
+                  value: registry,
                   decoration: const InputDecoration(
                     labelText: 'Registry account',
                     prefixIcon: Icon(AppIcons.package),
@@ -1801,16 +1831,30 @@ class StackConfigEditorContentState extends State<StackConfigEditorContent> {
                         'Select a Docker registry account for private images.',
                   ),
                   items: [
-                    const KomodoSelectMenuItem(value: '', label: 'None'),
+                    const KomodoSelectMenuItem(
+                      value: _noRegistry,
+                      label: 'None',
+                    ),
+                    if (!registryInList)
+                      KomodoSelectMenuItem(
+                        value: registry,
+                        label: [
+                          if (registry.domain.isNotEmpty) registry.domain,
+                          registry.username,
+                        ].join(' · '),
+                      ),
                     for (final account in sortedRegistries)
                       KomodoSelectMenuItem(
-                        value: account.id,
+                        value: _registryOf(account.domain, account.username),
                         label: '${account.domain} · ${account.username}',
                       ),
                   ],
                   onChanged: (value) {
                     if (value == null) return;
-                    setState(() => _registryAccount.text = value);
+                    setState(() {
+                      _registryProvider = value.domain;
+                      _registryAccount.text = value.username;
+                    });
                     _notifyDirtyIfChanged();
                   },
                 )
@@ -1824,7 +1868,7 @@ class StackConfigEditorContentState extends State<StackConfigEditorContent> {
                     ),
                   ),
                 ),
-              if (sortedRegistries.isNotEmpty && !registryInList)
+              if (!registryInList)
                 Padding(
                   padding: const EdgeInsets.only(top: AppSpacing.sm),
                   child: Align(

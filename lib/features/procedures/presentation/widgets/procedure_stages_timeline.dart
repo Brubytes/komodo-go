@@ -431,7 +431,7 @@ class _StageNode extends StatelessWidget {
             child: Column(
               children: [
                 CircleAvatar(
-                  radius: 14,
+                  radius: AppTokens.radiusMd,
                   backgroundColor: muted
                       ? scheme.surfaceContainerHighest
                       : scheme.primaryContainer,
@@ -456,7 +456,6 @@ class _StageNode extends StatelessWidget {
               padding: EdgeInsets.only(bottom: isLast ? 0 : AppSpacing.lg),
               child: DetailSurface(
                 padding: const EdgeInsets.all(14),
-                radius: 16,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -661,7 +660,7 @@ class _ExecutionRowState extends ConsumerState<_ExecutionRow> {
                       Icon(
                         target.kind.icon,
                         size: 14,
-                        color: target.kind.color,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
                     if (target != null) const SizedBox(width: AppSpacing.xs),
                     Expanded(

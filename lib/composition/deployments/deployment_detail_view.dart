@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:gap/gap.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:komodo_go/composition/builds/build_detail_sections.dart';
@@ -12,6 +11,7 @@ import 'package:komodo_go/core/router/app_router.dart';
 import 'package:komodo_go/core/router/polling_route_aware_state.dart';
 import 'package:komodo_go/core/router/resource_routes.dart';
 import 'package:komodo_go/core/router/shell_state_provider.dart';
+import 'package:komodo_go/core/router/shell_tab.dart';
 import 'package:komodo_go/core/theme/app_tokens.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
 import 'package:komodo_go/core/ui/app_snack_bar.dart';
@@ -21,7 +21,6 @@ import 'package:komodo_go/core/widgets/async/detail_skeletons.dart';
 import 'package:komodo_go/core/widgets/async/editor_host.dart';
 import 'package:komodo_go/core/widgets/async/refresh_helpers.dart';
 import 'package:komodo_go/core/widgets/detail/detail_widgets.dart';
-import 'package:komodo_go/core/widgets/dialogs/confirm_destructive_dialog.dart';
 import 'package:komodo_go/core/widgets/main_app_bar.dart';
 import 'package:komodo_go/features/builds/data/models/build.dart';
 import 'package:komodo_go/features/builds/presentation/providers/builds_provider.dart';
@@ -29,8 +28,10 @@ import 'package:komodo_go/features/deployments/data/models/deployment.dart';
 import 'package:komodo_go/features/deployments/data/repositories/deployment_repository.dart';
 import 'package:komodo_go/features/deployments/presentation/providers/deployments_provider.dart';
 import 'package:komodo_go/features/deployments/presentation/widgets/deployment_card.dart';
+import 'package:komodo_go/features/deployments/presentation/widgets/deployment_confirm.dart';
 import 'package:komodo_go/features/providers/presentation/providers/docker_registry_provider.dart';
 import 'package:komodo_go/features/servers/presentation/providers/servers_provider.dart';
+import 'package:komodo_go/features/servers/presentation/widgets/server_card.dart';
 import 'package:komodo_go/shared/logs/server_log_explorer.dart';
 import 'package:komodo_go/shared/resources/models/resource_kind.dart';
 import 'package:komodo_go/shared/resources/models/resource_metadata.dart';
@@ -63,7 +64,8 @@ class _DeploymentDetailViewState
   final _configEditorKey = GlobalKey<DeploymentConfigEditorContentState>();
 
   Timer? _buildRefreshTimer;
-  String _activeTabId = _tabConfig;
+  late final int _shellTab = hostShellTab(context, fallback: 1);
+  String _activeTabId = _tabLogs;
   var _autoRefreshLogs = true;
   var _configSaveInFlight = false;
   var _dirty = false;
@@ -79,7 +81,9 @@ class _DeploymentDetailViewState
   @override
   void onVisibilityChanged() {
     if (!mounted) return;
-    _syncBuildPolling(isShellTabActive: ref.read(mainShellIndexProvider) == 1);
+    _syncBuildPolling(
+      isShellTabActive: ref.read(mainShellIndexProvider) == _shellTab,
+    );
     super.onVisibilityChanged();
   }
 
@@ -128,7 +132,7 @@ class _DeploymentDetailViewState
 
   @override
   Widget build(BuildContext context) {
-    ref.listen<bool>(mainShellIndexProvider.select((i) => i == 1), (
+    ref.listen<bool>(mainShellIndexProvider.select((i) => i == _shellTab), (
       previous,
       isActive,
     ) {
@@ -142,7 +146,7 @@ class _DeploymentDetailViewState
     final registryAccountsAsync = ref.watch(dockerRegistryAccountsProvider);
     final deployment = deploymentAsync.value;
     final isShellActive = ref.watch(
-      mainShellIndexProvider.select((i) => i == 1),
+      mainShellIndexProvider.select((i) => i == _shellTab),
     );
     final logsPolling = shouldPoll(
       isActiveTab: isShellActive && _activeTabId == _tabLogs,
@@ -169,6 +173,10 @@ class _DeploymentDetailViewState
 
     final hasBuild = (deployment?.info?.buildId?.trim() ?? '').isNotEmpty;
 
+    final status = deployment == null
+        ? null
+        : deploymentAppBarStatus(deployment);
+
     return UnsavedChangesGuard(
       dirty: _dirty,
       onDiscarded: hideDirtySnackBar,
@@ -176,18 +184,42 @@ class _DeploymentDetailViewState
         appBar: MainAppBar(
           title: widget.deploymentName,
           icon: AppIcons.deployments,
-          markColor: AppTokens.resourceDeployments,
-          markUseGradient: true,
-          centerTitle: true,
-          status: deployment == null
-              ? null
-              : deploymentAppBarStatus(deployment),
+          status: status,
         ),
+        bottomNavigationBar: deployment == null
+            ? null
+            : DeploymentActionBar(
+                deployment: deployment,
+                onAction: _handleAction,
+                canCancelDeploy: ref
+                    .watch(komodoApiCapabilitiesProvider)
+                    .isAtLeastV24,
+                manageGroup: buildResourceManageGroup(
+                  context: context,
+                  ref: ref,
+                  metadata: ResourceMetadata(
+                    kind: ResourceKind.deployments,
+                    id: deployment.id,
+                    name: deployment.name,
+                    description: deployment.description ?? '',
+                    template: deployment.template,
+                    tags: deployment.tags,
+                  ),
+                  onMutated: () {
+                    ref
+                      ..invalidate(deploymentsProvider)
+                      ..invalidate(
+                        deploymentDetailProvider(deploymentId),
+                      );
+                  },
+                ),
+              ),
         body: Stack(
           children: [
             DetailTabScaffold(
               key: _tabsKey,
-              initialTabId: _tabConfig,
+              initialTabId: _tabLogs,
+              tone: status?.tone,
               onRefresh: _pull,
               onTabChanged: (id) {
                 setState(() => _activeTabId = id);
@@ -223,61 +255,33 @@ class _DeploymentDetailViewState
                             deployment.info?.serverId ??
                             '';
                         final buildId = deployment.info?.buildId?.trim() ?? '';
-                        return Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            DeploymentHeader(
-                              deployment: deployment,
-                              serverName: serverNameForId(serverId),
-                              buildName: buildNameForId(buildId),
-                              onAction: _handleAction,
-                              onServerTap: serverId.isEmpty
-                                  ? null
-                                  : () => context.push(
-                                      resourceDetailRoute(
-                                        AppRoutes.servers,
-                                        serverId,
-                                        name: serverNameForId(serverId),
-                                      ),
-                                    ),
-                              onBuildTap: buildId.isEmpty
-                                  ? null
-                                  : () => context.push(
-                                      resourceDetailRoute(
-                                        AppRoutes.builds,
-                                        buildId,
-                                        name: buildNameForId(buildId),
-                                      ),
-                                    ),
-                            ),
-                            const Gap(AppSpacing.md),
-                            DeploymentActionBar(
-                              deployment: deployment,
-                              onAction: _handleAction,
-                              canCancelDeploy: ref
-                                  .watch(komodoApiCapabilitiesProvider)
-                                  .isAtLeastV24,
-                              manageGroup: buildResourceManageGroup(
-                                context: context,
-                                ref: ref,
-                                metadata: ResourceMetadata(
-                                  kind: ResourceKind.deployments,
-                                  id: deployment.id,
-                                  name: deployment.name,
-                                  description: deployment.description ?? '',
-                                  template: deployment.template,
-                                  tags: deployment.tags,
+                        return DeploymentHeader(
+                          deployment: deployment,
+                          serverName: serverNameForId(serverId),
+                          serverTone: serverToneOf(
+                            serversListAsync.value ?? const [],
+                            serverId,
+                          ),
+                          buildName: buildNameForId(buildId),
+                          onAction: _handleAction,
+                          onServerTap: serverId.isEmpty
+                              ? null
+                              : () => context.push(
+                                  resourceDetailRoute(
+                                    AppRoutes.servers,
+                                    serverId,
+                                    name: serverNameForId(serverId),
+                                  ),
                                 ),
-                                onMutated: () {
-                                  ref
-                                    ..invalidate(deploymentsProvider)
-                                    ..invalidate(
-                                      deploymentDetailProvider(deploymentId),
-                                    );
-                                },
-                              ),
-                            ),
-                          ],
+                          onBuildTap: buildId.isEmpty
+                              ? null
+                              : () => context.push(
+                                  resourceDetailRoute(
+                                    AppRoutes.builds,
+                                    buildId,
+                                    name: buildNameForId(buildId),
+                                  ),
+                                ),
                         );
                       },
                     ),
@@ -286,58 +290,13 @@ class _DeploymentDetailViewState
               ],
               tabs: [
                 DetailTabSpec(
-                  id: _tabConfig,
-                  label: 'Config',
-                  icon: AppIcons.bolt,
-                  body: DetailTabScrollView.box(
-                    scrollKey: PageStorageKey(
-                      'deployment_${widget.deploymentId}_config',
-                    ),
-                    child: EditorHost<Deployment>(
-                      value: deploymentAsync,
-                      isDirty: () => _dirty,
-                      errorTitle: 'Failed to load deployment',
-                      onRetry: _reloadDeployment,
-                      showProgress: false,
-                      showStaleBanner: false,
-                      skeletonBuilder: (_) => const DetailTabSkeleton(),
-                      emptyBuilder: (_) => const DeploymentMessageSurface(
-                        message: 'Deployment not found',
-                      ),
-                      builder: (context, deployment) {
-                        return deployment.config != null
-                            ? DeploymentConfigEditorContent(
-                                key: _configEditorKey,
-                                initialConfig: deployment.config!,
-                                imageLabel: deployment.imageLabel,
-                                servers: serversListAsync.value ?? const [],
-                                registryAccounts:
-                                    registryAccountsAsync.value ?? const [],
-                                onDirtyChanged: (dirty) => _onDirtyChanged(
-                                  deployment,
-                                  dirty: dirty,
-                                ),
-                              )
-                            : DeploymentConfigContent(
-                                deployment: deployment,
-                                serverName: serverNameForId(
-                                  deployment.config?.serverId ??
-                                      deployment.info?.serverId ??
-                                      '',
-                                ),
-                              );
-                      },
-                    ),
-                  ),
-                ),
-                DetailTabSpec(
                   id: _tabLogs,
                   collapseHeaderOnSelect: true,
-                  label: 'Logs',
-                  icon: AppIcons.logs,
+                  label: 'Log',
+                  icon: AppIcons.log,
                   body: DetailTabFillBody(
                     child: ServerLogExplorer(
-                      title: '${widget.deploymentName} · Logs',
+                      title: '${widget.deploymentName} · Log',
                       key: ValueKey(
                         'deployment_log_explorer_${widget.deploymentId}',
                       ),
@@ -387,6 +346,51 @@ class _DeploymentDetailViewState
                       child: _buildOutput(deployment),
                     ),
                   ),
+                DetailTabSpec(
+                  id: _tabConfig,
+                  label: 'Config',
+                  icon: AppIcons.config,
+                  body: DetailTabScrollView.box(
+                    scrollKey: PageStorageKey(
+                      'deployment_${widget.deploymentId}_config',
+                    ),
+                    child: EditorHost<Deployment>(
+                      value: deploymentAsync,
+                      isDirty: () => _dirty,
+                      errorTitle: 'Failed to load deployment',
+                      onRetry: _reloadDeployment,
+                      showProgress: false,
+                      showStaleBanner: false,
+                      skeletonBuilder: (_) => const DetailTabSkeleton(),
+                      emptyBuilder: (_) => const DeploymentMessageSurface(
+                        message: 'Deployment not found',
+                      ),
+                      builder: (context, deployment) {
+                        return deployment.config != null
+                            ? DeploymentConfigEditorContent(
+                                key: _configEditorKey,
+                                initialConfig: deployment.config!,
+                                imageLabel: deployment.imageLabel,
+                                servers: serversListAsync.value ?? const [],
+                                registryAccounts:
+                                    registryAccountsAsync.value ?? const [],
+                                onDirtyChanged: (dirty) => _onDirtyChanged(
+                                  deployment,
+                                  dirty: dirty,
+                                ),
+                              )
+                            : DeploymentConfigContent(
+                                deployment: deployment,
+                                serverName: serverNameForId(
+                                  deployment.config?.serverId ??
+                                      deployment.info?.serverId ??
+                                      '',
+                                ),
+                              );
+                      },
+                    ),
+                  ),
+                ),
               ],
             ),
             ActionBusyOverlay(busy: actionsState.isLoading),
@@ -567,38 +571,15 @@ class _DeploymentDetailViewState
       return;
     }
 
-    if (action == DeploymentAction.stop) {
-      final confirmed = await confirmDestructive(
-        context,
-        title: 'Stop $name?',
-        message: 'This stops the container of "$name". Continue?',
-        confirmLabel: 'Stop',
-      );
-      if (!confirmed || !mounted) return;
-    }
-
-    if (action == DeploymentAction.cancelDeploy) {
-      final confirmed = await confirmDestructive(
-        context,
-        title: 'Cancel deploy of $name?',
-        message:
-            'The deploy stops where it is. If the old container was already '
-            'removed, "$name" stays down until the next deploy. Continue?',
-        dismissLabel: 'Keep deploying',
-        confirmLabel: 'Cancel deploy',
-      );
-      if (!confirmed || !mounted) return;
-    }
-
-    if (action == DeploymentAction.destroy) {
-      final confirmed = await confirmDestructive(
-        context,
-        title: 'Destroy $name?',
-        message: 'This stops and removes the container of "$name". Continue?',
-        confirmLabel: 'Destroy',
-      );
-      if (!confirmed || !mounted) return;
-    }
+    final confirmed = await confirmDeploymentAction(
+      context,
+      action: action,
+      name: name,
+      state:
+          ref.read(deploymentDetailProvider(deploymentId)).value?.info?.state ??
+          DeploymentState.unknown,
+    );
+    if (!confirmed || !mounted) return;
 
     final success = await switch (action) {
       DeploymentAction.start => actions.start(deploymentId),
@@ -619,10 +600,13 @@ class _DeploymentDetailViewState
       ref.invalidate(deploymentDetailProvider(deploymentId));
     }
 
+    final error = ref.read(deploymentActionsProvider).asError?.error;
     AppSnackBar.show(
       context,
       success
           ? 'Action submitted. Check updates for the result.'
+          : error != null
+          ? 'Action failed: $error'
           : 'Action failed. Please try again.',
       tone: success ? AppSnackBarTone.success : AppSnackBarTone.error,
     );

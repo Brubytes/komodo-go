@@ -12,9 +12,11 @@ import 'package:komodo_go/core/widgets/async/detail_skeletons.dart';
 import 'package:komodo_go/core/widgets/detail/detail_widgets.dart';
 import 'package:komodo_go/core/widgets/dialogs/confirm_destructive_dialog.dart';
 import 'package:komodo_go/core/widgets/main_app_bar.dart';
-import 'package:komodo_go/core/widgets/surfaces/app_card_surface.dart';
+import 'package:komodo_go/core/widgets/resource_list/resource_card.dart';
+import 'package:komodo_go/core/widgets/surfaces/row_group.dart';
 import 'package:komodo_go/features/admin/data/models/admin_models.dart';
 import 'package:komodo_go/features/admin/presentation/providers/admin_provider.dart';
+import 'package:komodo_go/features/admin/presentation/widgets/admin_access.dart';
 import 'package:material_ui/material_ui.dart';
 
 class CoreMaintenanceView extends ConsumerWidget {
@@ -29,7 +31,6 @@ class CoreMaintenanceView extends ConsumerWidget {
       appBar: const MainAppBar(
         title: 'Core Maintenance',
         icon: AppIcons.maintenance,
-        centerTitle: true,
       ),
       body: RefreshIndicator(
         onRefresh: () async {
@@ -89,33 +90,34 @@ class CoreMaintenanceView extends ConsumerWidget {
               },
             ),
             const Gap(AppSpacing.md),
-            _MaintenanceActionCard(
-              icon: AppIcons.database,
-              title: 'Backup Core database',
-              description: 'Trigger a snapshot backup of the Komodo Core MongoDB database.',
-              buttonLabel: 'Run backup',
-              busy: busy,
-              onPressed: () => unawaited(_backupDatabase(context, ref)),
-            ),
-            const Gap(AppSpacing.sm),
-            _MaintenanceActionCard(
-              icon: AppIcons.repos,
-              title: 'Clear repo cache',
-              description:
-                  'Remove cached Git repository clones stored on Komodo Core.',
-              buttonLabel: 'Clear cache',
-              busy: busy,
-              destructive: true,
-              onPressed: () => unawaited(_clearRepoCache(context, ref)),
-            ),
-            const Gap(AppSpacing.sm),
-            _MaintenanceActionCard(
-              icon: AppIcons.code,
-              title: 'Export resources to TOML',
-              description: 'Generate a full Komodo Resource Sync TOML export of all resources.',
-              buttonLabel: 'Export TOML',
-              busy: busy,
-              onPressed: () => unawaited(_exportToml(context, ref)),
+            RowGroup(
+              children: [
+                _MaintenanceRow(
+                  icon: AppIcons.database,
+                  title: 'Backup Core database',
+                  description: 'Trigger a snapshot backup of the Komodo Core MongoDB database.',
+                  buttonLabel: 'Run backup',
+                  busy: busy,
+                  onPressed: () => unawaited(_backupDatabase(context, ref)),
+                ),
+                _MaintenanceRow(
+                  icon: AppIcons.repos,
+                  title: 'Clear repo cache',
+                  description: 'Remove cached Git repository clones stored on Komodo Core.',
+                  buttonLabel: 'Clear cache',
+                  busy: busy,
+                  destructive: true,
+                  onPressed: () => unawaited(_clearRepoCache(context, ref)),
+                ),
+                _MaintenanceRow(
+                  icon: AppIcons.code,
+                  title: 'Export resources to TOML',
+                  description: 'Generate a full Komodo Resource Sync TOML export of all resources.',
+                  buttonLabel: 'Export TOML',
+                  busy: busy,
+                  onPressed: () => unawaited(_exportToml(context, ref)),
+                ),
+              ],
             ),
           ],
         ),
@@ -216,7 +218,8 @@ class CoreMaintenanceView extends ConsumerWidget {
                       ),
                     ),
                   ),
-                  FilledButton.tonalIcon(
+                  OutlinedButton.icon(
+                    style: compactActionButtonStyle(),
                     onPressed: () async {
                       await Clipboard.setData(ClipboardData(text: toml));
                       if (sheetContext.mounted) {
@@ -272,8 +275,8 @@ class CoreMaintenanceView extends ConsumerWidget {
   }
 }
 
-class _MaintenanceActionCard extends StatelessWidget {
-  const _MaintenanceActionCard({
+class _MaintenanceRow extends StatelessWidget {
+  const _MaintenanceRow({
     required this.icon,
     required this.title,
     required this.description,
@@ -294,57 +297,25 @@ class _MaintenanceActionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
-    final accent = destructive ? scheme.error : scheme.primary;
 
-    return AppCardSurface(
-      radius: 18,
-      padding: const EdgeInsets.all(AppSpacing.md),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: accent.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Icon(icon, size: 18, color: accent),
-          ),
-          const Gap(AppSpacing.sm),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const Gap(2),
-                Text(
-                  description,
-                  style: textTheme.bodySmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
-                const Gap(AppSpacing.sm),
-                FilledButton.tonal(
-                  style: destructive
-                      ? FilledButton.styleFrom(
-                          backgroundColor: scheme.errorContainer,
-                          foregroundColor: scheme.onErrorContainer,
-                        )
-                      : null,
-                  onPressed: busy ? null : onPressed,
-                  child: Text(buttonLabel),
-                ),
-              ],
-            ),
-          ),
-        ],
+    return ResourceCard(
+      icon: icon,
+      iconColor: destructive ? scheme.error : scheme.primary,
+      title: title,
+      titleMaxLines: 3,
+      details: Text(
+        description,
+        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+          fontSize: 13,
+          color: scheme.onSurfaceVariant,
+        ),
+      ),
+      bottom: OutlinedButton(
+        style: compactActionButtonStyle(
+          color: destructive ? scheme.error : null,
+        ),
+        onPressed: busy ? null : onPressed,
+        child: Text(buttonLabel),
       ),
     );
   }

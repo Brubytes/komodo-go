@@ -1,10 +1,8 @@
 import 'package:gap/gap.dart';
 import 'package:komodo_go/core/theme/app_tokens.dart';
-import 'package:komodo_go/core/theme/status_colors.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
-import 'package:komodo_go/core/widgets/detail/detail_action_bar.dart';
 import 'package:komodo_go/core/widgets/detail/detail_pills.dart';
-import 'package:komodo_go/core/widgets/resource_list/resource_card.dart';
+import 'package:komodo_go/core/widgets/detail/detail_usage_row.dart';
 import 'package:komodo_go/features/containers/data/models/container.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -67,151 +65,6 @@ String formatContainerPort(ContainerPort port) {
   return public == null
       ? '${port.privatePort}$type'
       : '$public→${port.privatePort}$type';
-}
-
-/// Tonal info chip (icon + single-line ellipsized text).
-///
-/// Never wider than the space its parent offers, so long values cannot
-/// overflow the card.
-class ContainerInfoChip extends StatelessWidget {
-  const ContainerInfoChip({
-    required this.label,
-    this.icon,
-    this.tooltip,
-    super.key,
-  });
-
-  final String label;
-  final IconData? icon;
-  final String? tooltip;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final chip = DecoratedBox(
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (icon != null) ...[
-              Icon(icon, size: 14, color: scheme.onSurfaceVariant),
-              const Gap(6),
-            ],
-            Flexible(
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: scheme.onSurface,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-    return tooltip == null ? chip : Tooltip(message: tooltip, child: chip);
-  }
-}
-
-/// Status pill with the actions menu integrated (`RUNNING ⋮`).
-class ContainerStatusPill extends StatelessWidget {
-  const ContainerStatusPill({
-    required this.status,
-    required this.menu,
-    this.menuKey,
-    super.key,
-  });
-
-  final ResourceStatusSpec status;
-  final List<DetailActionGroup> menu;
-  final Key? menuKey;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final (bg, fg) = switch (status.tone) {
-      PillTone.success => (scheme.statusSuccessContainer, scheme.statusSuccess),
-      PillTone.warning => (scheme.statusWarningContainer, scheme.statusWarning),
-      PillTone.alert => (scheme.errorContainer, scheme.onErrorContainer),
-      PillTone.neutral => (
-        isDark ? scheme.surfaceContainerHighest : scheme.surfaceContainerHigh,
-        scheme.onSurface,
-      ),
-    };
-    final hasMenu = menu.any((g) => g.items.isNotEmpty);
-    final pill = DecoratedBox(
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Padding(
-        padding: EdgeInsets.only(
-          left: 10,
-          right: hasMenu ? 6 : 10,
-          top: 6,
-          bottom: 6,
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              status.label.toUpperCase(),
-              style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                color: fg,
-                fontWeight: FontWeight.w800,
-                letterSpacing: 0.5,
-              ),
-            ),
-            if (hasMenu) ...[
-              const Gap(4),
-              Icon(AppIcons.moreVertical, size: 16, color: fg),
-            ],
-          ],
-        ),
-      ),
-    );
-    if (!hasMenu) return pill;
-    return DetailActionMenuButton(
-      key: menuKey,
-      groups: menu,
-      tooltip: 'Actions',
-      child: pill,
-    );
-  }
-}
-
-/// Rounded leading tile with the container icon on a tinted surface.
-class ContainerIconTile extends StatelessWidget {
-  const ContainerIconTile({required this.tone, super.key});
-
-  final PillTone tone;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final color = tone == PillTone.neutral
-        ? scheme.onSurfaceVariant
-        : pillToneForeground(scheme, tone);
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(AppTokens.radiusMd),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(10),
-        child: Icon(AppIcons.containers, color: color),
-      ),
-    );
-  }
 }
 
 /// Compact 2x2 grid: CPU / Memory meters and Net / Block I/O values.
@@ -310,13 +163,11 @@ class _Meter extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
     final p = percent;
-    final color = p == null
-        ? scheme.primary
-        : p >= 95
-        ? scheme.error
-        : p >= 80
-        ? pillToneForeground(scheme, PillTone.warning)
-        : scheme.primary;
+    // Gray until the value needs attention, like the web's usage bars.
+    final tone = p == null ? PillTone.success : usageTone(p);
+    final color = tone == PillTone.success
+        ? scheme.onSurfaceVariant
+        : pillToneAccent(scheme, tone);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

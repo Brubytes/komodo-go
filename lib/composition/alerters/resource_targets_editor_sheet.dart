@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:komodo_go/composition/resources/resource_catalog_provider.dart';
@@ -99,6 +100,10 @@ class _ResourceTargetsEditorSheetState
     return EditorSheetScaffold(
       title: widget.title,
       saveLabel: 'Done',
+      dirty: !setEquals(
+        selectedKeys,
+        widget.initial.map((e) => e.key).toSet(),
+      ),
       onSave: () => Navigator.of(context).pop(_items),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -115,7 +120,7 @@ class _ResourceTargetsEditorSheetState
             textInputAction: TextInputAction.search,
             decoration: InputDecoration(
               labelText: 'Search resources',
-              prefixIcon: const Icon(Icons.search),
+              prefixIcon: const Icon(AppIcons.search),
               suffixIcon: _searchController.text.trim().isEmpty
                   ? null
                   : IconButton(
@@ -168,7 +173,6 @@ class _ResourceTargetsEditorSheetState
           const Gap(12),
           DetailSurface(
             padding: EdgeInsets.zero,
-            radius: 16,
             child: Column(
               children: [
                 Padding(
@@ -297,7 +301,6 @@ class _ResourceTargetsEditorSheetState
             const Gap(12),
             DetailSurface(
               padding: const EdgeInsets.all(12),
-              radius: 16,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [

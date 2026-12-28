@@ -1,68 +1,78 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
 import 'package:komodo_go/core/theme/app_tokens.dart';
+import 'package:komodo_go/core/ui/app_icons.dart';
 import 'package:komodo_go/core/ui/app_motion.dart';
 import 'package:komodo_go/core/widgets/detail/detail_action_bar.dart';
 import 'package:komodo_go/core/widgets/detail/detail_pills.dart';
 import 'package:komodo_go/core/widgets/layout/list_detail_layout.dart';
+import 'package:komodo_go/core/widgets/resource_list/resource_usage_line.dart';
 import 'package:komodo_go/core/widgets/surfaces/app_card_surface.dart';
+import 'package:komodo_go/core/widgets/surfaces/row_group.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Status shown on a [ResourceCard] as a pill and (when attention-worthy) as a
-/// left accent bar.
+/// State of a [ResourceCard]: shown as an uppercase pill and as the color of
+/// the resource icon.
 class ResourceStatusSpec {
   const ResourceStatusSpec({
     required this.label,
     required this.icon,
     this.tone = PillTone.neutral,
-    this.accent,
+    this.note,
   });
 
   final String label;
+
+  /// Used where a state needs an icon of its own, e.g. in dialogs.
   final IconData icon;
   final PillTone tone;
 
-  /// Force the accent bar on/off. By default only [PillTone.alert] and
-  /// [PillTone.warning] show it, so healthy lists stay calm.
-  final bool? accent;
-
-  bool get showsAccent =>
-      accent ?? (tone == PillTone.alert || tone == PillTone.warning);
-
-  Color accentColor(ColorScheme scheme) => switch (tone) {
-    PillTone.alert => scheme.error,
-    PillTone.warning => pillToneForeground(scheme, PillTone.warning),
-    PillTone.success => pillToneForeground(scheme, PillTone.success),
-    PillTone.neutral => scheme.outline,
-  };
+  /// Something to act on besides the state, e.g. "Update available".
+  final String? note;
 }
 
 /// Small icon + label used in card meta rows.
 class ResourceIconLabel extends StatelessWidget {
-  const ResourceIconLabel({required this.icon, required this.label, super.key});
+  const ResourceIconLabel({
+    required this.icon,
+    required this.label,
+    this.tone,
+    super.key,
+  });
 
   final IconData icon;
   final String label;
+
+  /// State of the linked resource; colors the icon.
+  final PillTone? tone;
 
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     final scheme = Theme.of(context).colorScheme;
+    final tone = this.tone;
 
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: 14, color: scheme.onSurfaceVariant),
+        Icon(
+          icon,
+          size: 15,
+          color: tone == null
+              ? scheme.onSurfaceVariant
+              : pillToneAccent(scheme, tone),
+        ),
         const SizedBox(width: 6),
         Flexible(
           child: Text(
             label,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: textTheme.bodySmall?.copyWith(
+            style: textTheme.bodyMedium?.copyWith(
+              fontSize: 13,
               color: scheme.onSurfaceVariant,
-              fontWeight: FontWeight.w600,
             ),
           ),
         ),
@@ -71,21 +81,44 @@ class ResourceIconLabel extends StatelessWidget {
   }
 }
 
-/// Shared list card for resources (stacks, deployments, builds, repos, ...).
+/// [ResourceCard.trailing] of rows that only open a page.
+class RowChevron extends StatelessWidget {
+  const RowChevron({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(left: AppSpacing.sm, right: AppSpacing.md),
+      child: Icon(
+        AppIcons.chevron,
+        size: 18,
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
+      ),
+    );
+  }
+}
+
+/// Shared list row for resources (stacks, deployments, builds, repos, ...).
 ///
-/// Layout: title + status pill + menu on the first row, a single-line
-/// subtitle, up to two meta items, optional pills and an optional bottom slot.
+/// Layout: state-colored type icon, then title + state pill, one line of
+/// facts ([subtitle], [meta]), an optional note, tags and bottom slot.
+/// Inside a `RowGroup` it is a plain row; elsewhere it draws its own card.
 class ResourceCard extends StatelessWidget {
   const ResourceCard({
     required this.title,
     super.key,
+    this.titleMaxLines = 1,
+    this.icon,
+    this.iconColor,
     this.subtitle,
     this.status,
     this.meta = const [],
+    this.details,
     this.pills = const [],
     this.bottom,
     this.menu = const [],
     this.menuBuilder,
+    this.trailing,
     this.onTap,
     this.menuKey,
     this.selectionMode = false,
@@ -96,11 +129,25 @@ class ResourceCard extends StatelessWidget {
   });
 
   final String title;
+
+  /// More than one for fixed labels, which should never be cut off.
+  final int titleMaxLines;
+
+  /// Icon of the resource type, drawn in the state color.
+  final IconData? icon;
+
+  /// Replaces the state color, for rows whose color means something else,
+  /// e.g. a tag.
+  final Color? iconColor;
   final String? subtitle;
   final ResourceStatusSpec? status;
 
-  /// Max two icon+label items.
-  final List<ResourceIconLabel> meta;
+  /// Facts under the title; wraps when they don't fit on one line.
+  final List<Widget> meta;
+
+  /// Replaces [subtitle] and [meta] when a row needs its own layout, e.g. a
+  /// `ResourceUsageLine`.
+  final Widget? details;
   final List<Widget> pills;
   final Widget? bottom;
 
@@ -111,6 +158,9 @@ class ResourceCard extends StatelessWidget {
   /// list rebuilds don't construct menu items for every card. When set, the
   /// card always shows the menu button.
   final List<DetailActionGroup> Function()? menuBuilder;
+
+  /// Shown at the end of the row, in the place of the menu button.
+  final Widget? trailing;
   final VoidCallback? onTap;
   final Key? menuKey;
 
@@ -122,8 +172,6 @@ class ResourceCard extends StatelessWidget {
   final ValueChanged<bool>? onSelectionChanged;
   final VoidCallback? onDisabledTap;
 
-  static const double _accentWidth = 4;
-
   bool get _hasMenu =>
       !selectionMode &&
       (menuBuilder != null || menu.any((g) => g.items.isNotEmpty));
@@ -132,13 +180,19 @@ class ResourceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    assert(meta.length <= 2, 'ResourceCard supports at most 2 meta items');
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
-    final radius = BorderRadius.circular(AppTokens.radiusLg);
+    final groupRadius = RowGroupItem.radiusOf(context);
+    final radius = groupRadius ?? BorderRadius.circular(AppTokens.radiusLg);
     final status = this.status;
     final subtitle = this.subtitle;
-    final showAccent = status?.showsAccent ?? false;
+    final icon = this.icon;
+    final note = status?.note;
+    final titleStyle = textTheme.titleMedium?.copyWith(
+      fontWeight: FontWeight.w600,
+    );
+    // At accessibility text sizes the badge would leave no room for the name.
+    final stacked = usesLargeText(context);
 
     final effectiveOnTap = selectionMode
         ? (selectionEnabled
@@ -149,171 +203,197 @@ class ResourceCard extends StatelessWidget {
               : onDisabledTap)
         : onTap;
 
-    final bodyLeftInset = selectionMode ? AppSpacing.sm : 0.0;
-    final content = Padding(
-      padding: EdgeInsets.fromLTRB(
-        selectionMode ? AppSpacing.sm : AppSpacing.lg,
-        AppSpacing.md,
-        _hasMenu ? AppSpacing.xs : AppSpacing.lg,
-        AppSpacing.md,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
+    final text = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (stacked) ...[
+          Text(
+            title,
+            maxLines: math.max(2, titleMaxLines),
+            overflow: TextOverflow.ellipsis,
+            style: titleStyle,
+          ),
+          if (status != null)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 3),
+              child: StatePill(label: status.label, tone: status.tone),
+            ),
+        ] else
           Row(
             children: [
-              if (selectionMode)
-                Checkbox(
-                  value: selected,
-                  visualDensity: VisualDensity.compact,
-                  onChanged: selectionEnabled
-                      ? (value) {
-                          unawaited(HapticFeedback.selectionClick());
-                          onSelectionChanged?.call(value ?? false);
-                        }
-                      : null,
-                ),
               Expanded(
                 child: Text(
                   title,
-                  maxLines: 1,
+                  maxLines: titleMaxLines,
                   overflow: TextOverflow.ellipsis,
-                  style: textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
+                  style: titleStyle,
                 ),
               ),
               if (status != null) ...[
                 const SizedBox(width: AppSpacing.sm),
-                StatusPill(
-                  label: status.label,
-                  icon: status.icon,
-                  tone: status.tone,
-                ),
+                StatePill(label: status.label, tone: status.tone),
               ],
-              if (_hasMenu)
-                DetailActionMenuButton(
-                  key: menuKey,
-                  groups: menu,
-                  groupsBuilder: menuBuilder,
-                  tooltip: 'Actions',
-                )
-              else
-                const SizedBox(height: 48),
             ],
           ),
-          if (subtitle != null && subtitle.isNotEmpty)
-            Padding(
-              padding: EdgeInsets.only(
-                left: bodyLeftInset,
-                top: AppSpacing.xxs,
-                right: AppSpacing.md,
-              ),
-              child: Text(
-                subtitle,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: textTheme.bodyMedium?.copyWith(
-                  color: scheme.onSurfaceVariant,
+        if (details != null)
+          Padding(padding: const EdgeInsets.only(top: 3), child: details)
+        else if ((subtitle != null && subtitle.isNotEmpty) || meta.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 3),
+            child: Wrap(
+              spacing: 14,
+              runSpacing: 3,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                if (subtitle != null && subtitle.isNotEmpty)
+                  Text(
+                    subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: textTheme.bodyMedium?.copyWith(
+                      fontSize: 13,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ...meta,
+              ],
+            ),
+          ),
+        if (note != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 5),
+            child: Row(
+              children: [
+                Icon(
+                  AppIcons.updateAvailable,
+                  size: 15,
+                  color: pillToneForeground(scheme, PillTone.warning),
                 ),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    note,
+                    style: textTheme.labelMedium?.copyWith(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: pillToneForeground(scheme, PillTone.warning),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        if (pills.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 7),
+            child: Wrap(spacing: 6, runSpacing: 6, children: pills),
+          ),
+        if (bottom != null)
+          Padding(
+            padding: const EdgeInsets.only(top: AppSpacing.sm),
+            child: bottom,
+          ),
+      ],
+    );
+
+    final content = Padding(
+      padding: EdgeInsets.fromLTRB(
+        selectionMode ? AppSpacing.xs : 14,
+        AppSpacing.md,
+        _hasMenu || trailing != null ? AppSpacing.xxs : 14,
+        AppSpacing.md,
+      ),
+      child: Row(
+        children: [
+          if (selectionMode)
+            Checkbox(
+              value: selected,
+              visualDensity: VisualDensity.compact,
+              onChanged: selectionEnabled
+                  ? (value) {
+                      unawaited(HapticFeedback.selectionClick());
+                      onSelectionChanged?.call(value ?? false);
+                    }
+                  : null,
+            ),
+          if (icon != null) ...[
+            Icon(
+              icon,
+              size: 22,
+              color:
+                  iconColor ??
+                  pillToneAccent(scheme, status?.tone ?? PillTone.neutral),
+            ),
+            const SizedBox(width: 14),
+          ],
+          Expanded(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 40),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                heightFactor: 1,
+                child: text,
               ),
             ),
-          if (meta.isNotEmpty)
-            Padding(
-              padding: EdgeInsets.only(
-                left: bodyLeftInset,
-                top: AppSpacing.md,
-                right: AppSpacing.md,
-              ),
-              child: Row(
-                children: [
-                  for (var i = 0; i < meta.length; i++) ...[
-                    if (i > 0) const SizedBox(width: AppSpacing.md),
-                    Flexible(child: meta[i]),
-                  ],
-                ],
-              ),
-            ),
-          if (pills.isNotEmpty)
-            Padding(
-              padding: EdgeInsets.only(
-                left: bodyLeftInset,
-                top: AppSpacing.md,
-                right: AppSpacing.md,
-              ),
-              child: Wrap(
-                spacing: AppSpacing.sm,
-                runSpacing: AppSpacing.sm,
-                children: pills,
-              ),
-            ),
-          if (bottom != null)
-            Padding(
-              padding: EdgeInsets.only(
-                left: bodyLeftInset,
-                top: AppSpacing.md,
-                right: AppSpacing.md,
-              ),
-              child: bottom,
-            ),
+          ),
+          if (_hasMenu)
+            DetailActionMenuButton(
+              key: menuKey,
+              groups: menu,
+              groupsBuilder: menuBuilder,
+              tooltip: 'Actions',
+              compact: true,
+            )
+          else
+            ?trailing,
         ],
       ),
     );
 
-    final bodyContent = selectionMode && !selectionEnabled
-        ? Opacity(opacity: 0.65, child: content)
-        : content;
-
-    final cardSurface = AppCardSurface(
-      padding: EdgeInsets.zero,
-      child: GestureDetector(
-        onLongPressStart: _hasMenu
-            ? (details) {
-                unawaited(HapticFeedback.selectionClick());
-                unawaited(
-                  showDetailActionMenu(
-                    context,
-                    groups: _resolveMenu(),
-                    position: details.globalPosition,
-                  ),
-                );
-              }
-            : null,
-        child: Material(
-          color: Colors.transparent,
+    final row = GestureDetector(
+      onLongPressStart: _hasMenu
+          ? (details) {
+              unawaited(HapticFeedback.selectionClick());
+              unawaited(
+                showDetailActionMenu(
+                  context,
+                  groups: _resolveMenu(),
+                  position: details.globalPosition,
+                ),
+              );
+            }
+          : null,
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: radius,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: effectiveOnTap,
           borderRadius: radius,
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: effectiveOnTap,
-            borderRadius: radius,
-            child: Stack(
-              children: [
-                SizedBox(width: double.infinity, child: bodyContent),
-                if (showAccent && status != null)
-                  Positioned(
-                    left: 0,
-                    top: 0,
-                    bottom: 0,
-                    width: _accentWidth,
-                    // Clipped by the card's rounded Material shape.
-                    child: ColoredBox(
-                      key: const ValueKey('resource_card_accent'),
-                      color: status.accentColor(scheme),
-                    ),
-                  ),
-              ],
-            ),
-          ),
+          child: selectionMode && !selectionEnabled
+              ? Opacity(opacity: 0.65, child: content)
+              : content,
         ),
       ),
     );
 
+    if (groupRadius != null) {
+      return RepaintBoundary(
+        child: SelectionHighlight(
+          selected: selectionMode && selected,
+          child: row,
+        ),
+      );
+    }
+
     return RepaintBoundary(
       child: AppPressable(
         enabled: effectiveOnTap != null,
-        child: selectionMode
-            ? SelectionHighlight(selected: selected, child: cardSurface)
-            : cardSurface,
+        child: SelectionHighlight(
+          selected: selectionMode && selected,
+          child: AppCardSurface(padding: EdgeInsets.zero, child: row),
+        ),
       ),
     );
   }

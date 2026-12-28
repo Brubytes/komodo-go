@@ -6,9 +6,11 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:komodo_go/core/theme/app_tokens.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
 import 'package:komodo_go/core/ui/app_snack_bar.dart';
+import 'package:komodo_go/core/utils/relative_time.dart';
 import 'package:komodo_go/core/widgets/async/action_busy_overlay.dart';
 import 'package:komodo_go/core/widgets/detail/detail_widgets.dart';
 import 'package:komodo_go/core/widgets/dialogs/confirm_destructive_dialog.dart';
+import 'package:komodo_go/core/widgets/empty_error_state.dart';
 import 'package:komodo_go/core/widgets/empty_state_view.dart';
 import 'package:komodo_go/core/widgets/loading/app_skeleton.dart';
 import 'package:komodo_go/core/widgets/main_app_bar.dart';
@@ -18,6 +20,7 @@ import 'package:komodo_go/features/notifications/presentation/providers/alerts_p
 import 'package:komodo_go/features/notifications/presentation/providers/notification_filters_provider.dart';
 import 'package:komodo_go/features/notifications/presentation/providers/target_display_name_provider.dart';
 import 'package:komodo_go/features/notifications/presentation/utils/alert_navigation_utils.dart';
+import 'package:komodo_go/features/notifications/presentation/views/notifications/notifications_sections.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Detail screen for one alert, shown next to the alert list on wide windows.
@@ -59,9 +62,6 @@ class AlertDetailView extends ConsumerWidget {
       appBar: MainAppBar(
         title: 'Alert details',
         icon: AppIcons.notifications,
-        markColor: AppTokens.resourceStacks,
-        markUseGradient: true,
-        centerTitle: true,
         status: alert == null ? null : _status(alert),
       ),
       body: Stack(
@@ -76,6 +76,12 @@ class AlertDetailView extends ConsumerWidget {
                 AppSpacing.lg,
                 AppSpacing.xl,
               ),
+            )
+          else if (detailAsync?.error case final error?)
+            ErrorStateView.fromError(
+              title: 'Failed to load alert',
+              error: error,
+              onRetry: () => ref.invalidate(alertDetailProvider(alertId)),
             )
           else
             ListView(
@@ -167,13 +173,13 @@ class _AlertDetailContent extends ConsumerWidget {
             DetailFact(
               icon: AppIcons.clock,
               label: 'Raised',
-              value: _formatDateTime(alert.timestamp),
+              value: formatDateTime(alert.timestamp),
             ),
             if (alert.resolved && alert.resolvedTs != null)
               DetailFact(
                 icon: AppIcons.ok,
                 label: 'Resolved',
-                value: _formatDateTime(_toDateTime(alert.resolvedTs!)),
+                value: formatDateTime(_toDateTime(alert.resolvedTs!)),
               ),
           ],
         ),
@@ -273,12 +279,8 @@ MainAppBarStatus _status(Alert alert) {
   }
   return MainAppBarStatus(
     label: _levelLabel(alert),
-    tone: switch (alert.level) {
-      SeverityLevel.critical => PillTone.alert,
-      SeverityLevel.warning => PillTone.warning,
-      SeverityLevel.ok => PillTone.success,
-      SeverityLevel.unknown => PillTone.neutral,
-    },
+    detail: formatTimeAgo(alert.timestamp.millisecondsSinceEpoch),
+    tone: severityTone(alert.level),
   );
 }
 
@@ -320,11 +322,3 @@ DateTime _toDateTime(int unix) => DateTime.fromMillisecondsSinceEpoch(
   unix >= 1000000000000 ? unix : unix * 1000,
   isUtc: true,
 );
-
-String _formatDateTime(DateTime dateTime) {
-  final local = dateTime.toLocal();
-  String two(int v) => v.toString().padLeft(2, '0');
-  return '${local.year.toString().padLeft(4, '0')}-${two(local.month)}-'
-      '${two(local.day)} ${two(local.hour)}:${two(local.minute)}:'
-      '${two(local.second)}';
-}

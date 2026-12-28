@@ -69,6 +69,22 @@ void main() {
       );
     });
 
+    test('shows the splash while switching connections', () {
+      const switching = AsyncValue.data(AuthState.loading());
+
+      expect(
+        authRedirect(
+          authState: switching,
+          matchedLocation: AppRoutes.connections,
+        ),
+        AppRoutes.splash,
+      );
+      expect(
+        authRedirect(authState: switching, matchedLocation: AppRoutes.splash),
+        isNull,
+      );
+    });
+
     test(
       'does not disturb navigation during a refresh with previous value',
       () async {
@@ -141,6 +157,22 @@ void main() {
         isNull,
       );
     });
+  });
+
+  test('detail screens hide the bottom navigation, lists keep it', () {
+    for (final (location, hidden) in [
+      ('/', false),
+      (AppRoutes.resources, false),
+      (AppRoutes.stacks, false),
+      ('${AppRoutes.stacks}/abc', true),
+      ('${AppRoutes.servers}/abc?name=Node', true),
+      (AppRoutes.containers, false),
+      ('${AppRoutes.containers}/server/web', true),
+      (AppRoutes.notifications, false),
+      (AppRoutes.settings, false),
+    ]) {
+      expect(hidesBottomNavigation(location), hidden, reason: location);
+    }
   });
 
   group('appRouter', () {

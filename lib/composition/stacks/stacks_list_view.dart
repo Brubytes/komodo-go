@@ -2,12 +2,10 @@ import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:komodo_go/composition/resources/resource_tag_options_provider.dart';
 import 'package:komodo_go/core/router/app_router.dart';
-import 'package:komodo_go/core/theme/app_tokens.dart';
 import 'package:komodo_go/core/theme/status_colors.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
 import 'package:komodo_go/core/ui/app_snack_bar.dart';
 import 'package:komodo_go/core/widgets/async/refresh_helpers.dart';
-import 'package:komodo_go/core/widgets/dialogs/confirm_destructive_dialog.dart';
 import 'package:komodo_go/core/widgets/filters/app_filter_chip.dart';
 import 'package:komodo_go/core/widgets/layout/list_detail_layout.dart';
 import 'package:komodo_go/core/widgets/resource_list/resource_list_view.dart';
@@ -15,12 +13,14 @@ import 'package:komodo_go/core/widgets/resource_list/resource_view_controls.dart
 import 'package:komodo_go/core/widgets/surfaces/app_card_surface.dart';
 import 'package:komodo_go/features/servers/data/models/server.dart';
 import 'package:komodo_go/features/servers/presentation/providers/servers_provider.dart';
+import 'package:komodo_go/features/servers/presentation/widgets/server_card.dart';
 import 'package:komodo_go/features/stacks/data/models/stack.dart';
 import 'package:komodo_go/features/stacks/presentation/providers/stack_bulk_redeploy_provider.dart';
 import 'package:komodo_go/features/stacks/presentation/providers/stacks_filters_provider.dart';
 import 'package:komodo_go/features/stacks/presentation/providers/stacks_provider.dart';
 import 'package:komodo_go/features/stacks/presentation/widgets/stack_bulk_redeploy_sheet.dart';
 import 'package:komodo_go/features/stacks/presentation/widgets/stack_card.dart';
+import 'package:komodo_go/features/stacks/presentation/widgets/stack_confirm.dart';
 import 'package:komodo_go/shared/resources/models/resource_batch.dart';
 import 'package:komodo_go/shared/resources/models/resource_kind.dart';
 import 'package:komodo_go/shared/resources/models/resource_list_config.dart';
@@ -249,7 +249,6 @@ class _StacksListViewState extends ConsumerState<StacksListView> {
       title: 'Stacks',
       resourceName: 'stacks',
       icon: AppIcons.stacks,
-      markColor: AppTokens.resourceStacks,
       searchFieldKey: const ValueKey('stacks_search'),
       skeletonTitle: 'Stack name',
       skeletonSubtitle: 'owner/repository · main',
@@ -461,6 +460,10 @@ class _StacksListViewState extends ConsumerState<StacksListView> {
         return StackCard(
           stack: item,
           serverName: serverNames[item.info.serverId],
+          serverTone: serverToneOf(
+            servers ?? const [],
+            item.info.serverId,
+          ),
           displayTags: displayTags,
           selectionMode: _selectionMode,
           selected: !deploying && _selectedIds.contains(item.id),
@@ -475,8 +478,7 @@ class _StacksListViewState extends ConsumerState<StacksListView> {
           onTap: () => context.openDetail(
             '${AppRoutes.stacks}/${item.id}?name=${Uri.encodeComponent(item.name)}',
           ),
-          onAction: (action) =>
-              _handleStackAction(context, ref, item.id, item.name, action),
+          onAction: (action) => _handleStackAction(context, ref, item, action),
         );
       },
     );
@@ -511,7 +513,6 @@ class _StacksUpdatesBanner extends StatelessWidget {
     return AppCardSurface(
       key: const ValueKey('stacks_updates_banner'),
       padding: const EdgeInsets.all(14),
-      showBorder: true,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -634,7 +635,6 @@ class _StacksSelectionHeader extends StatelessWidget {
     return AppCardSurface(
       key: const ValueKey('stacks_selection_header'),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      showBorder: true,
       child: Wrap(
         spacing: 8,
         runSpacing: 8,
@@ -785,25 +785,28 @@ Map<String, String> _serverNames(List<Server>? servers) => {
 Future<void> _handleStackAction(
   BuildContext context,
   WidgetRef ref,
-  String stackId,
-  String stackName,
+  StackListItem stack,
   StackAction action,
 ) async {
+  final stackId = stack.id;
   final actions = ref.read(stackActionsProvider.notifier);
-  if (action == StackAction.destroy || action == StackAction.stop) {
-    final destroy = action == StackAction.destroy;
-    final confirmed = await confirmDestructive(
-      context,
-      title: destroy ? 'Destroy $stackName?' : 'Stop $stackName?',
-      message: destroy
-          ? 'This will run docker compose down and remove the stack '
-                'containers of "$stackName".'
-          : 'This will stop all containers of "$stackName".',
-      confirmLabel: destroy ? 'Destroy' : 'Stop',
-    );
-    if (!confirmed) return;
-    if (!context.mounted) return;
-  }
+  final info = stack.info;
+  final confirmed = await confirmStackAction(
+    context,
+    action: action,
+    name: stack.name,
+    state: info.state,
+    needsDeploy:
+        stack.hasPendingUpdate ||
+        info.projectMissing ||
+        stackGitOutOfDate(
+          state: info.state,
+          fromRepo: stack.sourceLabel == 'Git',
+          deployedHash: info.deployedHash,
+          latestHash: info.latestHash,
+        ),
+  );
+  if (!confirmed || !context.mounted) return;
 
   if (action == StackAction.checkUpdates) {
     final services = await actions.checkForUpdates(stackId);

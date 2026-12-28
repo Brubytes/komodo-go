@@ -1,4 +1,3 @@
-import 'package:komodo_go/core/theme/app_tokens.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
 import 'package:komodo_go/core/widgets/detail/detail_widgets.dart';
 import 'package:komodo_go/core/widgets/resource_list/resource_card_support.dart';
@@ -6,21 +5,24 @@ import 'package:komodo_go/features/stacks/data/models/stack.dart';
 import 'package:komodo_go/features/stacks/presentation/widgets/stack_card.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// State-aware action bar for the stack detail screen.
+/// State-aware bottom bar for the stack detail screen.
 ///
-/// Primary: Deploy when the stack is not running, Redeploy when it has
-/// pending changes, Resume when paused, otherwise Restart. Only actions valid for [state] appear in the "More" menu.
+/// Deploy is the primary action as in the web UI (Resume while paused), with
+/// the lifecycle actions valid for [state] next to it. The rest is in "More".
 class StackActionBar extends StatelessWidget {
   const StackActionBar({
     required this.state,
-    required this.needsDeploy,
     required this.onAction,
     this.manageGroup,
     this.onViewProgress,
     this.busy = false,
     this.canCancelDeploy = false,
+    this.onSwarm = false,
     super.key,
   });
+
+  /// Core refuses the container actions for a stack in Swarm mode.
+  final bool onSwarm;
 
   /// Whether Core supports canceling a deploy (Komodo 2.4+). The Cancel
   /// button only shows while a deploy is in progress.
@@ -28,9 +30,6 @@ class StackActionBar extends StatelessWidget {
   final VoidCallback? onViewProgress;
 
   final StackState? state;
-
-  /// True when the repo has new commits or images can be updated.
-  final bool needsDeploy;
   final ValueChanged<StackAction> onAction;
 
   /// Metadata/copy/rename/delete group, collapsed into a "Manage…" sheet.
@@ -42,85 +41,86 @@ class StackActionBar extends StatelessWidget {
     final state = this.state ?? StackState.unknown;
     if (state == StackState.deploying) {
       return DetailActionBar(
-        padding: const EdgeInsets.only(bottom: AppSpacing.md),
         primary: DetailActionButton(
           label: 'View progress',
           icon: AppIcons.history,
           loading: busy,
           onPressed: onViewProgress,
         ),
-        secondary: canCancelDeploy
-            ? DetailActionButton(
-                label: 'Cancel deploy',
-                icon: AppIcons.canceled,
-                onPressed: () => onAction(StackAction.cancelDeploy),
-              )
-            : null,
+        secondary: [
+          if (canCancelDeploy)
+            DetailActionButton(
+              label: 'Cancel deploy',
+              icon: AppIcons.canceled,
+              onPressed: () => onAction(StackAction.cancelDeploy),
+            ),
+        ],
         moreGroups: [?manageGroup],
-      );
-    }
-    final running =
-        state.isRunning ||
-        state == StackState.unhealthy ||
-        state == StackState.restarting;
-    final paused = state == StackState.paused;
-
-    final DetailActionButton primary;
-    StackAction? primaryAction;
-    if (!running && !paused) {
-      primaryAction = StackAction.redeploy;
-      primary = DetailActionButton(
-        label: 'Deploy',
-        icon: AppIcons.deployments,
-        loading: busy,
-        onPressed: () => onAction(StackAction.redeploy),
-      );
-    } else if (needsDeploy) {
-      primaryAction = StackAction.redeploy;
-      primary = DetailActionButton(
-        label: 'Redeploy',
-        icon: AppIcons.deployments,
-        loading: busy,
-        onPressed: () => onAction(StackAction.redeploy),
-      );
-    } else if (paused) {
-      primaryAction = StackAction.unpause;
-      primary = DetailActionButton(
-        label: 'Resume',
-        icon: AppIcons.play,
-        loading: busy,
-        onPressed: () => onAction(StackAction.unpause),
-      );
-    } else {
-      primaryAction = StackAction.restart;
-      primary = DetailActionButton(
-        label: 'Restart',
-        icon: AppIcons.refresh,
-        loading: busy,
-        onPressed: () => onAction(StackAction.restart),
       );
     }
 
     VoidCallback call(StackAction action) =>
         () => onAction(action);
 
-    final lifecycle = <DetailActionItem>[
-      if (!running && !paused) ResourceMenuItems.start(call(StackAction.start)),
-      // The primary button already covers Restart / Resume.
-      if (running && primaryAction != StackAction.restart)
-        ResourceMenuItems.restart(call(StackAction.restart)),
-      if (running) ResourceMenuItems.pause(call(StackAction.pause)),
-      if (running || paused) ResourceMenuItems.stop(call(StackAction.stop)),
-    ];
+    final running =
+        state.isRunning ||
+        state == StackState.unhealthy ||
+        state == StackState.restarting;
+    final paused = state == StackState.paused;
+    // Has containers that can be started again without a deploy.
+    final stopped =
+        state == StackState.stopped ||
+        state == StackState.created ||
+        state == StackState.dead;
+
+    final deploy = DetailActionButton(
+      label: 'Deploy',
+      icon: AppIcons.deployments,
+      loading: busy && !paused,
+      onPressed: call(StackAction.redeploy),
+    );
 
     return DetailActionBar(
-      padding: const EdgeInsets.only(bottom: AppSpacing.md),
-      primary: primary,
+      primary: paused && !onSwarm
+          ? DetailActionButton(
+              label: 'Resume',
+              icon: AppIcons.play,
+              loading: busy,
+              onPressed: call(StackAction.unpause),
+            )
+          : deploy,
+      secondary: [
+        if (paused && !onSwarm) deploy,
+        if (running && !onSwarm)
+          DetailActionButton(
+            label: 'Restart',
+            icon: AppIcons.restart,
+            onPressed: call(StackAction.restart),
+          ),
+        if (stopped && !onSwarm)
+          DetailActionButton(
+            label: 'Start',
+            icon: AppIcons.play,
+            onPressed: call(StackAction.start),
+          ),
+        if ((running || paused) && !onSwarm)
+          DetailActionButton(
+            label: 'Stop',
+            icon: AppIcons.stop,
+            onPressed: call(StackAction.stop),
+          ),
+      ],
       moreGroups: [
         ...resourceMenuGroups(
-          lifecycle: lifecycle,
+          lifecycle: [
+            if (!running && !paused && !stopped && !onSwarm)
+              ResourceMenuItems.start(call(StackAction.start)),
+            if (running && !onSwarm)
+              ResourceMenuItems.pause(call(StackAction.pause)),
+          ],
           maintenance: [
-            ResourceMenuItems.pullImages(call(StackAction.pullImages)),
+            if (!onSwarm)
+              ResourceMenuItems.pullImages(call(StackAction.pullImages)),
             ResourceMenuItems.checkUpdates(call(StackAction.checkUpdates)),
             DetailActionItem(
               label: 'Refresh cache',
@@ -130,8 +130,6 @@ class StackActionBar extends StatelessWidget {
             ResourceMenuItems.deployIfChanged(
               call(StackAction.deployIfChanged),
             ),
-            if (running && primaryAction != StackAction.redeploy)
-              ResourceMenuItems.redeploy(call(StackAction.redeploy)),
           ],
           danger: [ResourceMenuItems.destroy(call(StackAction.destroy))],
         ),

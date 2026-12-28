@@ -12,6 +12,8 @@ const List<String> maintenanceScheduleTypes = <String>[
   'OneTime',
 ];
 
+const _coreTimezone = 'Core timezone';
+
 String maintenanceScheduleTypeLabel(String type) =>
     type == 'OneTime' ? 'One-time' : type;
 
@@ -43,6 +45,8 @@ class MaintenanceWindowDraft {
   final int hour;
   final int minute;
   final int durationMinutes;
+
+  /// Empty means the timezone of Komodo Core.
   final String timezone;
   final bool enabled;
 
@@ -195,7 +199,7 @@ class _MaintenanceWindowsListSheetState
                 title: Text(w.name.isEmpty ? 'Maintenance' : w.name),
                 subtitle: Text(
                   '${maintenanceScheduleTypeLabel(w.scheduleType)} • '
-                  '${w.timezone}',
+                  '${w.timezone.isEmpty ? _coreTimezone : w.timezone}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -293,8 +297,20 @@ class _MaintenanceWindowEditorSheetState
     super.dispose();
   }
 
+  /// Error for a number outside [min]..[max], or null when it is valid.
+  static String? _rangeError(
+    TextEditingController controller,
+    int min, [
+    int? max,
+  ]) {
+    final value = int.tryParse(controller.text.trim());
+    if (value != null && value >= min && (max == null || value <= max)) {
+      return null;
+    }
+    return max == null ? 'At least $min' : '$min to $max';
+  }
+
   MaintenanceWindowDraft _build() {
-    final tz = _timezone.text.trim();
     return MaintenanceWindowDraft(
       name: _name.text.trim(),
       description: _description.text.trim(),
@@ -304,7 +320,7 @@ class _MaintenanceWindowEditorSheetState
       hour: int.tryParse(_hour.text.trim()) ?? 0,
       minute: int.tryParse(_minute.text.trim()) ?? 0,
       durationMinutes: int.tryParse(_duration.text.trim()) ?? 60,
-      timezone: tz.isEmpty ? 'UTC' : tz,
+      timezone: _timezone.text.trim(),
       enabled: _enabled,
     );
   }
@@ -314,11 +330,18 @@ class _MaintenanceWindowEditorSheetState
     final isEditing = widget.initial != null;
     final nameEmpty = _name.text.trim().isEmpty;
     void changed() => setState(() {});
+    final hourError = _rangeError(_hour, 0, 23);
+    final minuteError = _rangeError(_minute, 0, 59);
+    final durationError = _rangeError(_duration, 1);
 
     return EditorSheetScaffold(
       title: isEditing ? 'Edit window' : 'Add window',
       dirty: _build() != _initial,
-      canSave: !nameEmpty,
+      canSave:
+          !nameEmpty &&
+          hourError == null &&
+          minuteError == null &&
+          durationError == null,
       onSave: () => Navigator.of(context).pop(_build()),
       child: Column(
         children: [
@@ -384,7 +407,10 @@ class _MaintenanceWindowEditorSheetState
                   keyboardType: TextInputType.number,
                   textInputAction: TextInputAction.next,
                   onChanged: (_) => changed(),
-                  decoration: const InputDecoration(labelText: 'Hour'),
+                  decoration: InputDecoration(
+                    labelText: 'Hour',
+                    errorText: hourError,
+                  ),
                 ),
               ),
               const SizedBox(width: AppSpacing.md),
@@ -394,7 +420,10 @@ class _MaintenanceWindowEditorSheetState
                   keyboardType: TextInputType.number,
                   textInputAction: TextInputAction.next,
                   onChanged: (_) => changed(),
-                  decoration: const InputDecoration(labelText: 'Minute'),
+                  decoration: InputDecoration(
+                    labelText: 'Minute',
+                    errorText: minuteError,
+                  ),
                 ),
               ),
             ],
@@ -405,14 +434,21 @@ class _MaintenanceWindowEditorSheetState
             keyboardType: TextInputType.number,
             textInputAction: TextInputAction.next,
             onChanged: (_) => changed(),
-            decoration: const InputDecoration(labelText: 'Duration (minutes)'),
+            decoration: InputDecoration(
+              labelText: 'Duration (minutes)',
+              errorText: durationError,
+            ),
           ),
           const SizedBox(height: AppSpacing.md),
           TextField(
             controller: _timezone,
             textInputAction: TextInputAction.done,
             onChanged: (_) => changed(),
-            decoration: const InputDecoration(labelText: 'Timezone'),
+            decoration: const InputDecoration(
+              labelText: 'Timezone',
+              hintText: _coreTimezone,
+              floatingLabelBehavior: FloatingLabelBehavior.always,
+            ),
           ),
           const SizedBox(height: AppSpacing.sm),
           SwitchListTile.adaptive(

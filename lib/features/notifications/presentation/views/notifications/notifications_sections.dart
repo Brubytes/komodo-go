@@ -4,22 +4,27 @@ import 'package:gap/gap.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:komodo_go/core/async/async_value_x.dart';
+import 'package:komodo_go/core/error/failures.dart';
 import 'package:komodo_go/core/router/app_router.dart';
 import 'package:komodo_go/core/theme/app_tokens.dart';
-import 'package:komodo_go/core/theme/status_colors.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
 import 'package:komodo_go/core/ui/app_motion.dart';
+import 'package:komodo_go/core/utils/relative_time.dart';
 import 'package:komodo_go/core/widgets/async/async_content.dart';
 import 'package:komodo_go/core/widgets/detail/detail_pills.dart';
 import 'package:komodo_go/core/widgets/filters/app_filter_chip.dart';
 import 'package:komodo_go/core/widgets/layout/list_detail_layout.dart';
 import 'package:komodo_go/core/widgets/loading/app_skeleton.dart';
+import 'package:komodo_go/core/widgets/resource_list/resource_card.dart';
+import 'package:komodo_go/core/widgets/resource_list/resource_card_support.dart';
+import 'package:komodo_go/core/widgets/resource_list/resource_usage_line.dart';
 import 'package:komodo_go/core/widgets/scroll/new_items_hold.dart';
 import 'package:komodo_go/core/widgets/segmented/app_segmented_control.dart';
-import 'package:komodo_go/core/widgets/surfaces/app_card_surface.dart';
+import 'package:komodo_go/core/widgets/surfaces/row_group.dart';
 import 'package:komodo_go/features/notifications/data/models/alert.dart';
 import 'package:komodo_go/features/notifications/data/models/resource_target.dart';
 import 'package:komodo_go/features/notifications/data/models/update_list_item.dart';
+import 'package:komodo_go/features/notifications/data/models/update_operator.dart';
 import 'package:komodo_go/features/notifications/presentation/providers/alerts_provider.dart';
 import 'package:komodo_go/features/notifications/presentation/providers/notification_filters_provider.dart';
 import 'package:komodo_go/features/notifications/presentation/providers/target_display_name_provider.dart';
@@ -27,10 +32,18 @@ import 'package:komodo_go/features/notifications/presentation/providers/updates_
 import 'package:komodo_go/features/notifications/presentation/utils/alert_navigation_utils.dart';
 import 'package:komodo_go/features/notifications/presentation/utils/alerts_error_utils.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:skeletonizer/skeletonizer.dart';
 
 class AlertsTab extends ConsumerStatefulWidget {
-  const AlertsTab({this.onOpenUpdates, this.selectedAlertId, super.key});
+  const AlertsTab({
+    this.onOpenUpdates,
+    this.selectedAlertId,
+    this.showFilters = false,
+    super.key,
+  });
+
+  /// Shows the filter chips. While hidden, the filter button counts the active
+  /// filters.
+  final bool showFilters;
 
   final VoidCallback? onOpenUpdates;
 
@@ -115,6 +128,7 @@ class _AlertsTabState extends ConsumerState<AlertsTab>
           ),
         ),
         _FilterBar(
+          visible: widget.showFilters,
           chips: [
             AppFilterChip(
               key: const ValueKey('alerts_filter_critical'),
@@ -180,18 +194,17 @@ class _AlertsTabState extends ConsumerState<AlertsTab>
                         showProgress: !_pulling,
                         errorTitle: 'Failed to load alerts',
                         onRetry: () => unawaited(refreshActive()),
-                        skeletonBuilder: (_) => const _AlertsSkeletonList(),
+                        skeletonBuilder: (_) => const _RowsSkeletonList(),
                         builder: (context, state) {
                           if (state.items.isEmpty && filters.isDefault) {
                             return const NotificationsEmptyState(
-                              icon: AppIcons.warning,
+                              icon: AppIcons.ok,
                               title: 'No open alerts',
                               description: 'You’re all caught up.',
                             );
                           }
 
                           final items = shownAlerts ?? state.items;
-                          final isEmpty = items.isEmpty;
                           final hasMore = state.nextPage != null;
 
                           return NotificationListener<ScrollNotification>(
@@ -203,63 +216,45 @@ class _AlertsTabState extends ConsumerState<AlertsTab>
                               }
                               return false;
                             },
-                            child: ListView.separated(
+                            child: _GroupedList(
                               key: ValueKey(filters),
-                              physics: const AlwaysScrollableScrollPhysics(),
-                              padding: EdgeInsets.fromLTRB(
-                                AppSpacing.lg,
-                                AppSpacing.sm,
-                                AppSpacing.lg,
-                                AppSpacing.lg +
-                                    MediaQuery.paddingOf(context).bottom,
+                              itemCount: items.length,
+                              itemBuilder: (context, index) => _intro.wrap(
+                                index,
+                                AlertTile(
+                                  alert: items[index],
+                                  selected:
+                                      items[index].id == widget.selectedAlertId,
+                                ),
+                                id: items[index].id,
                               ),
-                              itemCount:
-                                  (isEmpty ? 1 : items.length) +
-                                  (hasMore ? 1 : 0),
-                              separatorBuilder: (_, _) =>
-                                  const Gap(AppSpacing.md),
-                              itemBuilder: (context, index) {
-                                if (isEmpty && index == 0) {
-                                  final filtered =
-                                      filters.level != null ||
-                                      filters.targetType != null;
-                                  return _FilteredEmptyMessage(
-                                    message: filtered
-                                        ? 'No matching alerts'
-                                        : 'No resolved alerts',
-                                    showAllLabel: filtered
-                                        ? 'Clear filters'
-                                        : 'Show open alerts',
-                                    onShowAll: () => updateFilters(
-                                      AlertFilters(
-                                        unresolvedOnly:
-                                            !filtered || filters.unresolvedOnly,
-                                      ),
+                              empty: () {
+                                final filtered =
+                                    filters.level != null ||
+                                    filters.targetType != null;
+                                return _FilteredEmptyMessage(
+                                  message: filtered
+                                      ? 'No matching alerts'
+                                      : 'No resolved alerts',
+                                  showAllLabel: filtered
+                                      ? 'Clear filters'
+                                      : 'Show open alerts',
+                                  onShowAll: () => updateFilters(
+                                    AlertFilters(
+                                      unresolvedOnly:
+                                          !filtered || filters.unresolvedOnly,
                                     ),
-                                  );
-                                }
-                                final isFooter = isEmpty
-                                    ? index > 0
-                                    : index >= items.length;
-                                if (isFooter) {
-                                  return PaginationFooter(
-                                    isLoading: state.isLoadingMore,
-                                    onLoadMore: () =>
-                                        unawaited(fetchMoreActive()),
-                                  );
-                                }
-
-                                return _intro.wrap(
-                                  index,
-                                  AlertTile(
-                                    alert: items[index],
-                                    selected:
-                                        items[index].id ==
-                                        widget.selectedAlertId,
                                   ),
-                                  id: items[index].id,
                                 );
                               },
+                              footer: hasMore
+                                  ? PaginationFooter(
+                                      isLoading: state.isLoadingMore,
+                                      failure: state.loadMoreFailure,
+                                      onLoadMore: () =>
+                                          unawaited(fetchMoreActive()),
+                                    )
+                                  : null,
                             ),
                           );
                         },
@@ -292,28 +287,19 @@ class _AlertsTabState extends ConsumerState<AlertsTab>
   }
 }
 
-/// Borderless, left-aligned row of tonal filter chips.
+/// Filter chips, folded away until the filter button opens them.
 class _FilterBar extends StatelessWidget {
-  const _FilterBar({required this.chips});
+  const _FilterBar({required this.chips, required this.visible});
 
   final List<Widget> chips;
+  final bool visible;
 
   @override
   Widget build(BuildContext context) {
-    // Continues the app bar header (which has no border of its own here),
-    // so the hairline sits under the chips and closes the whole header.
-    final scheme = Theme.of(context).colorScheme;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: scheme.surface,
-        border: Border(
-          bottom: BorderSide(
-            color: scheme.outlineVariant.withValues(alpha: 0.35),
-          ),
-        ),
-      ),
+    return AppExpand(
+      expanded: visible,
       child: Padding(
-        padding: const EdgeInsets.only(bottom: 6),
+        padding: const EdgeInsets.symmetric(vertical: 4),
         child: AppFilterChipBar(verticalPadding: 2, children: chips),
       ),
     );
@@ -351,7 +337,15 @@ class _FilteredEmptyMessage extends StatelessWidget {
 }
 
 class UpdatesTab extends ConsumerStatefulWidget {
-  const UpdatesTab({this.selectedUpdateId, super.key});
+  const UpdatesTab({
+    this.selectedUpdateId,
+    this.showFilters = false,
+    super.key,
+  });
+
+  /// Shows the filter chips. While hidden, the filter button counts the active
+  /// filters.
+  final bool showFilters;
 
   /// Update open in the detail pane, highlighted in the list.
   final String? selectedUpdateId;
@@ -403,6 +397,7 @@ class _UpdatesTabState extends ConsumerState<UpdatesTab>
     return Column(
       children: [
         _FilterBar(
+          visible: widget.showFilters,
           chips: [
             AppFilterChip(
               key: const ValueKey('updates_filter_failed'),
@@ -475,7 +470,7 @@ class _UpdatesTabState extends ConsumerState<UpdatesTab>
                   showProgress: !_pulling,
                   errorTitle: 'Failed to load updates',
                   onRetry: () => unawaited(refreshActive()),
-                  skeletonBuilder: (_) => const _UpdatesSkeletonList(),
+                  skeletonBuilder: (_) => const _RowsSkeletonList(),
                   builder: (context, state) {
                     if (state.items.isEmpty && filters.isDefault) {
                       return const NotificationsEmptyState(
@@ -486,7 +481,6 @@ class _UpdatesTabState extends ConsumerState<UpdatesTab>
                     }
 
                     final items = shownUpdates ?? state.items;
-                    final isEmpty = items.isEmpty;
                     final hasMore = state.nextPage != null;
 
                     return NotificationListener<ScrollNotification>(
@@ -498,50 +492,33 @@ class _UpdatesTabState extends ConsumerState<UpdatesTab>
                         }
                         return false;
                       },
-                      child: ListView.separated(
-                        physics: const AlwaysScrollableScrollPhysics(),
-                        padding: EdgeInsets.fromLTRB(
-                          AppSpacing.lg,
-                          AppSpacing.sm,
-                          AppSpacing.lg,
-                          AppSpacing.lg + MediaQuery.paddingOf(context).bottom,
+                      child: _GroupedList(
+                        itemCount: items.length,
+                        itemBuilder: (context, index) => _intro.wrap(
+                          index,
+                          UpdateTile(
+                            update: items[index],
+                            selected:
+                                items[index].id == widget.selectedUpdateId,
+                          ),
+                          id: items[index].id,
                         ),
-                        itemCount:
-                            (isEmpty ? 1 : items.length) + (hasMore ? 1 : 0),
-                        separatorBuilder: (_, _) => const Gap(AppSpacing.md),
-                        itemBuilder: (context, index) {
-                          if (isEmpty && index == 0) {
-                            return _FilteredEmptyMessage(
-                              message:
-                                  filters.status == UpdateStatus.failed &&
-                                      filters.targetType == null
-                                  ? 'No failed updates'
-                                  : 'No matching updates',
-                              showAllLabel: 'Show all updates',
-                              onShowAll: () =>
-                                  updateFilters(const UpdateFilters()),
-                            );
-                          }
-                          final isFooter = isEmpty
-                              ? index > 0
-                              : index >= items.length;
-                          if (isFooter) {
-                            return PaginationFooter(
-                              isLoading: state.isLoadingMore,
-                              onLoadMore: () => unawaited(fetchMoreActive()),
-                            );
-                          }
-
-                          return _intro.wrap(
-                            index,
-                            UpdateTile(
-                              update: items[index],
-                              selected:
-                                  items[index].id == widget.selectedUpdateId,
-                            ),
-                            id: items[index].id,
-                          );
-                        },
+                        empty: () => _FilteredEmptyMessage(
+                          message:
+                              filters.status == UpdateStatus.failed &&
+                                  filters.targetType == null
+                              ? 'No failed updates'
+                              : 'No matching updates',
+                          showAllLabel: 'Show all updates',
+                          onShowAll: () => updateFilters(const UpdateFilters()),
+                        ),
+                        footer: hasMore
+                            ? PaginationFooter(
+                                isLoading: state.isLoadingMore,
+                                failure: state.loadMoreFailure,
+                                onLoadMore: () => unawaited(fetchMoreActive()),
+                              )
+                            : null,
                       ),
                     );
                   },
@@ -598,7 +575,9 @@ class _TargetTypeFilterChip extends StatelessWidget {
             child: Row(
               children: [
                 Icon(
-                  selected == type ? AppIcons.check : _iconForTargetType(type),
+                  selected == type
+                      ? AppIcons.check
+                      : notificationTargetIcon(type),
                   size: 16,
                 ),
                 const Gap(8),
@@ -620,6 +599,51 @@ class _TargetTypeFilterChip extends StatelessWidget {
 
 const _clearTargetSentinel = Object();
 
+/// Scrolling list of rows in one card, with a footer below it.
+class _GroupedList extends StatelessWidget {
+  const _GroupedList({
+    required this.itemCount,
+    required this.itemBuilder,
+    required this.empty,
+    this.footer,
+    super.key,
+  });
+
+  final int itemCount;
+  final IndexedWidgetBuilder itemBuilder;
+  final Widget Function() empty;
+  final Widget? footer;
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomScrollView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      slivers: [
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            AppSpacing.sm,
+            AppSpacing.lg,
+            AppSpacing.lg,
+          ),
+          sliver: itemCount == 0
+              ? SliverToBoxAdapter(child: empty())
+              : SliverRowGroup(itemCount: itemCount, itemBuilder: itemBuilder),
+        ),
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: EdgeInsets.only(
+              bottom: MediaQuery.paddingOf(context).bottom,
+            ),
+            child: footer,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Row for one alert: what it is about, its severity and what happened.
 class AlertTile extends ConsumerWidget {
   const AlertTile({required this.alert, this.selected = false, super.key});
 
@@ -630,138 +654,109 @@ class AlertTile extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final scheme = Theme.of(context).colorScheme;
     final route = routeForAlert(alert);
-
-    final title = alert.payload.displayTitle;
-    final primary = alert.payload.primaryName;
+    final happened = alert.payload.displayTitle;
+    final primary = alert.payload.primaryName?.trim() ?? '';
     final target = alert.target;
-    // While the name loads, show no extra line rather than the generic type
-    // label ("Server"): the label usually differs from [primary] and would add
-    // a line that disappears once the real name (usually equal to [primary])
-    // arrives, changing the tile height mid-scroll.
-    final targetName = target == null
+    // Only fills in when the payload carries no name; the row keeps its
+    // height while the name loads.
+    final targetName = target == null || primary.isNotEmpty
         ? null
         : switch (ref.watch(targetDisplayNameProvider(target))) {
             AsyncValue(:final value?) => value,
             AsyncError() => target.displayName,
             _ => null,
           };
+    final subject = primary.isNotEmpty ? primary : targetName ?? '';
 
-    final severityColor = switch (alert.level) {
-      SeverityLevel.critical => scheme.error,
-      SeverityLevel.warning => scheme.statusWarning,
-      SeverityLevel.ok => scheme.statusSuccess,
-      SeverityLevel.unknown => scheme.onSurfaceVariant,
-    };
-
-    final cardRadius = BorderRadius.circular(AppTokens.radiusLg);
-
-    // Tapping the row opens the alert's details (in the pane when side by
-    // side, as a page otherwise); the icon jumps to its target.
-    final canOpen = alert.id.isNotEmpty;
-
-    return RepaintBoundary(
-      child: SelectionHighlight(
-        selected: selected,
-        child: AppPressable(
-          enabled: canOpen,
-          child: AppCardSurface(
-            padding: EdgeInsets.zero,
-            child: Material(
-              color: Colors.transparent,
-              borderRadius: cardRadius,
-              clipBehavior: Clip.antiAlias,
-              child: ListTile(
-                titleAlignment: ListTileTitleAlignment.top,
-                // Room for the status chip plus the open-resource icon.
-                isThreeLine: true,
-                leading: Icon(_iconForAlert(alert), color: severityColor),
-                title: Text(title),
-                subtitle: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (primary != null && primary.isNotEmpty) Text(primary),
-                    // The target name usually equals the payload's primary name;
-                    // only show it when it adds information.
-                    if (targetName != null &&
-                        targetName.isNotEmpty &&
-                        targetName != primary) ...[
-                      const Gap(AppSpacing.xs),
-                      Text(
-                        targetName,
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                    const Gap(AppSpacing.xs),
-                    Text(
-                      alert.resolved ? 'Resolved' : 'Open',
-                      style: Theme.of(context).textTheme.labelMedium,
-                    ),
-                    Row(
-                      children: [
-                        Icon(
-                          AppIcons.clock,
-                          size: 16,
-                          color: scheme.onSurfaceVariant,
-                        ),
-                        const Gap(AppSpacing.xs),
-                        Expanded(
-                          child: Text(
-                            _formatTimestamp(alert.timestamp.toLocal()),
-                            style: Theme.of(context).textTheme.bodyMedium
-                                ?.copyWith(
-                                  color: scheme.onSurfaceVariant,
-                                ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-                trailing: SizedBox(
-                  width: 108,
-                  child: OverflowBox(
-                    alignment: Alignment.topRight,
-                    maxHeight: 96,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        NotificationsStatusChip(
-                          label: _labelForSeverity(alert.level),
-                          kind: _chipKindForAlertLevel(alert.level),
-                        ),
-                        if (route != null)
-                          OpenResourceButton(
-                            key: ValueKey('alert_open_resource_${alert.id}'),
-                            route: route,
-                            replaceStack: true,
-                          )
-                        else
-                          // Keeps the row height stable without a destination.
-                          const SizedBox(height: 32),
-                      ],
-                    ),
-                  ),
-                ),
-
-                onTap: !canOpen
-                    ? null
-                    : () => context.openDetail(
-                        '${AppRoutes.alertDetails}/${Uri.encodeComponent(alert.id)}',
-                      ),
-              ),
-            ),
-          ),
+    return SelectionHighlight(
+      selected: selected,
+      child: ResourceCard(
+        icon: notificationTargetIcon(target?.type),
+        title: subject.isEmpty ? happened : subject,
+        status: ResourceStatusSpec(
+          label: _labelForSeverity(alert.level),
+          icon: AppIcons.alert,
+          tone: severityTone(alert.level),
         ),
+        details: _RowDetails(
+          text: [
+            if (subject.isNotEmpty) happened,
+            if (alert.resolved) 'Resolved',
+          ].join(' · '),
+          time: formatTimeAgo(alert.timestamp.millisecondsSinceEpoch),
+        ),
+        // Tapping the row opens the alert (in the pane when side by side);
+        // the icon jumps to its target.
+        onTap: alert.id.isEmpty
+            ? null
+            : () => context.openDetail(
+                '${AppRoutes.alertDetails}/${Uri.encodeComponent(alert.id)}',
+              ),
+        trailing: route == null
+            ? const SizedBox(width: 40)
+            : OpenResourceButton(
+                key: ValueKey('alert_open_resource_${alert.id}'),
+                route: route,
+                replaceStack: true,
+              ),
       ),
     );
   }
 }
 
+/// Web colors of the alert levels.
+PillTone severityTone(SeverityLevel level) => switch (level) {
+  SeverityLevel.ok => PillTone.success,
+  SeverityLevel.warning => PillTone.warning,
+  SeverityLevel.critical => PillTone.alert,
+  SeverityLevel.unknown => PillTone.unknown,
+};
+
+/// Muted second line of a row with the time on the right.
+class _RowDetails extends StatelessWidget {
+  const _RowDetails({required this.text, required this.time});
+
+  final String text;
+  final String time;
+
+  static TextStyle? styleOf(BuildContext context) =>
+      Theme.of(context).textTheme.bodyMedium?.copyWith(
+        fontSize: 13,
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final style = styleOf(context);
+    if (usesLargeText(context)) {
+      return Wrap(
+        spacing: AppSpacing.sm,
+        children: [
+          if (text.isNotEmpty) Text(text, style: style),
+          Text(time, style: style),
+        ],
+      );
+    }
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            text,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: style,
+          ),
+        ),
+        const Gap(AppSpacing.sm),
+        Text(time, style: style),
+      ],
+    );
+  }
+}
+
+/// Row for one update. Inside a resource's own screen it is reduced to what
+/// ran, the outcome and when.
 class UpdateTile extends ConsumerWidget {
   const UpdateTile({
     required this.update,
@@ -782,16 +777,15 @@ class UpdateTile extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final scheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
     final route = routeForUpdate(update);
-
-    final title = update.operation.isNotEmpty
+    final operation = update.operation.isNotEmpty
         ? _humanizeVariant(update.operation)
         : 'Update';
     final target = update.target;
-    final operator = _bestOperatorLabel(update);
-    final startTime = _formatDateTime(update.timestamp.toLocal());
+    final operator = updateOperatorLabel([
+      update.username,
+      update.operatorName,
+    ]);
     final isCurrent =
         currentTargetId != null &&
         target != null &&
@@ -812,104 +806,117 @@ class UpdateTile extends ConsumerWidget {
             target.type == ResourceTargetType.unknown
         ? null
         : routeForTarget(target, displayName: targetName);
+    final status = updateStatusSpec(update);
+    final time = formatTimeAgo(update.timestamp.millisecondsSinceEpoch);
+    void open() => context.openDetail(route!);
 
-    final muted = textTheme.bodySmall?.copyWith(
-      color: scheme.onSurfaceVariant,
-    );
-    final cardRadius = BorderRadius.circular(AppTokens.radiusLg);
-
-    return RepaintBoundary(
-      child: SelectionHighlight(
+    // Nothing for a second line: badge and time go to the end of the row, so
+    // the title is centered next to them.
+    if (isCurrent && operator == null && !usesLargeText(context)) {
+      final scheme = Theme.of(context).colorScheme;
+      return SelectionHighlight(
         selected: selected,
-        child: AppPressable(
-          enabled: route != null,
-          child: AppCardSurface(
-            padding: EdgeInsets.zero,
-            child: Material(
-              color: Colors.transparent,
-              borderRadius: cardRadius,
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                onTap: route == null ? null : () => context.openDetail(route),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.lg,
-                    AppSpacing.md,
-                    AppSpacing.md,
-                    AppSpacing.md,
-                  ),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.only(top: 2),
-                        child: Icon(
-                          _iconForTargetType(target?.type),
-                          color: scheme.primary,
-                          size: 22,
-                        ),
-                      ),
-                      const SizedBox(width: AppSpacing.md),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: textTheme.titleSmall?.copyWith(
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            if (!isCurrent)
-                              Padding(
-                                padding: const EdgeInsets.only(
-                                  top: AppSpacing.xxs,
-                                ),
-                                child: Text(
-                                  targetName,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: muted,
-                                ),
-                              ),
-                            Padding(
-                              padding: const EdgeInsets.only(
-                                top: AppSpacing.xxs,
-                              ),
-                              child: Text(
-                                operator == null
-                                    ? startTime
-                                    : '$startTime  ·  $operator',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: muted,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: AppSpacing.sm),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          _updateStatusPill(update),
-                          if (resourceRoute != null)
-                            OpenResourceButton(
-                              key: ValueKey(
-                                'update_open_resource_${update.id}',
-                              ),
-                              route: resourceRoute,
-                            ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ),
+        child: ResourceCard(
+          icon: _outcomeIcon(status.tone),
+          iconColor: pillToneAccent(scheme, status.tone),
+          title: operation,
+          trailing: Padding(
+            // Lines up with the badge of rows without a trailing widget.
+            padding: const EdgeInsets.only(left: AppSpacing.sm, right: 12),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              spacing: 3,
+              children: [
+                StatePill(label: status.label, tone: status.tone),
+                Text(time, style: _RowDetails.styleOf(context)),
+              ],
             ),
           ),
+          onTap: route == null ? null : open,
+        ),
+      );
+    }
+
+    return SelectionHighlight(
+      selected: selected,
+      child: ResourceCard(
+        icon: isCurrent
+            ? _outcomeIcon(status.tone)
+            : notificationTargetIcon(target?.type),
+        title: isCurrent ? operation : targetName,
+        status: status,
+        details: _RowDetails(
+          text: [
+            if (!isCurrent) operation,
+            ?operator,
+          ].join(' · '),
+          time: time,
+        ),
+        onTap: route == null ? null : open,
+        trailing: resourceRoute == null
+            ? (isCurrent ? null : const SizedBox(width: 40))
+            : OpenResourceButton(
+                key: ValueKey('update_open_resource_${update.id}'),
+                route: resourceRoute,
+              ),
+      ),
+    );
+  }
+}
+
+IconData _outcomeIcon(PillTone tone) => switch (tone) {
+  PillTone.success => AppIcons.check,
+  PillTone.alert => AppIcons.close,
+  PillTone.warning => AppIcons.loading,
+  _ => AppIcons.pending,
+};
+
+/// One line for an update of the current resource: outcome, what ran, when.
+class UpdateSummaryRow extends StatelessWidget {
+  const UpdateSummaryRow({required this.update, super.key});
+
+  final UpdateListItem update;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final status = updateStatusSpec(update);
+    final route = routeForUpdate(update);
+    return InkWell(
+      onTap: route == null ? null : () => context.openDetail(route),
+      borderRadius: RowGroupItem.radiusOf(context),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        child: Row(
+          children: [
+            Icon(
+              _outcomeIcon(status.tone),
+              size: 18,
+              color: pillToneAccent(scheme, status.tone),
+              semanticLabel: status.label,
+            ),
+            const Gap(12),
+            Expanded(
+              child: Text(
+                update.operation.isEmpty
+                    ? 'Update'
+                    : _humanizeVariant(update.operation),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: textTheme.bodyLarge?.copyWith(fontSize: 15),
+              ),
+            ),
+            const Gap(AppSpacing.sm),
+            Text(
+              formatTimeAgo(update.timestamp.millisecondsSinceEpoch),
+              style: textTheme.bodyMedium?.copyWith(
+                fontSize: 13,
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -952,10 +959,14 @@ class PaginationFooter extends StatelessWidget {
   const PaginationFooter({
     required this.isLoading,
     required this.onLoadMore,
+    this.failure,
     super.key,
   });
 
   final bool isLoading;
+
+  /// Shown above the button when the last attempt failed.
+  final Failure? failure;
   final VoidCallback onLoadMore;
 
   @override
@@ -967,11 +978,26 @@ class PaginationFooter extends StatelessWidget {
       );
     }
 
-    return Center(
-      child: FilledButton.tonal(
-        onPressed: onLoadMore,
-        child: const Text('Load more'),
-      ),
+    final failure = this.failure;
+    final theme = Theme.of(context);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (failure != null) ...[
+          Text(
+            "Couldn't load more. ${failure.displayMessage}",
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.error,
+            ),
+          ),
+          const Gap(AppSpacing.sm),
+        ],
+        FilledButton.tonal(
+          onPressed: onLoadMore,
+          child: Text(failure == null ? 'Load more' : 'Try again'),
+        ),
+      ],
     );
   }
 }
@@ -1030,96 +1056,17 @@ class NotificationsEmptyState extends StatelessWidget {
   }
 }
 
-class _AlertsSkeletonList extends StatelessWidget {
-  const _AlertsSkeletonList();
+class _RowsSkeletonList extends StatelessWidget {
+  const _RowsSkeletonList();
 
   @override
-  Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-
-    return Skeletonizer(
-      child: ListView.separated(
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        itemCount: 6,
-        separatorBuilder: (_, _) => const Gap(AppSpacing.md),
-        itemBuilder: (_, _) => AppCardSurface(
-          padding: EdgeInsets.zero,
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const CircleAvatar(radius: 16),
-                const Gap(AppSpacing.md),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Alert title', style: textTheme.titleSmall),
-                      const Gap(AppSpacing.xs),
-                      Text('Primary detail', style: textTheme.bodySmall),
-                      const Gap(AppSpacing.xs),
-                      Text('Target • Time', style: textTheme.bodySmall),
-                    ],
-                  ),
-                ),
-                const Gap(AppSpacing.sm),
-                const Chip(label: Text('OPEN')),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _UpdatesSkeletonList extends StatelessWidget {
-  const _UpdatesSkeletonList();
-
-  @override
-  Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-
-    return Skeletonizer(
-      child: ListView.separated(
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        itemCount: 6,
-        separatorBuilder: (_, _) => const Gap(AppSpacing.md),
-        itemBuilder: (_, _) => AppCardSurface(
-          padding: EdgeInsets.zero,
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const CircleAvatar(radius: 16),
-                const Gap(AppSpacing.md),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Update title', style: textTheme.titleSmall),
-                      const Gap(AppSpacing.xs),
-                      Text('Detail line', style: textTheme.bodySmall),
-                      const Gap(AppSpacing.xs),
-                      Text('Resource • Time', style: textTheme.bodySmall),
-                    ],
-                  ),
-                ),
-                const Gap(AppSpacing.sm),
-                const Chip(label: Text('NEW')),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => const SingleChildScrollView(
+    physics: NeverScrollableScrollPhysics(),
+    child: ResourceCardSkeletonList(
+      title: 'Resource name',
+      subtitle: 'What happened to it',
+    ),
+  );
 }
 
 class NotificationsErrorState extends StatelessWidget {
@@ -1199,81 +1146,7 @@ class NotificationsErrorState extends StatelessWidget {
   }
 }
 
-enum NotificationsStatusChipKind { success, warning, error, neutral, working }
-
-class NotificationsStatusChip extends StatelessWidget {
-  const NotificationsStatusChip({
-    required this.label,
-    required this.kind,
-    super.key,
-  });
-
-  final String label;
-  final NotificationsStatusChipKind kind;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-
-    final (bg, fg) = switch (kind) {
-      NotificationsStatusChipKind.success => (
-        scheme.statusSuccessContainer,
-        scheme.statusSuccess,
-      ),
-      NotificationsStatusChipKind.warning => (
-        scheme.statusWarningContainer,
-        scheme.statusWarning,
-      ),
-      NotificationsStatusChipKind.error => (
-        scheme.errorContainer,
-        scheme.onErrorContainer,
-      ),
-      NotificationsStatusChipKind.working => (
-        scheme.primaryContainer,
-        scheme.onPrimaryContainer,
-      ),
-      NotificationsStatusChipKind.neutral => (
-        scheme.surfaceContainerHighest,
-        scheme.onSurfaceVariant,
-      ),
-    };
-
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.sm,
-        vertical: 6,
-      ),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Text(
-        label,
-        style: Theme.of(context).textTheme.labelMedium?.copyWith(color: fg),
-      ),
-    );
-  }
-}
-
-String _formatTimestamp(DateTime dateTime) {
-  final local = dateTime.toLocal();
-  final now = DateTime.now();
-  final difference = now.difference(local);
-
-  if (difference.inMinutes < 1) return 'just now';
-  if (difference.inMinutes < 60) return '${difference.inMinutes}m ago';
-  if (difference.inHours < 24) return '${difference.inHours}h ago';
-  if (difference.inDays < 7) return '${difference.inDays}d ago';
-
-  final y = local.year.toString().padLeft(4, '0');
-  final m = local.month.toString().padLeft(2, '0');
-  final d = local.day.toString().padLeft(2, '0');
-  return '$y-$m-$d';
-}
-
 final _variantCamelPattern = RegExp('(?<=[a-z0-9])(?=[A-Z])');
-final _opaqueHexPattern = RegExp(r'^[a-fA-F0-9]{12,}$');
-final _opaqueDigitsPattern = RegExp(r'^[0-9]{12,}$');
 
 String _humanizeVariant(String value) {
   final withSpaces = value.replaceAllMapped(
@@ -1284,7 +1157,8 @@ String _humanizeVariant(String value) {
   return withSpaces[0].toUpperCase() + withSpaces.substring(1);
 }
 
-IconData _iconForTargetType(ResourceTargetType? type) {
+/// Icon of the resource a notification is about.
+IconData notificationTargetIcon(ResourceTargetType? type) {
   return switch (type) {
     ResourceTargetType.system => AppIcons.settings,
     ResourceTargetType.server => AppIcons.server,
@@ -1301,108 +1175,27 @@ IconData _iconForTargetType(ResourceTargetType? type) {
   };
 }
 
-String? _shortId(String raw) {
-  final value = raw.trim();
-  if (value.isEmpty) return null;
-  if (value.length <= 12) return value;
-
-  final isHexish = _opaqueHexPattern.hasMatch(value);
-  final isDigits = _opaqueDigitsPattern.hasMatch(value);
-  if (!isHexish && !isDigits) return null;
-
-  return '${value.substring(0, 6)}…${value.substring(value.length - 4)}';
-}
-
-bool _looksLikeOpaqueId(String raw) => _shortId(raw) != null;
-
-IconData _iconForAlert(Alert alert) {
-  return switch (alert.level) {
-    SeverityLevel.critical => AppIcons.error,
-    SeverityLevel.warning => AppIcons.warning,
-    SeverityLevel.ok => AppIcons.ok,
-    SeverityLevel.unknown => AppIcons.unknown,
-  };
-}
-
 String _labelForSeverity(SeverityLevel level) {
   return switch (level) {
-    SeverityLevel.ok => 'OK',
-    SeverityLevel.warning => 'WARNING',
-    SeverityLevel.critical => 'CRITICAL',
-    SeverityLevel.unknown => 'ALERT',
+    SeverityLevel.ok => 'Ok',
+    SeverityLevel.warning => 'Warning',
+    SeverityLevel.critical => 'Critical',
+    SeverityLevel.unknown => 'Alert',
   };
 }
 
-StatusPill _updateStatusPill(UpdateListItem update) {
+/// Outcome of an update in the web UI's colors.
+ResourceStatusSpec updateStatusSpec(UpdateListItem update) {
   final (label, icon, tone) = switch (update.status) {
     UpdateStatus.running => ('Running', AppIcons.loading, PillTone.warning),
-    UpdateStatus.queued => ('Queued', AppIcons.waiting, PillTone.neutral),
+    UpdateStatus.queued => ('Queued', AppIcons.waiting, PillTone.info),
     UpdateStatus.success => ('Success', AppIcons.ok, PillTone.success),
     UpdateStatus.failed => ('Failed', AppIcons.error, PillTone.alert),
     UpdateStatus.canceled => ('Canceled', AppIcons.canceled, PillTone.neutral),
     UpdateStatus.unknown =>
       update.success
           ? ('Success', AppIcons.ok, PillTone.success)
-          : ('Unknown', AppIcons.unknown, PillTone.neutral),
+          : ('Unknown', AppIcons.unknown, PillTone.unknown),
   };
-  return StatusPill(label: label, icon: icon, tone: tone);
-}
-
-NotificationsStatusChipKind _chipKindForAlertLevel(SeverityLevel level) {
-  return switch (level) {
-    SeverityLevel.ok => NotificationsStatusChipKind.success,
-    SeverityLevel.warning => NotificationsStatusChipKind.warning,
-    SeverityLevel.critical => NotificationsStatusChipKind.error,
-    SeverityLevel.unknown => NotificationsStatusChipKind.neutral,
-  };
-}
-
-String? _bestOperatorLabel(UpdateListItem update) {
-  final preferred = update.operatorName.trim();
-  final fallback = update.username.trim();
-
-  if (preferred.isNotEmpty && !_looksLikeOpaqueId(preferred)) {
-    return preferred;
-  }
-  if (fallback.isNotEmpty && !_looksLikeOpaqueId(fallback)) {
-    return fallback;
-  }
-  return null;
-}
-
-String _formatDateTime(DateTime dateTime) {
-  final local = dateTime.toLocal();
-  final now = DateTime.now();
-
-  final isToday =
-      now.year == local.year &&
-      now.month == local.month &&
-      now.day == local.day;
-
-  final hour = local.hour;
-  final isPm = hour >= 12;
-  final hour12 = hour % 12 == 0 ? 12 : hour % 12;
-  final minute = local.minute.toString().padLeft(2, '0');
-  final ampm = isPm ? 'PM' : 'AM';
-
-  if (isToday) {
-    return '$hour12:$minute $ampm';
-  }
-
-  const months = <String>[
-    'Jan',
-    'Feb',
-    'Mar',
-    'Apr',
-    'May',
-    'Jun',
-    'Jul',
-    'Aug',
-    'Sep',
-    'Oct',
-    'Nov',
-    'Dec',
-  ];
-  final month = months[local.month - 1];
-  return '$month ${local.day} · $hour12:$minute $ampm';
+  return ResourceStatusSpec(label: label, icon: icon, tone: tone);
 }

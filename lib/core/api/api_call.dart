@@ -19,6 +19,7 @@ Future<Either<Failure, T>> apiCall<T>(
     final result = await action();
     return Right(result);
   } on ApiException catch (e) {
+    if (e.isTransient) return Left(Failure.network(message: e.message));
     if (onApiException != null) {
       return Left(onApiException(e));
     }

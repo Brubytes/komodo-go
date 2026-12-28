@@ -1,6 +1,5 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:komodo_go/core/ui/app_icons.dart';
 import 'package:komodo_go/main.dart' as app;
 import 'package:patrol/patrol.dart';
 
@@ -42,10 +41,10 @@ void registerStacksDeployTests() {
         await $(find.text(stackName)).waitUntilVisible();
         await $(find.text(stackName)).tap();
 
-        // Open popup menu and tap Redeploy
-        await $(find.byIcon(AppIcons.moreVertical)).waitUntilVisible();
-        await $(find.byIcon(AppIcons.moreVertical)).tap();
-        await $(find.text('Redeploy')).tap();
+        // A running stack with nothing new asks before it is replaced.
+        await $(find.text('Deploy')).waitUntilVisible();
+        await $(find.text('Deploy')).tap();
+        await $(find.text('Deploy').last).tap();
         await $.pumpAndSettle();
 
         if (backend.isFake) {

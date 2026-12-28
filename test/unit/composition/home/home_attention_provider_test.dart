@@ -23,6 +23,7 @@ void main() {
     required String level,
     bool resolved = false,
     Map<String, dynamic>? target,
+    String variant = 'ServerUnreachable',
   }) => Alert.fromJson({
     'id': id,
     'ts': secs(const Duration(hours: 1)),
@@ -30,7 +31,7 @@ void main() {
     'level': level,
     'target': ?target,
     'data': {
-      'type': 'ServerUnreachable',
+      'type': variant,
       'data': {'id': 'srv-x', 'name': 'srv-x'},
     },
   });
@@ -49,6 +50,26 @@ void main() {
     'success': success,
     'status': status,
     'target': {'type': 'Stack', 'id': targetId},
+  });
+
+  test('an alert about a listed state only adds since when', () {
+    final snapshot = buildHomeAttention(
+      now: now,
+      servers: [server('1', 'NotOk')],
+      alerts: [
+        alert('a', level: 'CRITICAL', target: {'type': 'Server', 'id': '1'}),
+        alert(
+          'b',
+          level: 'WARNING',
+          variant: 'ServerMem',
+          target: {'type': 'Server', 'id': '1'},
+        ),
+      ],
+    );
+    expect(snapshot.total, 2);
+    expect(snapshot.items.first.kind, HomeAttentionKind.server);
+    expect(snapshot.items.first.timestamp, isNotNull);
+    expect(snapshot.items.last.kind, HomeAttentionKind.alert);
   });
 
   test('failed build and its run appear as one incident', () {
@@ -146,7 +167,7 @@ void main() {
     expect(snapshot.items.last.isCritical, isFalse);
   });
 
-  test('only unresolved critical alerts count', () {
+  test('resolved alerts do not count, repeated ones count once', () {
     final snapshot = buildHomeAttention(
       now: now,
       alerts: [

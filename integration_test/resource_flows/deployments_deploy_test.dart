@@ -1,6 +1,5 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:komodo_go/core/ui/app_icons.dart';
 import 'package:komodo_go/main.dart' as app;
 import 'package:patrol/patrol.dart';
 
@@ -44,12 +43,11 @@ void registerDeploymentsDeployTests() {
         await $(find.text(deploymentName)).waitUntilVisible();
         await $(find.text(deploymentName)).tap();
 
-        // Open popup menu and tap Deploy/Redeploy
-        await $(find.byIcon(AppIcons.moreVertical)).waitUntilVisible();
-        await $(find.byIcon(AppIcons.moreVertical)).tap();
         // The label is 'Redeploy' for running deployments, 'Deploy' for not deployed
         await $(find.text('Redeploy')).waitUntilVisible();
         await $(find.text('Redeploy')).tap();
+        // Replacing a running container asks first.
+        await $(find.text('Redeploy').last).tap();
         await $.pumpAndSettle();
 
         if (backend.isFake) {

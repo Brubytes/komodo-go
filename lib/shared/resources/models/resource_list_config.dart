@@ -65,7 +65,6 @@ class ResourceListConfig<T> {
     required this.title,
     required this.resourceName,
     required this.icon,
-    required this.markColor,
     required this.searchFieldKey,
     required this.skeletonTitle,
     required this.skeletonSubtitle,
@@ -110,7 +109,6 @@ class ResourceListConfig<T> {
   final IconData icon;
 
   /// App bar mark color.
-  final Color markColor;
 
   /// Search `TextField` key. Must stay identical to the pre-refactor key.
   final Key searchFieldKey;

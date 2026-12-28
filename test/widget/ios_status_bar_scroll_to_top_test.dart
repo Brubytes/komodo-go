@@ -335,8 +335,10 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final listView = tester.widget<ListView>(find.byType(ListView));
-      final controller = listView.controller!..jumpTo(500);
+      final scrollView = tester.widget<CustomScrollView>(
+        find.byType(CustomScrollView),
+      );
+      final controller = scrollView.controller!..jumpTo(500);
       await tester.pump();
       expect(controller.offset, greaterThanOrEqualTo(400));
 

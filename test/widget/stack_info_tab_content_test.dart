@@ -62,4 +62,28 @@ void main() {
     expect(find.text('b/compose.yml'), findsNothing);
     expect(state.isDirty, isFalse);
   });
+
+  testWidgets('a clean file stays clean when a refresh changes it', (
+    tester,
+  ) async {
+    await tester.pumpWidget(host(const StackInfo(remoteContents: [fileA])));
+    await tester.pumpWidget(
+      host(
+        const StackInfo(
+          remoteContents: [
+            StackRemoteFileContents(
+              path: 'a/compose.yml',
+              contents: 'services:\n  changed: {}',
+            ),
+          ],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final state = tester.state<StackInfoTabContentState>(
+      find.byType(StackInfoTabContent),
+    );
+    expect(state.isDirty, isFalse);
+  });
 }

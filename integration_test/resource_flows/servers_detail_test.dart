@@ -41,8 +41,8 @@ void registerServersDetailTests() {
         }
 
         await $(find.text('Stats')).tap();
-        await $(find.text('Scale')).scrollTo();
-        await $(find.text('Scale')).waitUntilVisible();
+        await $(find.text('Historical')).scrollTo();
+        await $(find.text('Historical')).waitUntilVisible();
 
         await $(find.text('System')).tap();
         await $(find.text('Basics')).waitUntilVisible();

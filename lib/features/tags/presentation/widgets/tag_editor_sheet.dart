@@ -12,17 +12,19 @@ class TagEditorResult {
 }
 
 class TagEditorSheet extends StatefulWidget {
-  const TagEditorSheet({super.key, this.initial});
+  const TagEditorSheet({required this.onSubmit, super.key, this.initial});
 
   final KomodoTag? initial;
+  final EditorSheetSubmit<TagEditorResult> onSubmit;
 
   static Future<TagEditorResult?> show(
     BuildContext context, {
+    required EditorSheetSubmit<TagEditorResult> onSubmit,
     KomodoTag? initial,
   }) {
     return showEditorSheet<TagEditorResult>(
       context,
-      (context) => TagEditorSheet(initial: initial),
+      (context) => TagEditorSheet(initial: initial, onSubmit: onSubmit),
     );
   }
 
@@ -30,7 +32,8 @@ class TagEditorSheet extends StatefulWidget {
   State<TagEditorSheet> createState() => _TagEditorSheetState();
 }
 
-class _TagEditorSheetState extends State<TagEditorSheet> {
+class _TagEditorSheetState extends State<TagEditorSheet>
+    with EditorSheetSubmitMixin<TagEditorSheet> {
   late final TextEditingController _nameController;
   late TagColor _color;
   var _touched = false;
@@ -77,8 +80,10 @@ class _TagEditorSheetState extends State<TagEditorSheet> {
       saveLabel: isEditing ? 'Save' : 'Create',
       dirty: dirty,
       canSave: name.isNotEmpty,
+      saving: submitting,
+      error: submitError,
       onSave: () =>
-          Navigator.of(context).pop(TagEditorResult(name: name, color: _color)),
+          submit(TagEditorResult(name: name, color: _color), widget.onSubmit),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -96,12 +101,12 @@ class _TagEditorSheetState extends State<TagEditorSheet> {
           const SizedBox(height: AppSpacing.md),
           InkWell(
             key: const ValueKey('tag_editor_color'),
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(AppTokens.radiusMd),
             onTap: () => _pickColor(context),
             child: InputDecorator(
               decoration: const InputDecoration(
                 labelText: 'Color',
-                prefixIcon: Icon(Icons.palette_outlined),
+                prefixIcon: Icon(AppIcons.theme),
               ),
               child: Row(
                 children: [
@@ -115,7 +120,7 @@ class _TagEditorSheetState extends State<TagEditorSheet> {
                   ),
                   const SizedBox(width: AppSpacing.sm),
                   Expanded(child: Text(_color.label)),
-                  const Icon(Icons.expand_more, size: 20),
+                  const Icon(AppIcons.chevronDown, size: 20),
                 ],
               ),
             ),
@@ -172,7 +177,9 @@ class _TagColorPickerPage extends StatelessWidget {
                 ),
               ),
               title: Text(c.label),
-              trailing: isSelected ? const Icon(Icons.check, size: 20) : null,
+              trailing: isSelected
+                  ? const Icon(AppIcons.check, size: 20)
+                  : null,
               onTap: () => Navigator.of(context).pop(c),
             );
           },

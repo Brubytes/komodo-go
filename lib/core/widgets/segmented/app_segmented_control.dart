@@ -1,12 +1,12 @@
-import 'package:komodo_go/core/theme/status_colors.dart';
+import 'package:komodo_go/core/theme/app_tokens.dart';
 import 'package:komodo_go/core/ui/app_motion.dart';
 import 'package:komodo_go/core/widgets/detail/detail_pills.dart';
 import 'package:material_ui/material_ui.dart';
 
 const double _kTrackHeight = 40;
 const double _kTrackPadding = 3;
-const double _kTrackRadius = 12;
-const double _kThumbRadius = 9;
+const double _kTrackRadius = AppTokens.radiusLg;
+const double _kThumbRadius = AppTokens.radiusMd - 1;
 const double _kSegmentHeight = _kTrackHeight - _kTrackPadding * 2;
 
 Color _trackColor(ColorScheme scheme) => scheme.surfaceContainerHigh;
@@ -14,7 +14,9 @@ Color _trackColor(ColorScheme scheme) => scheme.surfaceContainerHigh;
 BoxDecoration _thumbDecoration(ColorScheme scheme) {
   final isLight = scheme.brightness == Brightness.light;
   return BoxDecoration(
-    color: scheme.surfaceContainerHighest,
+    color: isLight
+        ? scheme.surfaceContainerLow
+        : scheme.surfaceContainerHighest,
     borderRadius: BorderRadius.circular(_kThumbRadius),
     boxShadow: isLight
         ? [
@@ -39,7 +41,7 @@ TextStyle? _labelStyle(
   );
 }
 
-/// One segment of an [AppSegmentedTabBar].
+/// One segment of an [AppUnderlineTabBar].
 class AppSegment {
   const AppSegment({
     required this.label,
@@ -82,15 +84,8 @@ class _SegmentBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final (bg, fg) = switch (tone) {
-      PillTone.warning => (scheme.statusWarningContainer, scheme.statusWarning),
-      PillTone.success => (scheme.statusSuccessContainer, scheme.statusSuccess),
-      PillTone.alert => (scheme.errorContainer, scheme.onErrorContainer),
-      PillTone.neutral => (
-        scheme.surfaceContainerHighest,
-        scheme.onSurfaceVariant,
-      ),
-    };
+    final bg = pillToneContainer(scheme, tone);
+    final fg = pillToneForeground(scheme, tone);
     return Container(
       height: 20,
       constraints: const BoxConstraints(minWidth: 20),
@@ -139,7 +134,10 @@ class _SegmentContent extends StatelessWidget {
           const SizedBox(width: 6),
         ],
         Flexible(
-          child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(label, maxLines: 1),
+          ),
         ),
         if (badgeCount != null && badgeCount! > 0) ...[
           const SizedBox(width: 6),
@@ -154,66 +152,60 @@ class _SegmentContent extends StatelessWidget {
   }
 }
 
-/// Segmented pill control driven by a [TabController]. Place it in an app
-/// bar's `bottom`; the thumb follows the controller's animation, so swiping
-/// a `TabBarView` moves it continuously.
-class AppSegmentedTabBar extends StatelessWidget
+/// Underlined tabs across the full width, driven by a [TabController]. Place
+/// it in an app bar's `bottom`.
+class AppUnderlineTabBar extends StatelessWidget
     implements PreferredSizeWidget {
-  const AppSegmentedTabBar({
+  const AppUnderlineTabBar({
     required this.controller,
     required this.segments,
-    this.padding = const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
     super.key,
   });
 
   final TabController controller;
   final List<AppSegment> segments;
-  final EdgeInsetsGeometry padding;
+
+  static const double _height = 46;
 
   @override
-  Size get preferredSize => Size.fromHeight(_kTrackHeight + padding.vertical);
+  Size get preferredSize => const Size.fromHeight(_height);
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Padding(
-      padding: padding,
-      child: Container(
-        height: _kTrackHeight,
-        padding: const EdgeInsets.all(_kTrackPadding),
-        decoration: BoxDecoration(
-          color: _trackColor(scheme),
-          borderRadius: BorderRadius.circular(_kTrackRadius),
-        ),
-        child: TabBar(
-          controller: controller,
-          indicator: _thumbDecoration(scheme),
-          indicatorSize: TabBarIndicatorSize.tab,
-          dividerHeight: 0,
-          splashFactory: NoSplash.splashFactory,
-          overlayColor: const WidgetStatePropertyAll(Colors.transparent),
-          labelPadding: EdgeInsets.zero,
-          padding: EdgeInsets.zero,
-          labelColor: scheme.onSurface,
-          unselectedLabelColor: scheme.onSurfaceVariant,
-          labelStyle: _labelStyle(context, selected: true),
-          unselectedLabelStyle: _labelStyle(context, selected: false),
-          tabs: [
-            for (final s in segments)
-              Tab(
-                key: s.key,
-                height: _kSegmentHeight,
-                child: _SegmentContent(
-                  label: s.label,
-                  icon: s.icon,
-                  badgeCount: s.badgeCount,
-                  badgeSuffix: s.badgeSuffix,
-                  badgeTone: s.badgeTone,
-                ),
-              ),
-          ],
-        ),
+    final tabBar = TabBar(
+      controller: controller,
+      indicator: UnderlineTabIndicator(
+        borderSide: BorderSide(width: 3, color: scheme.primary),
       ),
+      indicatorSize: TabBarIndicatorSize.tab,
+      dividerHeight: 0,
+      labelPadding: const EdgeInsets.symmetric(horizontal: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      labelColor: scheme.onSurface,
+      unselectedLabelColor: scheme.onSurfaceVariant,
+      labelStyle: _labelStyle(context, selected: true),
+      unselectedLabelStyle: _labelStyle(context, selected: false),
+      tabs: [
+        for (final s in segments)
+          Tab(
+            key: s.key,
+            // TabBar adds its indicator weight.
+            height: _height - 2,
+            child: _SegmentContent(
+              label: s.label,
+              icon: s.icon,
+              badgeCount: s.badgeCount,
+              badgeSuffix: s.badgeSuffix,
+              badgeTone: s.badgeTone,
+            ),
+          ),
+      ],
+    );
+    // The height is fixed, like that of the app bar above.
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.3,
+      child: tabBar,
     );
   }
 }
@@ -325,7 +317,7 @@ class _Segment extends StatelessWidget {
           height: _kSegmentHeight,
           child: Center(
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 8),
               child: AnimatedDefaultTextStyle(
                 style: style ?? const TextStyle(),
                 duration: AppMotion.durationOf(context, AppMotion.fast),
@@ -338,10 +330,9 @@ class _Segment extends StatelessWidget {
                       const SizedBox(width: 6),
                     ],
                     Flexible(
-                      child: Text(
-                        label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(label, maxLines: 1),
                       ),
                     ),
                   ],

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:komodo_go/core/theme/app_tokens.dart';
 import 'package:komodo_go/core/theme/status_colors.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
 import 'package:komodo_go/core/ui/app_motion.dart';
@@ -83,7 +84,7 @@ Future<bool> showStackBulkRedeployConfirmation(
                 child: DecoratedBox(
                   decoration: BoxDecoration(
                     color: scheme.surfaceContainerLow,
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(AppTokens.radiusMd),
                     border: Border.all(
                       color: scheme.outlineVariant.withValues(alpha: 0.45),
                     ),
@@ -466,7 +467,7 @@ class StackBulkRedeployBanner extends ConsumerWidget {
       key: const ValueKey('stacks_bulk_redeploy_banner'),
       color: tone.withValues(alpha: 0.08),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(AppTokens.radiusMd),
         side: BorderSide(color: tone.withValues(alpha: 0.25)),
       ),
       clipBehavior: Clip.antiAlias,

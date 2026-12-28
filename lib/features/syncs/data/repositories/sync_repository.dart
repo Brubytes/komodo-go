@@ -1,8 +1,10 @@
 import 'package:fpdart/fpdart.dart';
 import 'package:komodo_go/core/api/api_call.dart';
 import 'package:komodo_go/core/api/api_client.dart';
+import 'package:komodo_go/core/api/api_exception.dart';
 import 'package:komodo_go/core/api/paginated_read.dart';
 import 'package:komodo_go/core/api/parse_list_lenient.dart';
+import 'package:komodo_go/core/api/update_tracking.dart';
 import 'package:komodo_go/core/error/failures.dart';
 import 'package:komodo_go/core/providers/dio_provider.dart';
 import 'package:komodo_go/core/utils/debug_log.dart';
@@ -89,6 +91,10 @@ class SyncRepository {
     );
   }
 
+  /// Applies [diffs], one `RunSync` per resource type.
+  ///
+  /// Core rejects a sync that is already running, so each run has to finish
+  /// before the next one starts.
   Future<Either<Failure, void>> runSelected(
     String syncIdOrName,
     List<ResourceSyncDiff> diffs,
@@ -100,8 +106,9 @@ class SyncRepository {
         if (resource.isEmpty) continue;
         grouped.putIfAbsent(diff.target.type, () => <String>[]).add(resource);
       }
-      for (final entry in grouped.entries) {
-        await _client.execute(
+      final groups = grouped.entries.toList();
+      for (final (index, entry) in groups.indexed) {
+        final response = await _client.execute(
           RpcRequest(
             type: 'RunSync',
             params: <String, dynamic>{
@@ -111,6 +118,19 @@ class SyncRepository {
             },
           ),
         );
+        if (index == groups.length - 1) return;
+        final outcome = await resolveUpdateOutcome(
+          _client,
+          response,
+          timeout: const Duration(minutes: 2),
+        );
+        if (outcome == UpdateOutcome.started) {
+          throw ApiException(
+            message:
+                'The ${entry.key} changes are still being applied. '
+                'Apply the remaining changes once they are done.',
+          );
+        }
       }
     });
   }
@@ -129,7 +149,7 @@ class SyncRepository {
     });
   }
 
-  Future<Either<Failure, String?>> commitSync(String syncIdOrName) {
+  Future<Either<Failure, void>> commitSync(String syncIdOrName) {
     return apiCall(() async {
       final response = await _client.write(
         RpcRequest(
@@ -137,11 +157,12 @@ class SyncRepository {
           params: <String, dynamic>{'sync': syncIdOrName},
         ),
       );
-      return _updateId(response);
+      // A failed write or push is reported inside the returned Update.
+      await resolveUpdateOutcome(_client, response);
     });
   }
 
-  Future<Either<Failure, String?>> writeFileContents({
+  Future<Either<Failure, void>> writeFileContents({
     required String syncIdOrName,
     required String resourcePath,
     required String filePath,
@@ -159,7 +180,8 @@ class SyncRepository {
           },
         ),
       );
-      return _updateId(response);
+      // A failed write or push is reported inside the returned Update.
+      await resolveUpdateOutcome(_client, response);
     });
   }
 
@@ -222,13 +244,6 @@ class SyncRepository {
       },
     );
   }
-}
-
-String? _updateId(Object? response) {
-  if (response is! Map) return null;
-  final raw = response['id'] ?? response['_id'];
-  final id = raw is Map ? raw[r'$oid'] : raw;
-  return id is String && id.isNotEmpty ? id : null;
 }
 
 @riverpod

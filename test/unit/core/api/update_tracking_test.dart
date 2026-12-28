@@ -135,4 +135,32 @@ void main() {
       isNull,
     );
   });
+
+  test('a failed poll is not the result of the operation', () async {
+    var calls = 0;
+    when(() => client.read(any())).thenAnswer((_) async {
+      if (++calls == 1) {
+        throw const ApiException(message: 'Could not connect to server');
+      }
+      return {'id': 'u1', 'status': 'Complete', 'success': true};
+    });
+
+    expect(
+      await resolve({'id': 'u1', 'status': 'InProgress'}),
+      UpdateOutcome.completed,
+    );
+    expect(calls, 2);
+  });
+
+  test('an unreadable update leaves the operation as started', () async {
+    when(
+      () => client.read(any()),
+    ).thenThrow(const ApiException(message: 'nope', statusCode: 403));
+
+    expect(
+      await resolve({'id': 'u1', 'status': 'InProgress'}),
+      UpdateOutcome.started,
+    );
+    verify(() => client.read(any())).called(1);
+  });
 }

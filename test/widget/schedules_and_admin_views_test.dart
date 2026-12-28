@@ -1,6 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:fpdart/fpdart.dart' hide State;
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:komodo_go/core/error/failures.dart';
 import 'package:komodo_go/features/admin/data/models/admin_models.dart';
+import 'package:komodo_go/features/admin/data/repositories/admin_repository.dart';
 import 'package:komodo_go/features/admin/presentation/providers/admin_provider.dart';
 import 'package:komodo_go/features/admin/presentation/views/core_maintenance_view.dart';
 import 'package:komodo_go/features/admin/presentation/views/onboarding_keys_view.dart';
@@ -9,6 +12,9 @@ import 'package:komodo_go/features/schedules/data/models/schedule.dart';
 import 'package:komodo_go/features/schedules/presentation/providers/schedules_provider.dart';
 import 'package:komodo_go/features/schedules/presentation/views/schedules_view.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mocktail/mocktail.dart';
+
+class _MockAdminRepository extends Mock implements AdminRepository;
 
 class _FakeSchedules extends Schedules {
   _FakeSchedules(this._items);
@@ -112,6 +118,40 @@ void main() {
     await tester.tap(find.text('Groups (1)'));
     await tester.pumpAndSettle();
     expect(find.text('Platform Ops'), findsOneWidget);
+  });
+
+  testWidgets('a failed permission change is visible above the user sheet', (
+    tester,
+  ) async {
+    final repository = _MockAdminRepository();
+    when(
+      () => repository.updateUserBasePermissions(
+        userId: 'u-2',
+        createServerPermissions: true,
+      ),
+    ).thenAnswer((_) async => const Left(Failure.server(message: 'nope')));
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          adminRepositoryProvider.overrideWithValue(repository),
+          adminUsersProvider.overrideWith(
+            (_) async => const [KomodoUser(id: 'u-2', username: 'jo')],
+          ),
+          adminUserGroupsProvider.overrideWith((_) async => const []),
+        ],
+        child: const MaterialApp(home: UsersGroupsView()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('jo'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Create servers'));
+    await tester.tap(find.text('Create servers'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('nope'), findsOneWidget);
+    expect(find.textContaining('nope').hitTestable(), findsOneWidget);
   });
 
   testWidgets(

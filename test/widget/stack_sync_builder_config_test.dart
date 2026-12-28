@@ -137,7 +137,6 @@ void main() {
         home: Scaffold(
           body: StackActionBar(
             state: StackState.running,
-            needsDeploy: false,
             onAction: actions.add,
           ),
         ),

@@ -1,4 +1,3 @@
-import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:komodo_go/core/router/app_router.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
@@ -9,6 +8,7 @@ import 'package:komodo_go/core/widgets/async/refresh_helpers.dart';
 import 'package:komodo_go/core/widgets/layout/list_detail_layout.dart';
 import 'package:komodo_go/core/widgets/main_app_bar.dart';
 import 'package:komodo_go/core/widgets/resource_list/resource_card_support.dart';
+import 'package:komodo_go/core/widgets/surfaces/row_group_list_view.dart';
 import 'package:komodo_go/features/builders/data/models/builder_list_item.dart';
 import 'package:komodo_go/features/builders/presentation/providers/builders_provider.dart';
 import 'package:komodo_go/features/builders/presentation/views/builders/builder_tile.dart';
@@ -44,7 +44,6 @@ class _BuildersViewState extends ConsumerState<BuildersView> {
       appBar: MainAppBar(
         title: 'Builders',
         icon: AppIcons.factory,
-        centerTitle: true,
         actions: [
           IconButton(
             key: const ValueKey('builders_create_button'),
@@ -71,26 +70,21 @@ class _BuildersViewState extends ConsumerState<BuildersView> {
                   return const BuildersEmptyState();
                 }
 
-                return ListView.separated(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.all(16),
-                  itemCount: items.length,
-                  separatorBuilder: (_, _) => const Gap(12),
-                  itemBuilder: (context, index) => _intro.wrap(
-                    index,
-                    SelectionHighlight(
-                      selected: items[index].id == widget.selectedId,
-                      child: BuilderTile(
-                        item: items[index],
-                        onEditMetadata: widget.onEditMetadata == null
-                            ? null
-                            : () => widget.onEditMetadata!(items[index]),
-                        onCopy: widget.onCopy == null
-                            ? null
-                            : () => widget.onCopy!(items[index]),
-                      ),
+                return RowGroupListView<BuilderListItem>(
+                  items: items,
+                  idOf: (item) => item.id,
+                  intro: _intro,
+                  itemBuilder: (context, item) => SelectionHighlight(
+                    selected: item.id == widget.selectedId,
+                    child: BuilderTile(
+                      item: item,
+                      onEditMetadata: widget.onEditMetadata == null
+                          ? null
+                          : () => widget.onEditMetadata!(item),
+                      onCopy: widget.onCopy == null
+                          ? null
+                          : () => widget.onCopy!(item),
                     ),
-                    id: items[index].id,
                   ),
                 );
               },

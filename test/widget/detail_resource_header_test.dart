@@ -48,11 +48,6 @@ void main() {
                   value: '…/stacks/a-very-long-directory-name',
                 ),
               ],
-              stats: const [
-                DetailStat(label: 'Services', value: '12'),
-                DetailStat(label: 'Image updates', value: '3', progress: 0.4),
-                DetailStat(label: 'Missing', value: '0'),
-              ],
               tags: const ['bulk-update'],
               description: 'NAS services',
             ),

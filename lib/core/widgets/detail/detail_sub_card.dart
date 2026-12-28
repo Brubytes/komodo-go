@@ -85,7 +85,6 @@ class _DetailSubCardState extends State<DetailSubCard> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
-    final tint = widget.tintColor ?? scheme.primary;
     final collapsible = widget.collapsible;
     final expanded = !collapsible || _expanded;
 
@@ -106,14 +105,10 @@ class _DetailSubCardState extends State<DetailSubCard> {
 
     final header = Row(
       children: [
-        Container(
-          width: 30,
-          height: 30,
-          decoration: BoxDecoration(
-            color: tint.withValues(alpha: 0.14),
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Icon(widget.icon, size: 18, color: tint),
+        Icon(
+          widget.icon,
+          size: 20,
+          color: widget.tintColor ?? scheme.onSurfaceVariant,
         ),
         const SizedBox(width: 10),
         Expanded(
@@ -126,9 +121,9 @@ class _DetailSubCardState extends State<DetailSubCard> {
                     child: Text(
                       widget.title,
                       overflow: TextOverflow.ellipsis,
-                      style: textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.2,
+                      style: textTheme.titleMedium?.copyWith(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ),
@@ -166,7 +161,6 @@ class _DetailSubCardState extends State<DetailSubCard> {
     );
 
     return AppCardSurface(
-      radius: 20,
       padding: const EdgeInsets.all(AppSpacing.md),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -174,7 +168,7 @@ class _DetailSubCardState extends State<DetailSubCard> {
           if (collapsible)
             InkWell(
               onTap: _toggle,
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(AppTokens.radiusMd),
               child: header,
             )
           else

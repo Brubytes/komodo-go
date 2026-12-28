@@ -8,6 +8,7 @@ import 'package:komodo_go/core/router/polling_route_aware_state.dart';
 import 'package:komodo_go/core/theme/app_tokens.dart';
 import 'package:komodo_go/core/theme/status_colors.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
+import 'package:komodo_go/core/utils/relative_time.dart';
 import 'package:komodo_go/core/widgets/async/async_content.dart';
 import 'package:komodo_go/core/widgets/async/refresh_helpers.dart';
 import 'package:komodo_go/core/widgets/detail/detail_widgets.dart';
@@ -17,6 +18,7 @@ import 'package:komodo_go/core/widgets/main_app_bar.dart';
 import 'package:komodo_go/features/notifications/data/models/resource_target.dart';
 import 'package:komodo_go/features/notifications/data/models/update_detail.dart';
 import 'package:komodo_go/features/notifications/data/models/update_list_item.dart';
+import 'package:komodo_go/features/notifications/data/models/update_operator.dart';
 import 'package:komodo_go/features/notifications/presentation/providers/target_display_name_provider.dart';
 import 'package:komodo_go/features/notifications/presentation/providers/updates_provider.dart';
 import 'package:komodo_go/features/notifications/presentation/utils/alert_navigation_utils.dart';
@@ -58,7 +60,11 @@ class _UpdateDetailViewState extends PollingRouteAwareState<UpdateDetailView> {
     }
   }
 
-  void _syncPolling({required bool canPoll, required UpdateDetail? detail}) {
+  void _syncPolling({
+    required bool canPoll,
+    required bool isFetching,
+    required UpdateDetail? detail,
+  }) {
     final inProgress = _isInProgress(detail);
     if (_wasInProgress && !inProgress && detail != null) {
       _wasInProgress = false;
@@ -78,6 +84,9 @@ class _UpdateDetailViewState extends PollingRouteAwareState<UpdateDetailView> {
       return;
     }
 
+    // Wait for the answer: polling again would discard a slow request and
+    // start over, so it could never finish.
+    if (isFetching) return;
     if (_pollTimer?.isActive ?? false) return;
     final interval = ref
         .read(networkStatusProvider)
@@ -94,15 +103,16 @@ class _UpdateDetailViewState extends PollingRouteAwareState<UpdateDetailView> {
   Widget build(BuildContext context) {
     final updateAsync = ref.watch(updateDetailProvider(widget.updateId));
     final canPoll = shouldPoll(isActiveTab: true);
-    _syncPolling(canPoll: canPoll, detail: updateAsync.value);
+    _syncPolling(
+      canPoll: canPoll,
+      isFetching: updateAsync.isLoading,
+      detail: updateAsync.value,
+    );
 
     return Scaffold(
       appBar: MainAppBar(
         title: 'Update details',
         icon: AppIcons.history,
-        markColor: AppTokens.resourceStacks,
-        markUseGradient: true,
-        centerTitle: true,
         status: updateAsync.value == null
             ? null
             : _updateAppBarStatus(updateAsync.value!),
@@ -196,16 +206,16 @@ class _UpdateDetailContent extends ConsumerWidget {
                   ? null
                   : () => context.push(targetRoute),
             ),
-            if (update.operatorName.trim().isNotEmpty)
+            if (updateOperatorLabel([update.operatorName]) case final operator?)
               DetailFact(
                 icon: AppIcons.user,
                 label: 'Operator',
-                value: update.operatorName,
+                value: operator,
               ),
             DetailFact(
               icon: AppIcons.clock,
               label: 'Started',
-              value: _formatDateTime(update.startedAt),
+              value: formatDateTime(update.startedAt),
             ),
           ],
         ),
@@ -223,7 +233,8 @@ class _UpdateDetailContent extends ConsumerWidget {
                 label: 'Operator',
                 value: update.operatorName.trim().isEmpty
                     ? '—'
-                    : update.operatorName,
+                    : updateOperatorLabel([update.operatorName]) ??
+                          update.operatorName,
               ),
               DetailKeyValueRow(
                 label: 'Version',
@@ -241,7 +252,7 @@ class _UpdateDetailContent extends ConsumerWidget {
               if (update.endedAt case final endedAt?)
                 DetailKeyValueRow(
                   label: 'Ended',
-                  value: _formatDateTime(endedAt),
+                  value: formatDateTime(endedAt),
                   bottomPadding: 0,
                 ),
             ],
@@ -388,7 +399,8 @@ MainAppBarStatus _updateAppBarStatus(UpdateDetail update) {
   final duration = update.duration;
   final label = _statusLabel(update.status, update.success);
   return MainAppBarStatus(
-    label: duration == null ? label : '$label · ${_formatDuration(duration)}',
+    label: label,
+    detail: duration == null ? null : _formatDuration(duration),
     tone: _statusTone(update.status, update.success),
   );
 }
@@ -399,7 +411,7 @@ PillTone _statusTone(UpdateStatus status, bool success) {
     UpdateStatus.failed => PillTone.alert,
     UpdateStatus.queued || UpdateStatus.running => PillTone.warning,
     UpdateStatus.canceled => PillTone.neutral,
-    UpdateStatus.unknown => success ? PillTone.success : PillTone.neutral,
+    UpdateStatus.unknown => success ? PillTone.success : PillTone.unknown,
   };
 }
 
@@ -419,19 +431,6 @@ IconData _targetIcon(ResourceTargetType? type) {
     ResourceTargetType.unknown ||
     null => AppIcons.widgets,
   };
-}
-
-String _formatDateTime(DateTime dateTime) {
-  final local = dateTime.toLocal();
-  final date =
-      '${local.year.toString().padLeft(4, '0')}-'
-      '${local.month.toString().padLeft(2, '0')}-'
-      '${local.day.toString().padLeft(2, '0')}';
-  final time =
-      '${local.hour.toString().padLeft(2, '0')}:'
-      '${local.minute.toString().padLeft(2, '0')}:'
-      '${local.second.toString().padLeft(2, '0')}';
-  return '$date $time';
 }
 
 String _formatDuration(Duration? duration) {

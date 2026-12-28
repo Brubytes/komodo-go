@@ -142,140 +142,63 @@ extension TagColorX on TagColor {
     );
   }
 
-  Color get swatch {
-    final (Color light, Color mid, Color dark) = switch (this) {
-      TagColor.lightSlate || TagColor.slate || TagColor.darkSlate => (
-        Colors.blueGrey.shade300,
-        Colors.blueGrey.shade500,
-        Colors.blueGrey.shade800,
-      ),
-      TagColor.lightRed || TagColor.red || TagColor.darkRed => (
-        Colors.red.shade300,
-        Colors.red.shade500,
-        Colors.red.shade800,
-      ),
-      TagColor.lightOrange || TagColor.orange || TagColor.darkOrange => (
-        Colors.orange.shade300,
-        Colors.orange.shade600,
-        Colors.orange.shade900,
-      ),
-      TagColor.lightAmber || TagColor.amber || TagColor.darkAmber => (
-        Colors.amber.shade300,
-        Colors.amber.shade600,
-        Colors.amber.shade900,
-      ),
-      TagColor.lightYellow || TagColor.yellow || TagColor.darkYellow => (
-        Colors.yellow.shade300,
-        Colors.yellow.shade600,
-        Colors.yellow.shade900,
-      ),
-      TagColor.lightLime || TagColor.lime || TagColor.darkLime => (
-        Colors.lime.shade300,
-        Colors.lime.shade600,
-        Colors.lime.shade900,
-      ),
-      TagColor.lightGreen || TagColor.green || TagColor.darkGreen => (
-        Colors.green.shade300,
-        Colors.green.shade600,
-        Colors.green.shade900,
-      ),
-      TagColor.lightEmerald || TagColor.emerald || TagColor.darkEmerald => (
-        Colors.teal.shade200,
-        Colors.teal.shade500,
-        Colors.teal.shade800,
-      ),
-      TagColor.lightTeal || TagColor.teal || TagColor.darkTeal => (
-        Colors.teal.shade200,
-        Colors.teal.shade500,
-        Colors.teal.shade800,
-      ),
-      TagColor.lightCyan || TagColor.cyan || TagColor.darkCyan => (
-        Colors.cyan.shade200,
-        Colors.cyan.shade500,
-        Colors.cyan.shade800,
-      ),
-      TagColor.lightSky || TagColor.sky || TagColor.darkSky => (
-        Colors.lightBlue.shade200,
-        Colors.lightBlue.shade500,
-        Colors.lightBlue.shade800,
-      ),
-      TagColor.lightBlue || TagColor.blue || TagColor.darkBlue => (
-        Colors.blue.shade200,
-        Colors.blue.shade500,
-        Colors.blue.shade800,
-      ),
-      TagColor.lightIndigo || TagColor.indigo || TagColor.darkIndigo => (
-        Colors.indigo.shade200,
-        Colors.indigo.shade500,
-        Colors.indigo.shade800,
-      ),
-      TagColor.lightViolet || TagColor.violet || TagColor.darkViolet => (
-        Colors.deepPurple.shade200,
-        Colors.deepPurple.shade400,
-        Colors.deepPurple.shade700,
-      ),
-      TagColor.lightPurple || TagColor.purple || TagColor.darkPurple => (
-        Colors.purple.shade200,
-        Colors.purple.shade500,
-        Colors.purple.shade800,
-      ),
-      TagColor.lightFuchsia || TagColor.fuchsia || TagColor.darkFuchsia => (
-        Colors.pinkAccent.shade100,
-        Colors.pinkAccent.shade200,
-        Colors.pinkAccent.shade400,
-      ),
-      TagColor.lightPink || TagColor.pink || TagColor.darkPink => (
-        Colors.pink.shade200,
-        Colors.pink.shade500,
-        Colors.pink.shade800,
-      ),
-      TagColor.lightRose || TagColor.rose || TagColor.darkRose => (
-        Colors.redAccent.shade100,
-        Colors.redAccent.shade200,
-        Colors.redAccent.shade400,
-      ),
-    };
-
-    return switch (this) {
-      TagColor.lightSlate ||
-      TagColor.lightRed ||
-      TagColor.lightOrange ||
-      TagColor.lightAmber ||
-      TagColor.lightYellow ||
-      TagColor.lightLime ||
-      TagColor.lightGreen ||
-      TagColor.lightEmerald ||
-      TagColor.lightTeal ||
-      TagColor.lightCyan ||
-      TagColor.lightSky ||
-      TagColor.lightBlue ||
-      TagColor.lightIndigo ||
-      TagColor.lightViolet ||
-      TagColor.lightPurple ||
-      TagColor.lightFuchsia ||
-      TagColor.lightPink ||
-      TagColor.lightRose => light,
-      TagColor.darkSlate ||
-      TagColor.darkRed ||
-      TagColor.darkOrange ||
-      TagColor.darkAmber ||
-      TagColor.darkYellow ||
-      TagColor.darkLime ||
-      TagColor.darkGreen ||
-      TagColor.darkEmerald ||
-      TagColor.darkTeal ||
-      TagColor.darkCyan ||
-      TagColor.darkSky ||
-      TagColor.darkBlue ||
-      TagColor.darkIndigo ||
-      TagColor.darkViolet ||
-      TagColor.darkPurple ||
-      TagColor.darkFuchsia ||
-      TagColor.darkPink ||
-      TagColor.darkRose => dark,
-      _ => mid,
-    };
-  }
+  /// The color the Komodo web UI uses for this tag.
+  Color get swatch => switch (this) {
+    TagColor.lightSlate => const Color(0xFF94A3B8),
+    TagColor.slate => const Color(0xFF475569),
+    TagColor.darkSlate => const Color(0xFF0F172A),
+    TagColor.lightRed => const Color(0xFFF87171),
+    TagColor.red => const Color(0xFFDC2626),
+    TagColor.darkRed => const Color(0xFF7F1D1D),
+    TagColor.lightOrange => const Color(0xFFFB923C),
+    TagColor.orange => const Color(0xFFEA580C),
+    TagColor.darkOrange => const Color(0xFF7C2D12),
+    TagColor.lightAmber => const Color(0xFFFBBF24),
+    TagColor.amber => const Color(0xFFD97706),
+    TagColor.darkAmber => const Color(0xFF78350F),
+    TagColor.lightYellow => const Color(0xFFFACC15),
+    TagColor.yellow => const Color(0xFFCA8A04),
+    TagColor.darkYellow => const Color(0xFF713F12),
+    TagColor.lightLime => const Color(0xFFA3E635),
+    TagColor.lime => const Color(0xFF65A30D),
+    TagColor.darkLime => const Color(0xFF365314),
+    TagColor.lightGreen => const Color(0xFF4ADE80),
+    TagColor.green => const Color(0xFF16A34A),
+    TagColor.darkGreen => const Color(0xFF14532D),
+    TagColor.lightEmerald => const Color(0xFF34D399),
+    TagColor.emerald => const Color(0xFF059669),
+    TagColor.darkEmerald => const Color(0xFF064E3B),
+    TagColor.lightTeal => const Color(0xFF2DD4BF),
+    TagColor.teal => const Color(0xFF0D9488),
+    TagColor.darkTeal => const Color(0xFF134E4A),
+    TagColor.lightCyan => const Color(0xFF22D3EE),
+    TagColor.cyan => const Color(0xFF0891B2),
+    TagColor.darkCyan => const Color(0xFF164E63),
+    TagColor.lightSky => const Color(0xFF38BDF8),
+    TagColor.sky => const Color(0xFF0284C7),
+    TagColor.darkSky => const Color(0xFF0C4A6E),
+    TagColor.lightBlue => const Color(0xFF60A5FA),
+    TagColor.blue => const Color(0xFF2563EB),
+    TagColor.darkBlue => const Color(0xFF1E3A8A),
+    TagColor.lightIndigo => const Color(0xFF818CF8),
+    TagColor.indigo => const Color(0xFF4F46E5),
+    TagColor.darkIndigo => const Color(0xFF312E81),
+    TagColor.lightViolet => const Color(0xFFA78BFA),
+    TagColor.violet => const Color(0xFF7C3AED),
+    TagColor.darkViolet => const Color(0xFF4C1D95),
+    TagColor.lightPurple => const Color(0xFFC084FC),
+    TagColor.purple => const Color(0xFF9333EA),
+    TagColor.darkPurple => const Color(0xFF581C87),
+    TagColor.lightFuchsia => const Color(0xFFE879F9),
+    TagColor.fuchsia => const Color(0xFFC026D3),
+    TagColor.darkFuchsia => const Color(0xFF701A75),
+    TagColor.lightPink => const Color(0xFFF472B6),
+    TagColor.pink => const Color(0xFFDB2777),
+    TagColor.darkPink => const Color(0xFF831843),
+    TagColor.lightRose => const Color(0xFFFB7185),
+    TagColor.rose => const Color(0xFFE11D48),
+    TagColor.darkRose => const Color(0xFF881337),
+  };
 }
 
 @freezed

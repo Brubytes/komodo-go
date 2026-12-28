@@ -4,6 +4,17 @@ import 'package:komodo_go/features/servers/data/models/system_stats.dart';
 import 'package:komodo_go/features/servers/presentation/views/server_detail/server_detail_sections.dart';
 import 'package:material_ui/material_ui.dart';
 
+Future<void> _pick(WidgetTester tester, String label) async {
+  await tester.tap(find.byTooltip('Interval and scale'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(label).last, warnIfMissed: false);
+  await tester.pumpAndSettle();
+}
+
+bool _scaleIsFixed(WidgetTester tester) => tester
+    .widget<StatsHistoryContent>(find.byType(StatsHistoryContent))
+    .useFixedPercentScale;
+
 void main() {
   testWidgets('chart scale survives a sample interval reload', (tester) async {
     await tester.binding.setSurfaceSize(const Size(420, 912));
@@ -13,20 +24,15 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('1 min'), findsOneWidget);
-    expect(find.text('Auto'), findsNothing);
+    expect(_scaleIsFixed(tester), isTrue);
 
-    await tester.tap(find.byType(Switch));
-    await tester.pump();
-    expect(find.text('Auto'), findsOneWidget);
+    await _pick(tester, 'Scale 0 to 100%');
+    expect(_scaleIsFixed(tester), isFalse);
 
-    await tester.tap(find.text('5 min'));
-    await tester.pumpAndSettle();
+    await _pick(tester, '5 min');
 
-    expect(find.text('Auto'), findsOneWidget);
-    final control = tester.widget<AppSegmentedControl<ServerStatsGranularity>>(
-      find.byType(AppSegmentedControl<ServerStatsGranularity>),
-    );
-    expect(control.value, ServerStatsGranularity.fiveMinutes);
+    expect(find.text('5 min'), findsOneWidget);
+    expect(_scaleIsFixed(tester), isFalse);
     expect(tester.takeException(), isNull);
   });
 

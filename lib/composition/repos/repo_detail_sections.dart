@@ -1,9 +1,11 @@
 import 'package:gap/gap.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
 import 'package:komodo_go/core/widgets/detail/detail_widgets.dart';
+import 'package:komodo_go/core/widgets/inputs/literal_text_form_field.dart';
 import 'package:komodo_go/core/widgets/menus/komodo_select_menu_field.dart';
 import 'package:komodo_go/features/builders/data/models/builder_list_item.dart';
 import 'package:komodo_go/features/providers/data/models/git_provider_account.dart';
+import 'package:komodo_go/features/providers/presentation/widgets/git_account_fields.dart';
 import 'package:komodo_go/features/repos/data/models/repo.dart';
 import 'package:komodo_go/features/servers/data/models/server.dart';
 import 'package:material_ui/material_ui.dart';
@@ -271,39 +273,10 @@ class RepoConfigEditorContentState extends State<RepoConfigEditorContent> {
     final sortedBuilders = [...widget.builders]
       ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
 
-    final sortedAccounts = [...widget.gitProviders]
-      ..sort((a, b) {
-        final d = a.domain.toLowerCase().compareTo(b.domain.toLowerCase());
-        if (d != 0) return d;
-        return a.username.toLowerCase().compareTo(b.username.toLowerCase());
-      });
-
-    final gitProviderDomains =
-        <String>{
-            for (final a in sortedAccounts)
-              if (a.domain.trim().isNotEmpty) a.domain.trim(),
-          }.toList(growable: false)
-          ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
-
     final serverIdInList = sortedServers.any((s) => s.id == _serverId.text);
     final builderIdInList =
         _builderId.text.isEmpty ||
         sortedBuilders.any((b) => b.id == _builderId.text);
-
-    final providerDomainInList =
-        _gitProvider.text.isEmpty ||
-        gitProviderDomains.contains(_gitProvider.text.trim());
-
-    final selectedDomain = _gitProvider.text.trim();
-    final accountsForDomain = selectedDomain.isEmpty
-        ? <GitProviderAccount>[]
-        : sortedAccounts
-              .where((a) => a.domain.trim() == selectedDomain)
-              .toList(growable: false);
-
-    final accountInList =
-        _gitAccount.text.isEmpty ||
-        accountsForDomain.any((a) => a.username == _gitAccount.text.trim());
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -358,103 +331,13 @@ class RepoConfigEditorContentState extends State<RepoConfigEditorContent> {
           icon: AppIcons.repos,
           child: Column(
             children: [
-              if (gitProviderDomains.isNotEmpty)
-                KomodoSelectMenuField<String>(
-                  key: ValueKey(gitProviderDomains.length),
-                  value: providerDomainInList ? _gitProvider.text.trim() : null,
-                  decoration: const InputDecoration(
-                    labelText: 'Git provider',
-                    prefixIcon: Icon(AppIcons.repos),
-                  ),
-                  items: [
-                    const KomodoSelectMenuItem(value: '', label: '—'),
-                    for (final domain in gitProviderDomains)
-                      KomodoSelectMenuItem(value: domain, label: domain),
-                  ],
-                  onChanged: (value) {
-                    if (value == null) return;
-                    setState(() {
-                      _gitProvider.text = value;
-                      // Reset account if it no longer matches the new domain options.
-                      final newDomain = value.trim();
-                      final options = sortedAccounts
-                          .where((a) => a.domain.trim() == newDomain)
-                          .map((a) => a.username)
-                          .toSet();
-                      if (!options.contains(_gitAccount.text.trim())) {
-                        _gitAccount.text = '';
-                      }
-                    });
-                  },
-                )
-              else
-                TextFormField(
-                  controller: _gitProvider,
-                  decoration: const InputDecoration(
-                    labelText: 'Git provider',
-                    prefixIcon: Icon(AppIcons.repos),
-                  ),
-                ),
-              if (gitProviderDomains.isNotEmpty && !providerDomainInList) ...[
-                const Gap(8),
-                TextFormField(
-                  controller: _gitProvider,
-                  decoration: const InputDecoration(
-                    labelText: 'Git provider (manual)',
-                    prefixIcon: Icon(AppIcons.tag),
-                    helperText: 'Current value not found in provider list.',
-                  ),
-                ),
-              ],
+              GitAccountFields(
+                provider: _gitProvider,
+                account: _gitAccount,
+                accounts: widget.gitProviders,
+              ),
               const Gap(12),
-              if (accountsForDomain.isNotEmpty)
-                KomodoSelectMenuField<String>(
-                  key: ValueKey(
-                    '${selectedDomain}_${accountsForDomain.length}',
-                  ),
-                  value: accountInList ? _gitAccount.text.trim() : null,
-                  decoration: const InputDecoration(
-                    labelText: 'Git account',
-                    prefixIcon: Icon(AppIcons.user),
-                  ),
-                  items: [
-                    const KomodoSelectMenuItem(value: '', label: '—'),
-                    for (final account in accountsForDomain)
-                      KomodoSelectMenuItem(
-                        value: account.username,
-                        label: account.username,
-                      ),
-                  ],
-                  onChanged: (value) {
-                    if (value == null) return;
-                    setState(() => _gitAccount.text = value);
-                  },
-                )
-              else
-                TextFormField(
-                  controller: _gitAccount,
-                  decoration: InputDecoration(
-                    labelText: 'Git account',
-                    prefixIcon: const Icon(AppIcons.user),
-                    helperStyle: TextStyle(color: scheme.onSurfaceVariant),
-                    helperText: selectedDomain.isEmpty
-                        ? 'Select a git provider to see accounts.'
-                        : 'No accounts for this provider; enter manually.',
-                  ),
-                ),
-              if (accountsForDomain.isNotEmpty && !accountInList) ...[
-                const Gap(8),
-                TextFormField(
-                  controller: _gitAccount,
-                  decoration: const InputDecoration(
-                    labelText: 'Git account (manual)',
-                    prefixIcon: Icon(AppIcons.tag),
-                    helperText: 'Current value not found in account list.',
-                  ),
-                ),
-              ],
-              const Gap(12),
-              TextFormField(
+              LiteralTextFormField(
                 controller: _repo,
                 decoration: const InputDecoration(
                   labelText: 'Repo',
@@ -462,7 +345,7 @@ class RepoConfigEditorContentState extends State<RepoConfigEditorContent> {
                 ),
               ),
               const Gap(12),
-              TextFormField(
+              LiteralTextFormField(
                 controller: _branch,
                 decoration: const InputDecoration(
                   labelText: 'Branch',
@@ -470,7 +353,7 @@ class RepoConfigEditorContentState extends State<RepoConfigEditorContent> {
                 ),
               ),
               const Gap(12),
-              TextFormField(
+              LiteralTextFormField(
                 controller: _commit,
                 decoration: const InputDecoration(
                   labelText: 'Commit',
@@ -491,7 +374,7 @@ class RepoConfigEditorContentState extends State<RepoConfigEditorContent> {
           modified: _modified(const ['path']),
           child: Column(
             children: [
-              TextFormField(
+              LiteralTextFormField(
                 controller: _path,
                 decoration: const InputDecoration(
                   labelText: 'Path',
@@ -531,7 +414,7 @@ class RepoConfigEditorContentState extends State<RepoConfigEditorContent> {
                   },
                 )
               else
-                TextFormField(
+                LiteralTextFormField(
                   controller: _serverId,
                   decoration: InputDecoration(
                     labelText: 'Server ID',
@@ -542,7 +425,7 @@ class RepoConfigEditorContentState extends State<RepoConfigEditorContent> {
                 ),
               if (sortedServers.isNotEmpty && !serverIdInList) ...[
                 const Gap(8),
-                TextFormField(
+                LiteralTextFormField(
                   controller: _serverId,
                   decoration: const InputDecoration(
                     labelText: 'Server ID (manual)',
@@ -574,7 +457,7 @@ class RepoConfigEditorContentState extends State<RepoConfigEditorContent> {
                   },
                 )
               else
-                TextFormField(
+                LiteralTextFormField(
                   controller: _builderId,
                   decoration: const InputDecoration(
                     labelText: 'Builder ID',
@@ -583,7 +466,7 @@ class RepoConfigEditorContentState extends State<RepoConfigEditorContent> {
                 ),
               if (sortedBuilders.isNotEmpty && !builderIdInList) ...[
                 const Gap(8),
-                TextFormField(
+                LiteralTextFormField(
                   controller: _builderId,
                   decoration: const InputDecoration(
                     labelText: 'Builder ID (manual)',
@@ -599,7 +482,7 @@ class RepoConfigEditorContentState extends State<RepoConfigEditorContent> {
         DetailSubCard(
           key: const ValueKey('repo_hooks_card'),
           title: 'Hooks',
-          icon: AppIcons.bolt,
+          icon: AppIcons.config,
           collapsible: true,
           initiallyExpanded: false,
           summary: _hooksSummary(),
@@ -614,7 +497,7 @@ class RepoConfigEditorContentState extends State<RepoConfigEditorContent> {
                 ).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700),
               ),
               const Gap(8),
-              TextFormField(
+              LiteralTextFormField(
                 key: const ValueKey('repo_on_clone_path'),
                 controller: _onClonePath,
                 decoration: const InputDecoration(
@@ -624,7 +507,7 @@ class RepoConfigEditorContentState extends State<RepoConfigEditorContent> {
                 ),
               ),
               const Gap(8),
-              TextFormField(
+              LiteralTextFormField(
                 key: const ValueKey('repo_on_clone_command'),
                 controller: _onCloneCommand,
                 minLines: 2,
@@ -644,7 +527,7 @@ class RepoConfigEditorContentState extends State<RepoConfigEditorContent> {
                 ).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700),
               ),
               const Gap(8),
-              TextFormField(
+              LiteralTextFormField(
                 key: const ValueKey('repo_on_pull_path'),
                 controller: _onPullPath,
                 decoration: const InputDecoration(
@@ -654,7 +537,7 @@ class RepoConfigEditorContentState extends State<RepoConfigEditorContent> {
                 ),
               ),
               const Gap(8),
-              TextFormField(
+              LiteralTextFormField(
                 key: const ValueKey('repo_on_pull_command'),
                 controller: _onPullCommand,
                 minLines: 2,
@@ -680,7 +563,7 @@ class RepoConfigEditorContentState extends State<RepoConfigEditorContent> {
           modified: _modified(const ['environment', 'env_file_path']),
           child: Column(
             children: [
-              TextFormField(
+              LiteralTextFormField(
                 key: const ValueKey('repo_env_file_path'),
                 controller: _envFilePath,
                 decoration: const InputDecoration(
@@ -690,7 +573,7 @@ class RepoConfigEditorContentState extends State<RepoConfigEditorContent> {
                 ),
               ),
               const Gap(12),
-              TextFormField(
+              LiteralTextFormField(
                 key: const ValueKey('repo_environment_field'),
                 controller: _environment,
                 minLines: 3,

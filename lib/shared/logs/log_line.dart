@@ -19,10 +19,10 @@ class LogLine {
   /// Compose service prefix (`redis-1` in `redis-1  | ...`), if any.
   final String? service;
 
-  /// `yyyy-MM-dd` part of a leading ISO timestamp, if any.
+  /// Local `yyyy-MM-dd` of a leading ISO timestamp, if any.
   final String? date;
 
-  /// `HH:mm:ss` part of a leading ISO timestamp, if any.
+  /// Local `HH:mm:ss` of a leading ISO timestamp, if any.
   final String? time;
   final LogSeverity severity;
 }
@@ -60,7 +60,7 @@ final _replicaName = RegExp(r'-\d+$');
 // Docker/Komodo timestamps, e.g. 2026-10-10T09:41:07.123456789Z.
 final _timestampPattern = RegExp(
   r'^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}:\d{2})(?:[.,]\d+)?'
-  r'(?:Z|[+-]\d{2}:?\d{2})?\s+',
+  r'(Z|[+-]\d{2}:?\d{2})?\s+',
 );
 
 // An app's own timestamp at the start of its message, e.g. Go's
@@ -83,18 +83,32 @@ String stripAnsi(String input) =>
 LogLine parseLogLine(String input) {
   final raw = stripAnsi(input).replaceAll('\r', '');
   final parts = _splitPrefix(raw);
-  final time = parts.timestamp?.group(2);
-  final message = time == null
+  final written = parts.timestamp?.group(2);
+  final message = written == null
       ? parts.rest
-      : _stripEchoedTimestamp(parts.rest, time);
+      : _stripEchoedTimestamp(parts.rest, written);
+  final shown = _localDateTime(parts.timestamp);
   return LogLine(
     raw: raw,
     message: message,
     service: parts.service,
-    date: parts.timestamp?.group(1),
-    time: time,
+    date: shown?.date,
+    time: shown?.time,
     severity: _severityOf(message),
   );
+}
+
+/// Docker writes UTC; the rest of the app shows local time. Timestamps without
+/// a zone are left as written.
+({String date, String time})? _localDateTime(RegExpMatch? timestamp) {
+  if (timestamp == null) return null;
+  final date = timestamp.group(1)!;
+  final time = timestamp.group(2)!;
+  final zone = timestamp.group(3);
+  final parsed = zone == null ? null : DateTime.tryParse('${date}T$time$zone');
+  if (parsed == null) return (date: date, time: time);
+  final local = parsed.toLocal().toIso8601String();
+  return (date: local.substring(0, 10), time: local.substring(11, 19));
 }
 
 /// Splits an optional compose prefix and Docker timestamp off [line].
@@ -169,6 +183,9 @@ List<LogEntry> parseLogEntries(String text) {
   }
   return entries;
 }
+
+/// Compose service of a raw line, or null without a prefix.
+String? logLineService(String line) => _splitPrefix(stripAnsi(line)).service;
 
 /// Sortable timestamp of a raw line (after any compose prefix), or null.
 String? _sortKey(String line) =>

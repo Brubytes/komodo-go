@@ -4,6 +4,7 @@ import 'package:komodo_go/core/widgets/detail/detail_pills.dart';
 import 'package:komodo_go/core/widgets/resource_list/resource_card.dart';
 import 'package:komodo_go/core/widgets/resource_list/resource_card_support.dart';
 import 'package:komodo_go/features/syncs/data/models/sync.dart';
+import 'package:komodo_go/shared/resources/linked_repo_label.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Card widget displaying sync information.
@@ -24,8 +25,11 @@ class SyncCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final branch = sync.info.branch;
-    final linkedRepo = sync.info.linkedRepo;
-    final repoLabel = linkedRepo.isNotEmpty ? linkedRepo : sync.info.repo;
+    final repoLabel = linkedRepoLabel(
+      linkedRepo: sync.info.linkedRepo,
+      linkedRepoName: sync.info.linkedRepoName,
+      repo: sync.info.repo,
+    );
     final resourcePath = sync.info.resourcePath.join('/');
     final onRun = this.onRun;
 
@@ -33,13 +37,16 @@ class SyncCard extends StatelessWidget {
       key: ValueKey('sync_card_${sync.id}'),
       menuKey: ValueKey('sync_card_menu_${sync.id}'),
       title: sync.name,
-      subtitle: repoLabel.isEmpty
-          ? 'No repo'
-          : (branch.isEmpty ? repoLabel : '$repoLabel · $branch'),
+      icon: AppIcons.syncs,
+      subtitle: repoLabel.isEmpty && resourcePath.isEmpty ? 'No repo' : null,
       status: _status(sync.info.state),
       meta: [
+        if (repoLabel.isNotEmpty)
+          ResourceIconLabel(icon: AppIcons.repos, label: repoLabel),
+        if (branch.isNotEmpty)
+          ResourceIconLabel(icon: AppIcons.branch, label: branch),
         if (resourcePath.isNotEmpty)
-          ResourceIconLabel(icon: AppIcons.package, label: resourcePath),
+          ResourceIconLabel(icon: AppIcons.log, label: resourcePath),
       ],
       pills: [
         if (sync.template) const TextPill(label: 'Template'),
@@ -63,13 +70,25 @@ class SyncCard extends StatelessWidget {
   }
 
   ResourceStatusSpec _status(ResourceSyncState state) {
-    final (tone, icon) = switch (state) {
-      ResourceSyncState.ok => (PillTone.success, AppIcons.ok),
-      ResourceSyncState.failed => (PillTone.alert, AppIcons.error),
-      ResourceSyncState.syncing => (PillTone.warning, AppIcons.loading),
-      ResourceSyncState.pending => (PillTone.warning, AppIcons.pending),
-      ResourceSyncState.unknown => (PillTone.neutral, AppIcons.unknown),
+    final icon = switch (state) {
+      ResourceSyncState.ok => AppIcons.ok,
+      ResourceSyncState.failed => AppIcons.error,
+      ResourceSyncState.syncing => AppIcons.loading,
+      ResourceSyncState.pending => AppIcons.pending,
+      ResourceSyncState.unknown => AppIcons.unknown,
     };
-    return ResourceStatusSpec(label: state.displayName, icon: icon, tone: tone);
+    return ResourceStatusSpec(
+      label: state.displayName,
+      icon: icon,
+      tone: syncStateTone(state),
+    );
   }
 }
+
+/// State color as in the web UI.
+PillTone syncStateTone(ResourceSyncState state) => switch (state) {
+  ResourceSyncState.ok => PillTone.success,
+  ResourceSyncState.syncing || ResourceSyncState.pending => PillTone.warning,
+  ResourceSyncState.failed => PillTone.alert,
+  ResourceSyncState.unknown => PillTone.unknown,
+};

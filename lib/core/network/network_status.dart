@@ -96,4 +96,11 @@ class NetworkStatusNotifier extends _$NetworkStatusNotifier {
     );
     return NetworkStatus.online;
   }
+
+  /// A server just answered, so the device is not offline whatever the system
+  /// says. It can report "none" while the network works, and polling would
+  /// stay off without any sign of it.
+  void markReachable() {
+    if (state.isOffline) state = NetworkStatus.online;
+  }
 }

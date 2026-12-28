@@ -209,6 +209,45 @@ void main() {
         'params': {'url': 'https://hooks.slack.com/services/T/B/X'},
       });
     });
+
+    testWidgets('a collapsed config form still counts', (
+      tester,
+    ) async {
+      final recorder = _RecordingResourceManagementRepository();
+      await tester.pumpWidget(
+        wrap(
+          const ResourceCreationView(kind: ResourceKind.alerters),
+          overrides: [
+            resourceManagementRepositoryProvider.overrideWithValue(recorder),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+        find.byKey(const ValueKey('resource_name')),
+        'ops-slack',
+      );
+      await tester.tap(find.byKey(const ValueKey('configure_now')));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+        find.byKey(const ValueKey('alerter_create_url')),
+        'https://hooks.slack.com/services/T/B/X',
+      );
+      await tester.tap(find.text('Configure now (advanced)'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('create_resource')));
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 5));
+
+      expect(recorder.lastKind, ResourceKind.alerters);
+      expect(recorder.lastName, 'ops-slack');
+      expect(recorder.lastConfig?['endpoint'], {
+        'type': 'Custom',
+        'params': {'url': 'https://hooks.slack.com/services/T/B/X'},
+      });
+    });
   });
 
   group('Alerters & Builders metadata/copy parity', () {

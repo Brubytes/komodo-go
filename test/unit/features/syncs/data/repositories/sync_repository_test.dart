@@ -186,7 +186,7 @@ void main() {
 
       final result = await repository.commitSync('sync-1');
 
-      expect(_rightOrFail(result), 'update-1');
+      expect(result.isRight(), isTrue);
       final request = capturedWrite();
       expect(request.type, 'CommitSync');
       expect(request.params, <String, dynamic>{'sync': 'sync-1'});
@@ -275,6 +275,79 @@ void main() {
         'sync': 'sync-1',
         'resource_type': 'Deployment',
         'resources': <String>['new-deployment'],
+      });
+    });
+
+    group('update outcomes', () {
+      const failed = <String, dynamic>{
+        'id': 'update-1',
+        'status': 'Complete',
+        'success': false,
+        'logs': <Object?>[
+          <String, dynamic>{
+            'stage': 'Commit',
+            'success': false,
+            'stderr': 'push rejected',
+          },
+        ],
+      };
+      const twoTypes = [
+        ResourceSyncDiff(
+          target: SyncResourceTarget(type: 'Stack', id: 'stack-1'),
+          data: SyncDiffData(operation: SyncDiffOperation.update),
+        ),
+        ResourceSyncDiff(
+          target: SyncResourceTarget(type: 'Server', id: 'server-1'),
+          data: SyncDiffData(operation: SyncDiffOperation.update),
+        ),
+      ];
+
+      test('failed commits and file writes are failures', () async {
+        when(() => client.write(any())).thenAnswer((_) async => failed);
+
+        final commit = await repository.commitSync('sync-1');
+        final write = await repository.writeFileContents(
+          syncIdOrName: 'sync-1',
+          resourcePath: 'resources',
+          filePath: 'stacks.toml',
+          contents: '',
+        );
+
+        expect(commit.isLeft(), isTrue);
+        expect(write.isLeft(), isTrue);
+      });
+
+      test('runSelected waits for one type before the next', () async {
+        final calls = <String>[];
+        when(() => client.execute(any())).thenAnswer((invocation) async {
+          final request =
+              invocation.positionalArguments.single as RpcRequest<dynamic>;
+          final params = request.params as Map<String, dynamic>;
+          calls.add('run ${params['resource_type']}');
+          return <String, dynamic>{'id': 'update-1', 'status': 'InProgress'};
+        });
+        when(() => client.read(any())).thenAnswer((_) async {
+          calls.add('poll');
+          return <String, dynamic>{
+            'id': 'update-1',
+            'status': 'Complete',
+            'success': true,
+          };
+        });
+
+        final result = await repository.runSelected('sync-1', twoTypes);
+
+        expect(result.isRight(), isTrue);
+        expect(calls, ['run Stack', 'poll', 'run Server']);
+      });
+
+      test('runSelected stops when a type fails', () async {
+        when(() => client.execute(any())).thenAnswer((_) async => failed);
+
+        final result = await repository.runSelected('sync-1', twoTypes);
+
+        expect(result.isLeft(), isTrue);
+        verify(() => client.execute(any())).called(1);
       });
     });
 

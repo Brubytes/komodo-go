@@ -10,11 +10,11 @@ appId: com.brubytes.komodoGo
     text: "(?s).*Komodo Demo.*"
     optional: true
 - extendedWaitUntil:
-    visible: "Home"
+    visible: "Dashboard"
     timeout: 20000
 - waitForAnimationToEnd
 
-# Screenshot 1: Home dashboard ("Needs attention" card)
+# Screenshot 1: Dashboard ("Needs attention" card)
 - takeScreenshot: 01_home_dashboard
 
 # Screenshot 2: Servers list
@@ -32,7 +32,10 @@ appId: com.brubytes.komodoGo
 - waitForAnimationToEnd
 - takeScreenshot: 03_server_detail
 
-# Back to the Resources root (re-tapping the active tab pops to its root)
+# Detail screens have no tab bar: go back to the list, then to the Resources
+# root (re-tapping the active tab pops to its root)
+- tapOn: "Back"
+- waitForAnimationToEnd
 - tapOn: "Resources"
 - waitForAnimationToEnd
 - tapOn: "(?s).*Stacks.*"
@@ -46,11 +49,13 @@ appId: com.brubytes.komodoGo
 - takeScreenshot: 04_stack_config
 
 # Screenshot 5: Stack logs
-- tapOn: "(?s).*Logs.*"
+- tapOn: "(?s).*Log.*"
 - waitForAnimationToEnd
 - takeScreenshot: 05_stack_logs
 
 # Screenshot 6: Containers
+- tapOn: "Back"
+- waitForAnimationToEnd
 - tapOn: "Containers"
 - extendedWaitUntil:
     visible: "(?s).*buildkit.*"

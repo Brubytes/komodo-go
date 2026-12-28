@@ -52,3 +52,12 @@ class AdminRequiredNotice extends StatelessWidget {
     );
   }
 }
+
+/// Compact [OutlinedButton] for an action inside a row or card.
+ButtonStyle compactActionButtonStyle({Color? color}) {
+  return OutlinedButton.styleFrom(
+    foregroundColor: color,
+    visualDensity: VisualDensity.compact,
+    padding: const EdgeInsets.symmetric(horizontal: 14),
+  );
+}

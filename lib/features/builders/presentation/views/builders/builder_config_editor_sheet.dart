@@ -236,7 +236,7 @@ class _BuilderConfigEditorSheetState extends State<BuilderConfigEditorSheet> {
                 suffixIcon: IconButton(
                   tooltip: _showPasskey ? 'Hide' : 'Show',
                   icon: Icon(
-                    _showPasskey ? Icons.visibility_off : Icons.visibility,
+                    _showPasskey ? AppIcons.eyeOff : AppIcons.eye,
                   ),
                   onPressed: () => setState(() => _showPasskey = !_showPasskey),
                 ),
@@ -266,7 +266,7 @@ class _BuilderConfigEditorSheetState extends State<BuilderConfigEditorSheet> {
             textInputAction: TextInputAction.next,
             decoration: const InputDecoration(
               labelText: 'Region',
-              prefixIcon: Icon(Icons.public),
+              prefixIcon: Icon(AppIcons.globe),
             ),
           ),
           const SizedBox(height: AppSpacing.md),
@@ -288,7 +288,7 @@ class _BuilderConfigEditorSheetState extends State<BuilderConfigEditorSheet> {
                   keyboardType: TextInputType.number,
                   decoration: const InputDecoration(
                     labelText: 'Volume (GB)',
-                    prefixIcon: Icon(Icons.storage_outlined),
+                    prefixIcon: Icon(AppIcons.hardDrive),
                   ),
                 ),
               ),
@@ -300,7 +300,7 @@ class _BuilderConfigEditorSheetState extends State<BuilderConfigEditorSheet> {
                   keyboardType: TextInputType.number,
                   decoration: const InputDecoration(
                     labelText: 'Port',
-                    prefixIcon: Icon(Icons.settings_ethernet),
+                    prefixIcon: Icon(AppIcons.plug),
                   ),
                 ),
               ),

@@ -1,4 +1,5 @@
 import 'package:komodo_go/core/widgets/detail/detail_pills.dart';
+import 'package:komodo_go/core/widgets/tag_color_scope.dart';
 import 'package:material_ui/material_ui.dart';
 
 class DetailPillList extends StatelessWidget {
@@ -53,7 +54,11 @@ class DetailPillList extends StatelessWidget {
       runSpacing: runSpacing,
       children: [
         ...leading,
-        for (final item in capped) TextPill(label: item, tone: tone),
+        for (final item in capped)
+          if (tone == PillTone.neutral)
+            TagPill(label: item)
+          else
+            TextPill(label: item, tone: tone),
         if (remaining > 0) ValuePill(label: moreLabel, value: '+$remaining'),
       ],
     );

@@ -14,6 +14,7 @@ import 'package:komodo_go/core/widgets/async/stale_data_banner.dart';
 import 'package:komodo_go/core/widgets/empty_state_view.dart';
 import 'package:komodo_go/core/widgets/main_app_bar.dart';
 import 'package:komodo_go/core/widgets/surfaces/app_card_surface.dart';
+import 'package:komodo_go/core/widgets/surfaces/row_group.dart';
 import 'package:komodo_go/features/deployments/data/repositories/deployment_repository.dart';
 import 'package:komodo_go/features/deployments/presentation/providers/deployments_provider.dart';
 import 'package:komodo_go/features/stacks/data/repositories/stack_repository.dart';
@@ -56,7 +57,7 @@ class _AutoUpdateReviewViewState extends ConsumerState<AutoUpdateReviewView> {
     return Scaffold(
       appBar: const MainAppBar(
         title: 'Auto-update review',
-        icon: Icons.system_update_alt,
+        icon: AppIcons.updateAvailable,
       ),
       body: RefreshIndicator(
         onRefresh: () async {
@@ -101,7 +102,7 @@ class _AutoUpdateReviewViewState extends ConsumerState<AutoUpdateReviewView> {
                             dimension: 18,
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
-                        : const Icon(Icons.refresh_outlined),
+                        : const Icon(AppIcons.refresh),
                     label: Text(
                       _checking ? 'Checking images…' : 'Check all now',
                     ),
@@ -132,64 +133,55 @@ class _AutoUpdateReviewViewState extends ConsumerState<AutoUpdateReviewView> {
               )
             else if (_candidates.isEmpty)
               const EmptyStateView.inline(
-                icon: Icons.verified_outlined,
+                icon: AppIcons.ok,
                 title: 'Everything is up to date',
                 message: 'Run a global check to refresh image status.',
               )
             else ...[
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      '${_candidates.length} candidate${_candidates.length == 1 ? '' : 's'}',
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ),
-                  TextButton(
-                    onPressed: busy
-                        ? null
-                        : () => setState(() {
-                            if (_selected.length == _candidates.length) {
-                              _selected.clear();
-                            } else {
-                              _selected
-                                ..clear()
-                                ..addAll(_candidates.map((item) => item.key));
-                            }
-                          }),
-                    child: Text(
-                      _selected.length == _candidates.length
-                          ? 'Clear all'
-                          : 'Select all',
-                    ),
-                  ),
-                ],
-              ),
-              const Gap(AppSpacing.sm),
-              for (final candidate in _candidates) ...[
-                AppCardSurface(
-                  padding: EdgeInsets.zero,
-                  child: CheckboxListTile(
-                    key: ValueKey('update_candidate_${candidate.key}'),
-                    value: _selected.contains(candidate.key),
-                    onChanged: busy
-                        ? null
-                        : (selected) => setState(() {
-                            if (selected ?? false) {
-                              _selected.add(candidate.key);
-                            } else {
-                              _selected.remove(candidate.key);
-                            }
-                          }),
-                    secondary: Icon(candidate.icon),
-                    title: Text(candidate.name),
-                    subtitle: Text(candidate.summary),
+              GroupHeader(
+                title:
+                    '${_candidates.length} candidate${_candidates.length == 1 ? '' : 's'}',
+                trailing: TextButton(
+                  onPressed: busy
+                      ? null
+                      : () => setState(() {
+                          if (_selected.length == _candidates.length) {
+                            _selected.clear();
+                          } else {
+                            _selected
+                              ..clear()
+                              ..addAll(_candidates.map((item) => item.key));
+                          }
+                        }),
+                  child: Text(
+                    _selected.length == _candidates.length
+                        ? 'Clear all'
+                        : 'Select all',
                   ),
                 ),
-                const Gap(AppSpacing.sm),
-              ],
+              ),
+              RowGroup(
+                children: [
+                  for (final candidate in _candidates)
+                    CheckboxListTile(
+                      key: ValueKey('update_candidate_${candidate.key}'),
+                      value: _selected.contains(candidate.key),
+                      onChanged: busy
+                          ? null
+                          : (selected) => setState(() {
+                              if (selected ?? false) {
+                                _selected.add(candidate.key);
+                              } else {
+                                _selected.remove(candidate.key);
+                              }
+                            }),
+                      secondary: Icon(candidate.icon),
+                      title: Text(candidate.name),
+                      subtitle: Text(candidate.summary),
+                    ),
+                ],
+              ),
+              const Gap(AppSpacing.lg),
               FilledButton.icon(
                 key: const ValueKey('deploy_selected_updates'),
                 onPressed: busy || _selected.isEmpty ? null : _deploySelected,
@@ -280,14 +272,18 @@ class _AutoUpdateReviewViewState extends ConsumerState<AutoUpdateReviewView> {
       (value) => failure ??= value,
       (items) => candidates.addAll(
         items.map((item) {
-          final count = item.info.services
-              .where((service) => service.updateAvailable)
-              .length;
+          final services = [
+            for (final service in item.info.services)
+              if (service.updateAvailable) service.service,
+          ];
+          final count = services.length;
           return _UpdateCandidate(
             id: item.id,
             name: item.name,
             kind: _CandidateKind.stack,
             summary: '$count service image${count == 1 ? '' : 's'} available',
+            // Swarm stacks can only be deployed as a whole.
+            services: item.info.swarmId.isEmpty ? services : const [],
           );
         }),
       ),
@@ -300,16 +296,18 @@ class _AutoUpdateReviewViewState extends ConsumerState<AutoUpdateReviewView> {
       });
       return;
     }
+    // Preselect only candidates that are new, so a reload keeps the choices
+    // the user already made.
+    final knownKeys = {for (final candidate in _candidates) candidate.key};
+    final keys = {for (final candidate in candidates) candidate.key};
     setState(() {
       _loading = false;
       _loaded = failure == null;
       _error = failure?.displayMessage;
       _candidates = candidates;
       _selected
-        ..removeWhere(
-          (key) => !candidates.any((candidate) => candidate.key == key),
-        )
-        ..addAll(candidates.map((candidate) => candidate.key));
+        ..retainAll(keys)
+        ..addAll(keys.difference(knownKeys));
     });
   }
 
@@ -343,8 +341,14 @@ class _AutoUpdateReviewViewState extends ConsumerState<AutoUpdateReviewView> {
     var succeeded = 0;
     for (final candidate in _candidates) {
       if (!_selected.contains(candidate.key)) continue;
+      // DeployStackIfChanged only compares compose files, so it skips stacks
+      // whose images changed. Deploy the outdated services like Core's own
+      // auto update does.
       final result = candidate.kind == _CandidateKind.stack
-          ? await stacks.deployStackIfChanged(candidate.id)
+          ? await stacks.deployStack(
+              candidate.id,
+              services: candidate.services,
+            )
           : await deployments.deploy(candidate.id);
       if (result.isRight()) succeeded++;
     }
@@ -384,12 +388,16 @@ class _UpdateCandidate {
     required this.name,
     required this.kind,
     required this.summary,
+    this.services = const [],
   });
 
   final String id;
   final String name;
   final _CandidateKind kind;
   final String summary;
+
+  /// Stack services to deploy; empty deploys the whole stack.
+  final List<String> services;
 
   String get key => '${kind.name}:$id';
   IconData get icon => switch (kind) {

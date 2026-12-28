@@ -27,11 +27,13 @@ class ServerCard extends StatelessWidget {
     return ResourceCard(
       key: ValueKey('server_card_${server.id}'),
       title: server.name,
-      subtitle: server.address,
+      icon: AppIcons.server,
       status: serverStatusSpec(state),
       meta: [
+        if (server.address.isNotEmpty)
+          ResourceIconLabel(icon: AppIcons.network, label: server.address),
         if (region.isNotEmpty)
-          ResourceIconLabel(icon: AppIcons.network, label: region),
+          ResourceIconLabel(icon: AppIcons.mapPin, label: region),
         if (version.isNotEmpty)
           ResourceIconLabel(icon: AppIcons.package, label: version),
       ],
@@ -44,13 +46,32 @@ class ServerCard extends StatelessWidget {
   }
 }
 
-/// Status pill/accent for a server.
+/// State of a server in the web UI's words and colors.
 ResourceStatusSpec serverStatusSpec(ServerState state) {
-  final (label, tone, icon) = switch (state) {
-    ServerState.ok => ('Ok', PillTone.success, AppIcons.ok),
-    ServerState.notOk => ('Unreachable', PillTone.alert, AppIcons.error),
-    ServerState.disabled => ('Disabled', PillTone.neutral, AppIcons.paused),
-    ServerState.unknown => ('Unknown', PillTone.neutral, AppIcons.unknown),
+  final (label, icon) = switch (state) {
+    ServerState.ok => ('Ok', AppIcons.ok),
+    ServerState.notOk => ('Not Ok', AppIcons.error),
+    ServerState.disabled => ('Disabled', AppIcons.paused),
+    ServerState.unknown => ('Unknown', AppIcons.unknown),
   };
-  return ResourceStatusSpec(label: label, icon: icon, tone: tone);
+  return ResourceStatusSpec(
+    label: label,
+    icon: icon,
+    tone: serverStateTone(state),
+  );
+}
+
+PillTone serverStateTone(ServerState state) => switch (state) {
+  ServerState.ok => PillTone.success,
+  ServerState.notOk => PillTone.alert,
+  ServerState.disabled => PillTone.info,
+  ServerState.unknown => PillTone.unknown,
+};
+
+/// State color of the server with [id], or null while it is unknown.
+PillTone? serverToneOf(Iterable<Server> servers, String? id) {
+  for (final server in servers) {
+    if (server.id == id) return serverStateTone(server.state);
+  }
+  return null;
 }

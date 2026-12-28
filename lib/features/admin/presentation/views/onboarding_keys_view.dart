@@ -13,7 +13,9 @@ import 'package:komodo_go/core/widgets/async/detail_skeletons.dart';
 import 'package:komodo_go/core/widgets/detail/detail_widgets.dart';
 import 'package:komodo_go/core/widgets/dialogs/confirm_destructive_dialog.dart';
 import 'package:komodo_go/core/widgets/main_app_bar.dart';
+import 'package:komodo_go/core/widgets/resource_list/resource_card.dart';
 import 'package:komodo_go/core/widgets/surfaces/app_card_surface.dart';
+import 'package:komodo_go/core/widgets/surfaces/row_group.dart';
 import 'package:komodo_go/features/admin/data/models/admin_models.dart';
 import 'package:komodo_go/features/admin/presentation/providers/admin_provider.dart';
 import 'package:komodo_go/features/admin/presentation/widgets/admin_access.dart';
@@ -34,7 +36,6 @@ class OnboardingKeysView extends ConsumerWidget {
       appBar: MainAppBar(
         title: 'Onboarding & Keys',
         icon: AppIcons.key,
-        centerTitle: true,
         actions: [
           IconButton(
             tooltip: 'New onboarding key',
@@ -101,7 +102,8 @@ class OnboardingKeysView extends ConsumerWidget {
                   const Gap(AppSpacing.sm),
                   Align(
                     alignment: Alignment.centerLeft,
-                    child: FilledButton.tonalIcon(
+                    child: OutlinedButton.icon(
+                      style: compactActionButtonStyle(),
                       onPressed: busy
                           ? null
                           : () => unawaited(_rotateAllKeys(context, ref)),
@@ -112,16 +114,8 @@ class OnboardingKeysView extends ConsumerWidget {
                 ],
               ),
             ),
-            const Gap(AppSpacing.md),
-            Text(
-              'ONBOARDING KEYS',
-              style: textTheme.labelSmall?.copyWith(
-                color: scheme.onSurfaceVariant,
-                fontWeight: FontWeight.w800,
-                letterSpacing: 0.7,
-              ),
-            ),
-            const Gap(AppSpacing.sm),
+            const Gap(AppSpacing.xl),
+            const GroupHeader(title: 'Onboarding keys'),
             adminRequiredNoticeFor(keysAsync) ??
                 AsyncContent<List<OnboardingKey>>(
                   value: keysAsync,
@@ -147,10 +141,11 @@ class OnboardingKeysView extends ConsumerWidget {
                         ),
                       );
                     }
-                    return Column(
+                    return RowGroup(
                       children: [
-                        for (final key in keys) ...[
-                          _OnboardingKeyCard(
+                        for (final key in keys)
+                          _OnboardingKeyRow(
+                            key: ValueKey(key.publicKey),
                             item: key,
                             busy: busy,
                             onToggle: (enabled) => unawaited(
@@ -160,8 +155,6 @@ class OnboardingKeysView extends ConsumerWidget {
                               _deleteKey(context, ref, key),
                             ),
                           ),
-                          const Gap(AppSpacing.sm),
-                        ],
                       ],
                     );
                   },
@@ -302,12 +295,13 @@ class OnboardingKeysView extends ConsumerWidget {
   }
 }
 
-class _OnboardingKeyCard extends StatelessWidget {
-  const _OnboardingKeyCard({
+class _OnboardingKeyRow extends StatelessWidget {
+  const _OnboardingKeyRow({
     required this.item,
     required this.busy,
     required this.onToggle,
     required this.onDelete,
+    super.key,
   });
 
   final OnboardingKey item;
@@ -317,69 +311,52 @@ class _OnboardingKeyCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
-
-    return AppCardSurface(
-      radius: 18,
-      padding: const EdgeInsets.all(AppSpacing.md),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      item.name.isNotEmpty ? item.name : 'Unnamed key',
-                      style: textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    const Gap(2),
-                    Text(
-                      item.shortPublicKey,
-                      style: textTheme.bodySmall?.copyWith(
-                        fontFamily: 'monospace',
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Switch.adaptive(
-                value: item.enabled,
-                onChanged: busy ? null : onToggle,
-              ),
-              IconButton(
-                tooltip: 'Delete onboarding key',
-                icon: Icon(AppIcons.delete, size: 18, color: scheme.error),
-                onPressed: busy ? null : onDelete,
-              ),
-            ],
+    return ResourceCard(
+      icon: AppIcons.key,
+      title: item.name.isNotEmpty ? item.name : 'Unnamed key',
+      status: item.enabled
+          ? const ResourceStatusSpec(
+              label: 'Enabled',
+              icon: AppIcons.ok,
+              tone: PillTone.success,
+            )
+          : const ResourceStatusSpec(
+              label: 'Disabled',
+              icon: AppIcons.paused,
+              tone: PillTone.info,
+            ),
+      subtitle: item.shortPublicKey,
+      meta: [
+        ResourceIconLabel(
+          icon: AppIcons.server,
+          label: '${item.onboarded.length} onboarded',
+        ),
+        if (item.createdAt > 0)
+          ResourceIconLabel(
+            icon: AppIcons.clock,
+            label: 'Created ${formatTimeAgo(item.createdAt)}',
           ),
-          const Gap(AppSpacing.xs),
-          Wrap(
-            spacing: AppSpacing.xs,
-            runSpacing: AppSpacing.xs,
-            children: [
-              TextPill(
-                label: item.enabled ? 'Enabled' : 'Disabled',
-                tone: item.enabled ? PillTone.success : PillTone.neutral,
-              ),
-              ValuePill(label: 'Onboarded', value: '${item.onboarded.length}'),
-              if (item.createBuilder) const TextPill(label: 'Auto builder'),
-              if (item.createdAt > 0)
-                ValuePill(
-                  label: 'Created',
-                  value: formatTimeAgo(item.createdAt),
-                ),
-            ],
-          ),
-        ],
-      ),
+      ],
+      pills: [if (item.createBuilder) const TextPill(label: 'Auto builder')],
+      menu: [
+        DetailActionGroup(
+          items: [
+            DetailActionItem(
+              label: item.enabled ? 'Disable' : 'Enable',
+              icon: item.enabled ? AppIcons.pause : AppIcons.play,
+              enabled: !busy,
+              onSelected: () => onToggle(!item.enabled),
+            ),
+            DetailActionItem(
+              label: 'Delete',
+              icon: AppIcons.delete,
+              destructive: true,
+              enabled: !busy,
+              onSelected: onDelete,
+            ),
+          ],
+        ),
+      ],
     );
   }
 }

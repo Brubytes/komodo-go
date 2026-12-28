@@ -1,28 +1,33 @@
 import 'package:gap/gap.dart';
-import 'package:komodo_go/core/theme/app_tokens.dart';
 import 'package:komodo_go/core/widgets/connection_scope.dart';
 import 'package:komodo_go/core/widgets/detail/detail_pills.dart';
 import 'package:komodo_go/core/widgets/layout/list_detail_layout.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Status line shown under a detail page title: a colored dot plus label,
-/// e.g. "Running · 2 services" or "Ok · built 5m ago".
+/// State shown under a detail page title, as on the web: the uppercase state
+/// ("RUNNING") in its color, then optional plain [detail] ("Up 3 days").
+///
+/// Its [tone] also tints the app bar and colors the page icon.
 class MainAppBarStatus {
-  const MainAppBarStatus({required this.label, this.tone = PillTone.neutral});
+  const MainAppBarStatus({
+    required this.label,
+    this.detail,
+    this.tone = PillTone.neutral,
+  });
 
   final String label;
+  final String? detail;
   final PillTone tone;
 }
 
+/// App bar for every screen: plain icon and title, or, with a [status], the
+/// state-tinted detail header.
 class MainAppBar extends StatelessWidget implements PreferredSizeWidget {
   const MainAppBar({
     required this.title,
     this.subtitle,
     this.status,
     this.icon,
-    this.markColor,
-    this.markUseGradient,
-    this.centerTitle,
     this.actions,
     this.bottom,
     this.onTitleLongPress,
@@ -37,9 +42,6 @@ class MainAppBar extends StatelessWidget implements PreferredSizeWidget {
   /// Takes precedence over [subtitle] when set.
   final MainAppBarStatus? status;
   final IconData? icon;
-  final Color? markColor;
-  final bool? markUseGradient;
-  final bool? centerTitle;
   final List<Widget>? actions;
   final PreferredSizeWidget? bottom;
   final VoidCallback? onTitleLongPress;
@@ -52,19 +54,25 @@ class MainAppBar extends StatelessWidget implements PreferredSizeWidget {
   /// its back arrow would lead nowhere, so it is hidden there.
   final bool tabRoot;
 
+  double get _toolbarHeight => status == null ? 56 : 68;
+
   @override
   Size get preferredSize =>
-      Size.fromHeight(kToolbarHeight + (bottom?.preferredSize.height ?? 0));
+      Size.fromHeight(_toolbarHeight + (bottom?.preferredSize.height ?? 0));
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final isCentered = centerTitle ?? false;
     // In a side-by-side detail pane there is no previous screen to go back
     // to; the pane is closed instead.
     final closesPane = ListDetailScope.isSplitDetailPane(context);
     final hidesBack =
         tabRoot && (ListDetailScope.maybeOf(context)?.split ?? false);
+    final hasLeading =
+        closesPane ||
+        (!hidesBack &&
+            (ModalRoute.of(context)?.impliesAppBarDismissal ?? false));
+    final tone = status?.tone;
 
     return AppBar(
       automaticallyImplyLeading: !closesPane && !hidesBack,
@@ -75,19 +83,18 @@ class MainAppBar extends StatelessWidget implements PreferredSizeWidget {
               onPressed: () => Navigator.of(context).maybePop(),
             )
           : null,
-      centerTitle: isCentered,
-      titleSpacing: isCentered ? 0 : 16,
-      toolbarHeight: 68,
-      backgroundColor: scheme.surface,
+      centerTitle: false,
+      leadingWidth: 48,
+      titleSpacing: hasLeading ? 4 : 18,
+      toolbarHeight: _toolbarHeight,
+      backgroundColor: tone == null || tone == PillTone.neutral
+          ? scheme.surface
+          : pillToneContainer(scheme, tone),
       surfaceTintColor: Colors.transparent,
       elevation: 0,
       scrolledUnderElevation: 0,
-      shape: showBottomBorder
-          ? Border(
-              bottom: BorderSide(
-                color: scheme.outlineVariant.withValues(alpha: 0.35),
-              ),
-            )
+      shape: showBottomBorder && (tone == null || tone == PillTone.neutral)
+          ? Border(bottom: BorderSide(color: scheme.outlineVariant))
           : null,
       title: GestureDetector(
         onLongPress: onTitleLongPress,
@@ -97,12 +104,11 @@ class MainAppBar extends StatelessWidget implements PreferredSizeWidget {
           subtitle: subtitle,
           status: status,
           icon: icon,
-          markColor: markColor,
-          markUseGradient: markUseGradient,
-          centered: isCentered,
         ),
       ),
       actions: actions,
+      // Lines the last icon up with the content below.
+      actionsPadding: const EdgeInsets.only(right: 4),
       bottom: bottom,
     );
   }
@@ -114,9 +120,6 @@ class MainAppBarTitle extends StatelessWidget {
     this.subtitle,
     this.status,
     this.icon,
-    this.markColor,
-    this.markUseGradient,
-    this.centered = false,
     super.key,
   });
 
@@ -124,62 +127,54 @@ class MainAppBarTitle extends StatelessWidget {
   final String? subtitle;
   final MainAppBarStatus? status;
   final IconData? icon;
-  final Color? markColor;
-  final bool? markUseGradient;
-  final bool centered;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final titleStyle = Theme.of(context).textTheme.titleLarge?.copyWith(
-      fontWeight: FontWeight.w800,
-      letterSpacing: -0.2,
+    final textTheme = Theme.of(context).textTheme;
+    final status = this.status;
+    final icon = this.icon;
+    final titleStyle = textTheme.titleLarge?.copyWith(
+      fontSize: 22,
+      fontWeight: status == null ? FontWeight.w600 : FontWeight.w700,
+      letterSpacing: -0.3,
+      height: 1.2,
     );
-    final subtitleStyle = Theme.of(context).textTheme.labelMedium?.copyWith(
+    final subtitleStyle = textTheme.labelMedium?.copyWith(
+      fontSize: 13,
       color: scheme.onSurfaceVariant,
       letterSpacing: 0.1,
     );
 
-    final titleBlock = Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(title, style: titleStyle, overflow: TextOverflow.ellipsis),
-        if (status != null && status!.label.trim().isNotEmpty)
-          _StatusLine(status: status!, style: subtitleStyle)
-        else if (subtitle != null && subtitle!.trim().isNotEmpty)
-          Text(
-            subtitle!,
-            style: subtitleStyle,
-            overflow: TextOverflow.ellipsis,
-          ),
-      ],
-    );
-
     return Row(
-      mainAxisSize: centered ? MainAxisSize.min : MainAxisSize.max,
       children: [
-        _Mark(
-          icon: icon,
-          title: title,
-          color: markColor,
-          useGradient: markUseGradient,
+        if (icon != null) ...[
+          Icon(
+            icon,
+            size: status == null ? 24 : 30,
+            color: status == null
+                ? scheme.onSurface
+                : pillToneAccent(scheme, status.tone),
+          ),
+          const Gap(10),
+        ],
+        Flexible(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: titleStyle, overflow: TextOverflow.ellipsis),
+              if (status != null && status.label.trim().isNotEmpty)
+                _StatusLine(status: status, style: subtitleStyle)
+              else if (subtitle != null && subtitle!.trim().isNotEmpty)
+                Text(
+                  subtitle!,
+                  style: subtitleStyle,
+                  overflow: TextOverflow.ellipsis,
+                ),
+            ],
+          ),
         ),
-        const Gap(12),
-        if (centered)
-          // Flexible lets the title shrink when leading/actions leave less
-          // room than the 60% cap, so long names ellipsize instead of
-          // overflowing the toolbar.
-          Flexible(
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                maxWidth: MediaQuery.sizeOf(context).width * 0.6,
-              ),
-              child: titleBlock,
-            ),
-          )
-        else
-          Flexible(child: titleBlock),
       ],
     );
   }
@@ -194,125 +189,41 @@ class _StatusLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final connection = ConnectionScope.nameOf(context);
-    final color = pillToneForeground(
-      Theme.of(context).colorScheme,
-      status.tone,
-    );
+    final detail = [
+      ?status.detail?.trim(),
+      ?connection,
+    ].where((part) => part.isNotEmpty).join(' · ');
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Container(
-          width: 7,
-          height: 7,
-          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-        ),
-        const Gap(6),
-        if (connection != null) ...[
-          Flexible(
-            child: Tooltip(
-              message: connection,
-              child: Text(
-                connection,
-                style: style,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+        Semantics(
+          label: status.label,
+          excludeSemantics: true,
+          child: Text(
+            status.label.toUpperCase(),
+            maxLines: 1,
+            style: style?.copyWith(
+              color: pillToneForeground(
+                Theme.of(context).colorScheme,
+                status.tone,
               ),
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.3,
             ),
           ),
-          Text(' · ', style: style),
-        ],
-        Flexible(
-          flex: 2,
-          child: Text(
-            status.label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: style?.copyWith(color: color, fontWeight: FontWeight.w600),
+        ),
+        if (detail.isNotEmpty) ...[
+          const Gap(8),
+          Flexible(
+            child: Text(
+              detail,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: style,
+            ),
           ),
-        ),
+        ],
       ],
-    );
-  }
-}
-
-class _Mark extends StatelessWidget {
-  const _Mark({
-    required this.icon,
-    required this.title,
-    this.color,
-    this.useGradient,
-  });
-
-  final IconData? icon;
-  final String title;
-  final Color? color;
-  final bool? useGradient;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final shouldUseGradient = color == null || (useGradient ?? false);
-
-    BoxDecoration decoration;
-    if (color == null) {
-      decoration = BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [AppTokens.brandPrimary, AppTokens.brandSecondary],
-        ),
-        borderRadius: BorderRadius.circular(10),
-      );
-    } else if (shouldUseGradient) {
-      Color tone(Color base, {required double lightnessDelta}) {
-        final hsl = HSLColor.fromColor(base);
-        final next = (hsl.lightness + lightnessDelta).clamp(0.0, 1.0);
-        return hsl.withLightness(next).toColor();
-      }
-
-      decoration = BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            tone(color!, lightnessDelta: -0.10),
-            tone(color!, lightnessDelta: 0.08),
-          ],
-        ),
-        borderRadius: BorderRadius.circular(10),
-      );
-    } else {
-      decoration = BoxDecoration(
-        color: color,
-        borderRadius: BorderRadius.circular(10),
-      );
-    }
-
-    final foreground = () {
-      if (color == null) {
-        return scheme.brightness == Brightness.dark
-            ? scheme.onSecondary
-            : scheme.onPrimary;
-      }
-
-      final brightness = ThemeData.estimateBrightnessForColor(color!);
-      return brightness == Brightness.dark ? Colors.white : Colors.black;
-    }();
-
-    return Container(
-      width: 32,
-      height: 32,
-      decoration: decoration,
-      alignment: Alignment.center,
-      child: icon == null
-          ? Text(
-              title.trim().isEmpty ? 'K' : title.trim().characters.first,
-              style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                color: foreground,
-                fontWeight: FontWeight.w900,
-              ),
-            )
-          : Icon(icon, size: 18, color: foreground),
     );
   }
 }
