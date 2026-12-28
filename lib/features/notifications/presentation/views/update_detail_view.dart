@@ -18,6 +18,7 @@ import 'package:komodo_go/core/widgets/main_app_bar.dart';
 import 'package:komodo_go/features/notifications/data/models/resource_target.dart';
 import 'package:komodo_go/features/notifications/data/models/update_detail.dart';
 import 'package:komodo_go/features/notifications/data/models/update_list_item.dart';
+import 'package:komodo_go/features/notifications/data/models/update_operator.dart';
 import 'package:komodo_go/features/notifications/presentation/providers/target_display_name_provider.dart';
 import 'package:komodo_go/features/notifications/presentation/providers/updates_provider.dart';
 import 'package:komodo_go/features/notifications/presentation/utils/alert_navigation_utils.dart';
@@ -205,11 +206,11 @@ class _UpdateDetailContent extends ConsumerWidget {
                   ? null
                   : () => context.push(targetRoute),
             ),
-            if (update.operatorName.trim().isNotEmpty)
+            if (updateOperatorLabel([update.operatorName]) case final operator?)
               DetailFact(
                 icon: AppIcons.user,
                 label: 'Operator',
-                value: update.operatorName,
+                value: operator,
               ),
             DetailFact(
               icon: AppIcons.clock,
@@ -232,7 +233,8 @@ class _UpdateDetailContent extends ConsumerWidget {
                 label: 'Operator',
                 value: update.operatorName.trim().isEmpty
                     ? '—'
-                    : update.operatorName,
+                    : updateOperatorLabel([update.operatorName]) ??
+                          update.operatorName,
               ),
               DetailKeyValueRow(
                 label: 'Version',

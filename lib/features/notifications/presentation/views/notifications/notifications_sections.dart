@@ -17,12 +17,14 @@ import 'package:komodo_go/core/widgets/layout/list_detail_layout.dart';
 import 'package:komodo_go/core/widgets/loading/app_skeleton.dart';
 import 'package:komodo_go/core/widgets/resource_list/resource_card.dart';
 import 'package:komodo_go/core/widgets/resource_list/resource_card_support.dart';
+import 'package:komodo_go/core/widgets/resource_list/resource_usage_line.dart';
 import 'package:komodo_go/core/widgets/scroll/new_items_hold.dart';
 import 'package:komodo_go/core/widgets/segmented/app_segmented_control.dart';
 import 'package:komodo_go/core/widgets/surfaces/row_group.dart';
 import 'package:komodo_go/features/notifications/data/models/alert.dart';
 import 'package:komodo_go/features/notifications/data/models/resource_target.dart';
 import 'package:komodo_go/features/notifications/data/models/update_list_item.dart';
+import 'package:komodo_go/features/notifications/data/models/update_operator.dart';
 import 'package:komodo_go/features/notifications/presentation/providers/alerts_provider.dart';
 import 'package:komodo_go/features/notifications/presentation/providers/notification_filters_provider.dart';
 import 'package:komodo_go/features/notifications/presentation/providers/target_display_name_provider.dart';
@@ -718,12 +720,24 @@ class _RowDetails extends StatelessWidget {
   final String text;
   final String time;
 
+  static TextStyle? styleOf(BuildContext context) =>
+      Theme.of(context).textTheme.bodyMedium?.copyWith(
+        fontSize: 13,
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
+      );
+
   @override
   Widget build(BuildContext context) {
-    final style = Theme.of(context).textTheme.bodyMedium?.copyWith(
-      fontSize: 13,
-      color: Theme.of(context).colorScheme.onSurfaceVariant,
-    );
+    final style = styleOf(context);
+    if (usesLargeText(context)) {
+      return Wrap(
+        spacing: AppSpacing.sm,
+        children: [
+          if (text.isNotEmpty) Text(text, style: style),
+          Text(time, style: style),
+        ],
+      );
+    }
     return Row(
       children: [
         Expanded(
@@ -768,7 +782,10 @@ class UpdateTile extends ConsumerWidget {
         ? _humanizeVariant(update.operation)
         : 'Update';
     final target = update.target;
-    final operator = _bestOperatorLabel(update);
+    final operator = updateOperatorLabel([
+      update.username,
+      update.operatorName,
+    ]);
     final isCurrent =
         currentTargetId != null &&
         target != null &&
@@ -790,6 +807,36 @@ class UpdateTile extends ConsumerWidget {
         ? null
         : routeForTarget(target, displayName: targetName);
     final status = updateStatusSpec(update);
+    final time = formatTimeAgo(update.timestamp.millisecondsSinceEpoch);
+    void open() => context.openDetail(route!);
+
+    // Nothing for a second line: badge and time go to the end of the row, so
+    // the title is centered next to them.
+    if (isCurrent && operator == null && !usesLargeText(context)) {
+      final scheme = Theme.of(context).colorScheme;
+      return SelectionHighlight(
+        selected: selected,
+        child: ResourceCard(
+          icon: _outcomeIcon(status.tone),
+          iconColor: pillToneAccent(scheme, status.tone),
+          title: operation,
+          trailing: Padding(
+            // Lines up with the badge of rows without a trailing widget.
+            padding: const EdgeInsets.only(left: AppSpacing.sm, right: 12),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              spacing: 3,
+              children: [
+                StatePill(label: status.label, tone: status.tone),
+                Text(time, style: _RowDetails.styleOf(context)),
+              ],
+            ),
+          ),
+          onTap: route == null ? null : open,
+        ),
+      );
+    }
 
     return SelectionHighlight(
       selected: selected,
@@ -804,9 +851,9 @@ class UpdateTile extends ConsumerWidget {
             if (!isCurrent) operation,
             ?operator,
           ].join(' · '),
-          time: formatTimeAgo(update.timestamp.millisecondsSinceEpoch),
+          time: time,
         ),
-        onTap: route == null ? null : () => context.openDetail(route),
+        onTap: route == null ? null : open,
         trailing: resourceRoute == null
             ? (isCurrent ? null : const SizedBox(width: 40))
             : OpenResourceButton(
@@ -1100,8 +1147,6 @@ class NotificationsErrorState extends StatelessWidget {
 }
 
 final _variantCamelPattern = RegExp('(?<=[a-z0-9])(?=[A-Z])');
-final _opaqueHexPattern = RegExp(r'^[a-fA-F0-9]{12,}$');
-final _opaqueDigitsPattern = RegExp(r'^[0-9]{12,}$');
 
 String _humanizeVariant(String value) {
   final withSpaces = value.replaceAllMapped(
@@ -1130,20 +1175,6 @@ IconData notificationTargetIcon(ResourceTargetType? type) {
   };
 }
 
-String? _shortId(String raw) {
-  final value = raw.trim();
-  if (value.isEmpty) return null;
-  if (value.length <= 12) return value;
-
-  final isHexish = _opaqueHexPattern.hasMatch(value);
-  final isDigits = _opaqueDigitsPattern.hasMatch(value);
-  if (!isHexish && !isDigits) return null;
-
-  return '${value.substring(0, 6)}…${value.substring(value.length - 4)}';
-}
-
-bool _looksLikeOpaqueId(String raw) => _shortId(raw) != null;
-
 String _labelForSeverity(SeverityLevel level) {
   return switch (level) {
     SeverityLevel.ok => 'Ok',
@@ -1167,17 +1198,4 @@ ResourceStatusSpec updateStatusSpec(UpdateListItem update) {
           : ('Unknown', AppIcons.unknown, PillTone.unknown),
   };
   return ResourceStatusSpec(label: label, icon: icon, tone: tone);
-}
-
-String? _bestOperatorLabel(UpdateListItem update) {
-  final preferred = update.operatorName.trim();
-  final fallback = update.username.trim();
-
-  if (preferred.isNotEmpty && !_looksLikeOpaqueId(preferred)) {
-    return preferred;
-  }
-  if (fallback.isNotEmpty && !_looksLikeOpaqueId(fallback)) {
-    return fallback;
-  }
-  return null;
 }
