@@ -43,4 +43,48 @@ void main() {
       'local',
     );
   });
+
+  test('a fallback name is looked up again when shown later', () async {
+    final lifetime = fallbackNameLifetime;
+    fallbackNameLifetime = Duration.zero;
+    addTearDown(() => fallbackNameLifetime = lifetime);
+    const target = ResourceTarget(
+      type: ResourceTargetType.server,
+      id: 'server-1',
+    );
+    String? name;
+    final container = ProviderContainer(
+      overrides: [
+        resourceNameResolverProvider.overrideWith(
+          (ref) =>
+              (_) async => name,
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    container
+        .read(activeConnectionProvider.notifier)
+        .active = ActiveConnectionData(
+      connectionId: 'connection-1',
+      name: 'Test',
+      credentials: const ApiCredentials(
+        baseUrl: 'https://example.test',
+        apiKey: 'key',
+        apiSecret: 'secret',
+      ),
+      coreVersion: KomodoCoreVersion.parse('2.3.1'),
+    );
+    final provider = targetDisplayNameProvider(target);
+    final firstLook = container.listen(provider, (_, _) {});
+    expect(await container.read(provider.future), 'Server');
+    firstLook.close();
+    await container.pump();
+
+    name = 'local';
+    container.listen(provider, (_, _) {});
+    await container.pump();
+    await container.read(provider.future);
+
+    expect(container.read(provider).value, 'local');
+  });
 }

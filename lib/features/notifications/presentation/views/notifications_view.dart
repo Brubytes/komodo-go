@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:komodo_go/core/async/async_value_x.dart';
 import 'package:komodo_go/core/router/app_router.dart';
+import 'package:komodo_go/core/router/auto_refresh_state.dart';
 import 'package:komodo_go/core/router/shell_state_provider.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
 import 'package:komodo_go/core/ui/app_motion.dart';
@@ -36,11 +37,34 @@ class NotificationsView extends ConsumerStatefulWidget {
   ConsumerState<NotificationsView> createState() => _NotificationsViewState();
 }
 
-class _NotificationsViewState extends ConsumerState<NotificationsView>
+class _NotificationsViewState extends AutoRefreshState<NotificationsView>
     with SingleTickerProviderStateMixin {
   late final TabController _tabController;
   var _didAutoSwitchOnAlertsError = false;
   var _showFilters = false;
+
+  @override
+  int get shellTabIndex => 3;
+
+  @override
+  Future<void> autoRefresh() async {
+    final alertFilters = ref.read(alertFiltersProvider);
+    final filteredAlerts = {
+      alertFilters,
+      alertFilters.copyWith(clearLevel: true),
+    }.map(filteredAlertsProvider.call).where((p) => ref.read(p.exists));
+    final filteredUpdates = filteredUpdatesProvider(
+      ref.read(updateFiltersProvider),
+    );
+    await Future.wait([
+      ref.read(alertsProvider.notifier).pollRefresh(),
+      ref.read(updatesProvider.notifier).pollRefresh(),
+      for (final provider in filteredAlerts)
+        ref.read(provider.notifier).pollRefresh(),
+      if (ref.read(filteredUpdates.exists))
+        ref.read(filteredUpdates.notifier).pollRefresh(),
+    ]);
+  }
 
   @override
   void initState() {

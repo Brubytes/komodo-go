@@ -10,6 +10,7 @@ import 'package:komodo_go/core/utils/relative_time.dart';
 import 'package:komodo_go/core/widgets/async/action_busy_overlay.dart';
 import 'package:komodo_go/core/widgets/detail/detail_widgets.dart';
 import 'package:komodo_go/core/widgets/dialogs/confirm_destructive_dialog.dart';
+import 'package:komodo_go/core/widgets/empty_error_state.dart';
 import 'package:komodo_go/core/widgets/empty_state_view.dart';
 import 'package:komodo_go/core/widgets/loading/app_skeleton.dart';
 import 'package:komodo_go/core/widgets/main_app_bar.dart';
@@ -75,6 +76,12 @@ class AlertDetailView extends ConsumerWidget {
                 AppSpacing.lg,
                 AppSpacing.xl,
               ),
+            )
+          else if (detailAsync?.error case final error?)
+            ErrorStateView.fromError(
+              title: 'Failed to load alert',
+              error: error,
+              onRetry: () => ref.invalidate(alertDetailProvider(alertId)),
             )
           else
             ListView(

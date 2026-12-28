@@ -1,3 +1,4 @@
+import 'package:komodo_go/core/error/failures.dart';
 import 'package:komodo_go/core/error/provider_error.dart';
 import 'package:komodo_go/core/network/refresh_in_place.dart';
 import 'package:komodo_go/features/notifications/data/models/update_detail.dart';
@@ -14,6 +15,7 @@ class UpdatesState {
     required this.items,
     required this.nextPage,
     this.isLoadingMore = false,
+    this.loadMoreFailure,
     this.loadedPages = 1,
   });
 
@@ -21,19 +23,25 @@ class UpdatesState {
   final int? nextPage;
   final bool isLoadingMore;
 
+  /// Why the last attempt to load the next page failed.
+  final Failure? loadMoreFailure;
+
   /// Number of pages merged into [items] (1 after the first page).
   final int loadedPages;
 
+  /// Clears [loadMoreFailure] unless a new one is given.
   UpdatesState copyWith({
     List<UpdateListItem>? items,
     int? nextPage,
     bool? isLoadingMore,
+    Failure? loadMoreFailure,
     int? loadedPages,
   }) {
     return UpdatesState(
       items: items ?? this.items,
       nextPage: nextPage ?? this.nextPage,
       isLoadingMore: isLoadingMore ?? this.isLoadingMore,
+      loadMoreFailure: loadMoreFailure,
       loadedPages: loadedPages ?? this.loadedPages,
     );
   }
@@ -55,13 +63,55 @@ List<T> appendDedupedById<T>(
   return result;
 }
 
+/// Merges a fresh first page into [current] for a quiet refresh: fresh items
+/// first, then the loaded ones that are not on it.
+///
+/// With [filtered], items missing from the page they belong to are dropped:
+/// they stopped matching (for example a running update that finished).
+UpdatesState _mergeFirstPage(
+  UpdatesState current,
+  UpdatesPage page, {
+  bool filtered = false,
+}) {
+  final loadedMore = current.loadedPages > 1;
+  final Iterable<UpdateListItem> kept;
+  if (!filtered) {
+    kept = current.items;
+  } else if (!loadedMore || page.updates.isEmpty) {
+    kept = const [];
+  } else {
+    final oldest = page.updates.last.startTs;
+    kept = current.items.where((i) => i.startTs <= oldest);
+  }
+  return UpdatesState(
+    items: appendDedupedById(page.updates, kept.toList(), (i) => i.id),
+    // Keep the cursor once older pages were loaded.
+    nextPage: loadedMore ? current.nextPage : page.nextPage,
+    loadedPages: current.loadedPages,
+  );
+}
+
+bool _sameUpdates(UpdatesState a, UpdatesState b) {
+  if (a.nextPage != b.nextPage || a.items.length != b.items.length) {
+    return false;
+  }
+  for (var i = 0; i < a.items.length; i++) {
+    final x = a.items[i];
+    final y = b.items[i];
+    if (x.id != y.id || x.status != y.status || x.success != y.success) {
+      return false;
+    }
+  }
+  return true;
+}
+
 @riverpod
 class Updates extends _$Updates {
   @override
   Future<UpdatesState> build() async {
-    // Activity pulses merge a fresh first page in place (see _onActivity)
+    // Activity pulses merge a fresh first page in place (see pollRefresh)
     // instead of rebuilding, so loaded pagination is never discarded.
-    ref.listen<int>(resourceAnyActivityProvider, (_, _) => _onActivity());
+    ref.listen<int>(resourceAnyActivityProvider, (_, _) => pollRefresh());
     final repository = ref.watch(notificationsRepositoryProvider);
     if (repository == null) {
       return const UpdatesState(items: <UpdateListItem>[], nextPage: null);
@@ -72,56 +122,31 @@ class Updates extends _$Updates {
     return UpdatesState(items: page.updates, nextPage: page.nextPage);
   }
 
-  /// Re-fetches page 0 and merges it into the loaded pages: fresh items first,
-  /// then previously loaded items that are not on page 0. Loaded older pages
-  /// and the pagination cursor are kept. State changes only if something did.
-  Future<void> _onActivity() async {
+  /// Checks for changes in place: no loading state, no rebuild when nothing
+  /// changed, and errors keep the shown data.
+  Future<void> pollRefresh() async {
     final current = state.value;
     final repository = ref.read(notificationsRepositoryProvider);
-    if (current == null || repository == null) return;
-    if (state.isLoading || current.isLoadingMore) return;
+    if (repository == null || state.isLoading) return;
+    if (current == null) return refresh();
+    if (current.isLoadingMore) return;
     await refreshInPlace<UpdatesState>(
       current: current,
-      fetch: () async {
-        final page = unwrapOrThrow(
+      fetch: () async => _mergeFirstPage(
+        current,
+        unwrapOrThrow(
           await repository.listUpdates(page: 0, hideNoOps: true),
-        );
-        final freshIds = {for (final item in page.updates) item.id};
-        final loadedMore = current.loadedPages > 1;
-        return UpdatesState(
-          items: appendDedupedById(
-            page.updates,
-            current.items.where((i) => !freshIds.contains(i.id)).toList(),
-            (i) => i.id,
-          ),
-          // Keep the cursor once older pages were loaded.
-          nextPage: loadedMore ? current.nextPage : page.nextPage,
-          loadedPages: current.loadedPages,
-        );
-      },
+        ),
+      ),
       apply: (value) {
-        // A refresh in flight or a load-more that raced with this fetch owns
-        // the state; drop ours.
+        // A refresh or load-more that raced with this fetch owns the state.
         if (state.isLoading || !identical(state.value, current)) return;
         state = AsyncData(value);
       },
-      equals: _sameUpdates,
+      // A success also has to clear an earlier refresh error.
+      equals: (a, b) => !state.hasError && _sameUpdates(a, b),
       isMounted: () => ref.mounted,
     );
-  }
-
-  static bool _sameUpdates(UpdatesState a, UpdatesState b) {
-    if (a.nextPage != b.nextPage || a.items.length != b.items.length) {
-      return false;
-    }
-    for (var i = 0; i < a.items.length; i++) {
-      final x = a.items[i];
-      final y = b.items[i];
-      if (x.id != y.id || x.status != y.status || x.success != y.success) {
-        return false;
-      }
-    }
-    return true;
   }
 
   Future<void> refresh() async {
@@ -151,8 +176,8 @@ class Updates extends _$Updates {
     );
     if (!ref.mounted) return;
     state = result.fold(
-      (_) {
-        return AsyncValue.data(current.copyWith(isLoadingMore: false));
+      (failure) {
+        return AsyncValue.data(current.copyWith(loadMoreFailure: failure));
       },
       (page) {
         return AsyncValue.data(
@@ -192,6 +217,38 @@ class FilteredUpdates extends _$FilteredUpdates {
     return UpdatesState(items: page.updates, nextPage: page.nextPage);
   }
 
+  /// Checks for changes in place: no loading state, no rebuild when nothing
+  /// changed, and errors keep the shown data.
+  Future<void> pollRefresh() async {
+    final current = state.value;
+    final repository = ref.read(notificationsRepositoryProvider);
+    if (repository == null || state.isLoading) return;
+    if (current == null) return refresh();
+    if (current.isLoadingMore) return;
+    await refreshInPlace<UpdatesState>(
+      current: current,
+      fetch: () async => _mergeFirstPage(
+        current,
+        unwrapOrThrow(
+          await repository.listUpdates(
+            page: 0,
+            query: filters.toApiQuery(),
+            hideNoOps: true,
+          ),
+        ),
+        filtered: true,
+      ),
+      apply: (value) {
+        // A refresh or load-more that raced with this fetch owns the state.
+        if (state.isLoading || !identical(state.value, current)) return;
+        state = AsyncData(value);
+      },
+      // A success also has to clear an earlier refresh error.
+      equals: (a, b) => !state.hasError && _sameUpdates(a, b),
+      isMounted: () => ref.mounted,
+    );
+  }
+
   Future<void> refresh() async {
     ref.invalidateSelf();
     try {
@@ -220,7 +277,7 @@ class FilteredUpdates extends _$FilteredUpdates {
     );
     if (!ref.mounted) return;
     state = result.fold(
-      (_) => AsyncValue.data(current.copyWith(isLoadingMore: false)),
+      (failure) => AsyncValue.data(current.copyWith(loadMoreFailure: failure)),
       (page) => AsyncValue.data(
         UpdatesState(
           items: appendDedupedById(current.items, page.updates, (i) => i.id),

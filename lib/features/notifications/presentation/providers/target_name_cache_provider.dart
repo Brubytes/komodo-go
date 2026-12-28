@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:collection';
 
+import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:komodo_go/core/providers/dio_provider.dart';
 import 'package:komodo_go/features/notifications/data/models/resource_target.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
@@ -17,7 +18,7 @@ class TargetNameCache extends _$TargetNameCache {
 
   @override
   Map<String, String> build() {
-    ref.listen<ActiveConnectionData?>(activeConnectionProvider, (_, _) {
+    ref.listen(activeConnectionProvider.select((c) => c?.connectionId), (_, _) {
       _inflight.clear();
       state = <String, String>{};
     });

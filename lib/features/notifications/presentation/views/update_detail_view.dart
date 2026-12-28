@@ -59,7 +59,11 @@ class _UpdateDetailViewState extends PollingRouteAwareState<UpdateDetailView> {
     }
   }
 
-  void _syncPolling({required bool canPoll, required UpdateDetail? detail}) {
+  void _syncPolling({
+    required bool canPoll,
+    required bool isFetching,
+    required UpdateDetail? detail,
+  }) {
     final inProgress = _isInProgress(detail);
     if (_wasInProgress && !inProgress && detail != null) {
       _wasInProgress = false;
@@ -79,6 +83,9 @@ class _UpdateDetailViewState extends PollingRouteAwareState<UpdateDetailView> {
       return;
     }
 
+    // Wait for the answer: polling again would discard a slow request and
+    // start over, so it could never finish.
+    if (isFetching) return;
     if (_pollTimer?.isActive ?? false) return;
     final interval = ref
         .read(networkStatusProvider)
@@ -95,7 +102,11 @@ class _UpdateDetailViewState extends PollingRouteAwareState<UpdateDetailView> {
   Widget build(BuildContext context) {
     final updateAsync = ref.watch(updateDetailProvider(widget.updateId));
     final canPoll = shouldPoll(isActiveTab: true);
-    _syncPolling(canPoll: canPoll, detail: updateAsync.value);
+    _syncPolling(
+      canPoll: canPoll,
+      isFetching: updateAsync.isLoading,
+      detail: updateAsync.value,
+    );
 
     return Scaffold(
       appBar: MainAppBar(

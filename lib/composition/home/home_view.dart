@@ -9,6 +9,7 @@ import 'package:komodo_go/composition/home/widgets/home_sections.dart';
 import 'package:komodo_go/composition/home/widgets/home_server_stats.dart';
 import 'package:komodo_go/composition/resources/resource_status_tile.dart';
 import 'package:komodo_go/core/router/app_router.dart';
+import 'package:komodo_go/core/router/auto_refresh_state.dart';
 import 'package:komodo_go/core/router/shell_state_provider.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
 import 'package:komodo_go/core/ui/app_motion.dart';
@@ -40,22 +41,32 @@ class HomeView extends ConsumerStatefulWidget {
   ConsumerState<HomeView> createState() => _HomeViewState();
 }
 
-class _HomeViewState extends ConsumerState<HomeView> {
+class _HomeViewState extends AutoRefreshState<HomeView> {
   // Plays the staggered section intro once per screen lifetime.
   late final _intro = AppListIntro();
 
-  /// True while a pull-to-refresh runs (its spinner replaces the thin bar).
-  final _pulling = ValueNotifier<bool>(false);
+  /// True while a refresh runs that must not show the thin bar: a
+  /// pull-to-refresh has its own spinner, an automatic one stays silent.
+  final _hideProgress = ValueNotifier<bool>(false);
+
+  @override
+  int get shellTabIndex => 0;
+
+  @override
+  Future<void> autoRefresh() async {
+    if (!_hideProgress.value) await _refreshWithoutBar(automatic: true);
+  }
 
   @override
   void dispose() {
-    _pulling.dispose();
+    _hideProgress.dispose();
     super.dispose();
   }
 
-  Future<void> _refreshAll() {
+  /// An [automatic] refresh keeps the pages loaded in Notifications.
+  Future<void> _refreshAll({bool automatic = false}) {
     final servers = ref.read(serversProvider).value ?? const <Server>[];
-    return refreshProviders(ref, [
+    final resources = refreshProviders(ref, [
       serversProvider.future,
       for (final server in servers) serverStatsProvider(server.id).future,
       deploymentsProvider.future,
@@ -65,17 +76,23 @@ class _HomeViewState extends ConsumerState<HomeView> {
       buildsProvider.future,
       proceduresProvider.future,
       actionsProvider.future,
-      alertsProvider.future,
-      updatesProvider.future,
+      if (!automatic) ...[alertsProvider.future, updatesProvider.future],
+    ]);
+    return Future.wait([
+      resources,
+      if (automatic) ...[
+        ref.read(alertsProvider.notifier).pollRefresh(),
+        ref.read(updatesProvider.notifier).pollRefresh(),
+      ],
     ]);
   }
 
-  Future<void> _pullRefresh() async {
-    _pulling.value = true;
+  Future<void> _refreshWithoutBar({bool automatic = false}) async {
+    _hideProgress.value = true;
     try {
-      await _refreshAll();
+      await _refreshAll(automatic: automatic);
     } finally {
-      _pulling.value = false;
+      if (mounted) _hideProgress.value = false;
     }
   }
 
@@ -118,10 +135,10 @@ class _HomeViewState extends ConsumerState<HomeView> {
         child: Column(
           children: [
             ValueListenableBuilder<bool>(
-              valueListenable: _pulling,
-              builder: (context, pulling, _) => Consumer(
+              valueListenable: _hideProgress,
+              builder: (context, hideProgress, _) => Consumer(
                 builder: (context, ref, _) => HomeRefreshStatus(
-                  pulling: pulling,
+                  pulling: hideProgress,
                   onRetry: () => unawaited(_refreshAll()),
                   sources: [
                     ref.watch(serversProvider),
@@ -140,7 +157,7 @@ class _HomeViewState extends ConsumerState<HomeView> {
             ),
             Expanded(
               child: RefreshIndicator(
-                onRefresh: _pullRefresh,
+                onRefresh: _refreshWithoutBar,
                 child: HomeDashboardLayout(
                   attention: staggeredSection(
                     const Column(

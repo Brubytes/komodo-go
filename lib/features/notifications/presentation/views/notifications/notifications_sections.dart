@@ -4,6 +4,7 @@ import 'package:gap/gap.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:komodo_go/core/async/async_value_x.dart';
+import 'package:komodo_go/core/error/failures.dart';
 import 'package:komodo_go/core/router/app_router.dart';
 import 'package:komodo_go/core/theme/app_tokens.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
@@ -247,6 +248,7 @@ class _AlertsTabState extends ConsumerState<AlertsTab>
                               footer: hasMore
                                   ? PaginationFooter(
                                       isLoading: state.isLoadingMore,
+                                      failure: state.loadMoreFailure,
                                       onLoadMore: () =>
                                           unawaited(fetchMoreActive()),
                                     )
@@ -511,6 +513,7 @@ class _UpdatesTabState extends ConsumerState<UpdatesTab>
                         footer: hasMore
                             ? PaginationFooter(
                                 isLoading: state.isLoadingMore,
+                                failure: state.loadMoreFailure,
                                 onLoadMore: () => unawaited(fetchMoreActive()),
                               )
                             : null,
@@ -909,10 +912,14 @@ class PaginationFooter extends StatelessWidget {
   const PaginationFooter({
     required this.isLoading,
     required this.onLoadMore,
+    this.failure,
     super.key,
   });
 
   final bool isLoading;
+
+  /// Shown above the button when the last attempt failed.
+  final Failure? failure;
   final VoidCallback onLoadMore;
 
   @override
@@ -924,11 +931,26 @@ class PaginationFooter extends StatelessWidget {
       );
     }
 
-    return Center(
-      child: FilledButton.tonal(
-        onPressed: onLoadMore,
-        child: const Text('Load more'),
-      ),
+    final failure = this.failure;
+    final theme = Theme.of(context);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (failure != null) ...[
+          Text(
+            "Couldn't load more. ${failure.displayMessage}",
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.error,
+            ),
+          ),
+          const Gap(AppSpacing.sm),
+        ],
+        FilledButton.tonal(
+          onPressed: onLoadMore,
+          child: Text(failure == null ? 'Load more' : 'Try again'),
+        ),
+      ],
     );
   }
 }

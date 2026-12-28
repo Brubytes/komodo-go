@@ -91,4 +91,49 @@ void main() {
 
     expect(find.text('Update not found'), findsOneWidget);
   });
+
+  testWidgets('polling waits for a slow request instead of restarting it', (
+    tester,
+  ) async {
+    var requests = 0;
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          updateDetailProvider('slow').overrideWith((ref) async {
+            requests++;
+            // Slower than the poll interval.
+            await Future<void>.delayed(const Duration(seconds: 5));
+            return UpdateDetail(
+              id: 'slow',
+              operation: 'DeployStack',
+              startTs: 1700000000000,
+              success: false,
+              operatorName: 'jan',
+              logs: const [],
+              status: requests < 2
+                  ? UpdateStatus.running
+                  : UpdateStatus.success,
+              version: const SemanticVersion(major: 2, minor: 3, patch: 1),
+              commitHash: '',
+              otherData: '',
+              previousToml: '',
+              currentToml: '',
+            );
+          }),
+        ],
+        child: const MaterialApp(home: UpdateDetailView(updateId: 'slow')),
+      ),
+    );
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pump();
+    expect(find.textContaining('RUNNING'), findsWidgets);
+
+    // 3 s until the poll, 5 s for its answer.
+    for (var second = 0; second < 9; second++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
+
+    expect(requests, 2);
+    expect(find.textContaining('SUCCESS'), findsWidgets);
+  });
 }
