@@ -1,0 +1,438 @@
+{
+  "input": {
+    "now": 1798480000000,
+    "dismissedUpdateIds": [
+      "u-dismissed"
+    ],
+    "ListServers": [
+      {
+        "id": "s1",
+        "name": "alpha",
+        "template": false,
+        "info": {
+          "state": "Ok"
+        }
+      },
+      {
+        "id": "s2",
+        "name": "beta",
+        "template": false,
+        "info": {
+          "state": "NotOk"
+        }
+      },
+      {
+        "id": "s3",
+        "name": "gamma",
+        "template": false,
+        "info": {
+          "state": "Disabled"
+        }
+      }
+    ],
+    "ListStacks": [
+      {
+        "id": "k1",
+        "name": "jelly fin+",
+        "template": false,
+        "info": {
+          "state": "unhealthy",
+          "services": []
+        }
+      },
+      {
+        "id": "k2",
+        "name": "media",
+        "template": false,
+        "info": {
+          "state": "restarting",
+          "services": []
+        }
+      },
+      {
+        "id": "k3",
+        "name": "tpl",
+        "template": true,
+        "info": {
+          "state": "dead",
+          "services": []
+        }
+      },
+      {
+        "id": "k4",
+        "name": "ok",
+        "template": false,
+        "info": {
+          "state": "running",
+          "services": [
+            {
+              "service": "web",
+              "image": "a",
+              "update_available": true
+            }
+          ]
+        }
+      }
+    ],
+    "ListDeployments": [
+      {
+        "id": "d1",
+        "name": "web",
+        "template": false,
+        "info": {
+          "state": "dead"
+        }
+      },
+      {
+        "id": "d2",
+        "name": "api",
+        "template": false,
+        "info": {
+          "state": "running"
+        }
+      }
+    ],
+    "ListBuilds": [
+      {
+        "id": "b1",
+        "name": "image",
+        "template": false,
+        "info": {
+          "state": "Failed"
+        }
+      },
+      {
+        "id": "b2",
+        "name": "fine",
+        "template": false,
+        "info": {
+          "state": "Ok"
+        }
+      }
+    ],
+    "ListRepos": [
+      {
+        "id": "r1",
+        "name": "repo",
+        "template": false,
+        "info": {
+          "state": "Failed"
+        }
+      }
+    ],
+    "ListProcedures": [
+      {
+        "id": "p1",
+        "name": "Nightly backup",
+        "template": false,
+        "info": {
+          "state": "Failed"
+        }
+      }
+    ],
+    "ListActions": [
+      {
+        "id": "a1",
+        "name": "prune",
+        "template": false,
+        "info": {
+          "state": "Ok"
+        }
+      }
+    ],
+    "ListResourceSyncs": [
+      {
+        "id": "y1",
+        "name": "sync",
+        "template": false,
+        "info": {
+          "state": "Failed"
+        }
+      }
+    ],
+    "alerts": [
+      {
+        "_id": {
+          "$oid": "x1"
+        },
+        "ts": 1798472800000,
+        "resolved": false,
+        "level": "CRITICAL",
+        "target": {
+          "type": "Server",
+          "id": "s2"
+        },
+        "data": {
+          "type": "ServerUnreachable",
+          "data": {
+            "id": "s2",
+            "name": "beta"
+          }
+        }
+      },
+      {
+        "_id": {
+          "$oid": "x2"
+        },
+        "ts": 1798476400000,
+        "resolved": false,
+        "level": "WARNING",
+        "target": {
+          "type": "Server",
+          "id": "s1"
+        },
+        "data": {
+          "type": "ServerDisk",
+          "data": {
+            "id": "s1",
+            "name": "alpha",
+            "path": "/",
+            "used_gb": 91.0,
+            "total_gb": 100.0
+          }
+        }
+      },
+      {
+        "_id": {
+          "$oid": "x3"
+        },
+        "ts": 1798469200000,
+        "resolved": true,
+        "level": "CRITICAL",
+        "target": {
+          "type": "Server",
+          "id": "s1"
+        },
+        "data": {
+          "type": "ServerCpu",
+          "data": {
+            "id": "s1",
+            "name": "alpha",
+            "percentage": 99
+          }
+        }
+      },
+      {
+        "_id": {
+          "$oid": "x4"
+        },
+        "ts": 1798465600000,
+        "resolved": false,
+        "level": "OK",
+        "target": {
+          "type": "Server",
+          "id": "s1"
+        },
+        "data": {
+          "type": "Test",
+          "data": {
+            "id": "s1",
+            "name": "alpha"
+          }
+        }
+      },
+      {
+        "_id": {
+          "$oid": "x5"
+        },
+        "ts": 1798462000000,
+        "resolved": false,
+        "level": "CRITICAL",
+        "target": null,
+        "data": {
+          "type": "Custom",
+          "data": {
+            "message": "Disk swap needed",
+            "details": ""
+          }
+        }
+      },
+      {
+        "_id": {
+          "$oid": "x6"
+        },
+        "ts": 1798458400000,
+        "resolved": false,
+        "level": "CRITICAL",
+        "target": {
+          "Procedure": "p1"
+        },
+        "data": {
+          "ProcedureFailed": {
+            "id": "p1",
+            "name": "Nightly backup"
+          }
+        }
+      }
+    ],
+    "updates": [
+      {
+        "id": "u1",
+        "operation": "DeployStack",
+        "start_ts": 1798472800000,
+        "success": false,
+        "status": "Complete",
+        "target": {
+          "type": "Stack",
+          "id": "k4"
+        }
+      },
+      {
+        "id": "u2",
+        "operation": "Deploy",
+        "start_ts": 1798469200000,
+        "success": false,
+        "status": "Complete",
+        "target": {
+          "type": "Deployment",
+          "id": "d2"
+        }
+      },
+      {
+        "id": "u3",
+        "operation": "Deploy",
+        "start_ts": 1798476400000,
+        "success": true,
+        "status": "Complete",
+        "target": {
+          "type": "Deployment",
+          "id": "d2"
+        }
+      },
+      {
+        "id": "u4",
+        "operation": "RunBuild",
+        "start_ts": 1798476400000,
+        "success": false,
+        "status": "Complete",
+        "target": {
+          "type": "Build",
+          "id": "b1"
+        }
+      },
+      {
+        "id": "u5",
+        "operation": "PullStack",
+        "start_ts": 1798372000000,
+        "success": false,
+        "status": "Complete",
+        "target": {
+          "type": "Stack",
+          "id": "k4"
+        }
+      },
+      {
+        "id": "u-dismissed",
+        "operation": "PullStack",
+        "start_ts": 1798476400000,
+        "success": false,
+        "status": "Complete",
+        "target": {
+          "type": "Stack",
+          "id": "k4"
+        }
+      },
+      {
+        "id": "u6",
+        "operation": "RunSync",
+        "start_ts": 1798476400000,
+        "success": false,
+        "status": "InProgress",
+        "target": {
+          "type": "ResourceSync",
+          "id": "y1"
+        }
+      }
+    ]
+  },
+  "expected": [
+    {
+      "title": "jelly fin+",
+      "reason": "Stack unhealthy",
+      "critical": true,
+      "since": null,
+      "route": "/resources/stacks/k1?name=jelly%20fin%2B",
+      "label": "Unhealthy"
+    },
+    {
+      "title": "web",
+      "reason": "Deployment dead",
+      "critical": true,
+      "since": null,
+      "route": "/resources/deployments/d1?name=web",
+      "label": "Dead"
+    },
+    {
+      "title": "image",
+      "reason": "Build failed",
+      "critical": true,
+      "since": null,
+      "route": "/resources/builds/b1?name=image",
+      "label": "Failed"
+    },
+    {
+      "title": "repo",
+      "reason": "Repo failed",
+      "critical": true,
+      "since": null,
+      "route": "/resources/repos/r1?name=repo",
+      "label": "Failed"
+    },
+    {
+      "title": "sync",
+      "reason": "Sync failed",
+      "critical": true,
+      "since": null,
+      "route": "/resources/syncs/y1?name=sync",
+      "label": "Failed"
+    },
+    {
+      "title": "beta",
+      "reason": "Server unreachable",
+      "critical": true,
+      "since": 1798472800000,
+      "route": "/resources/servers/s2?name=beta",
+      "label": "Unreachable"
+    },
+    {
+      "title": "Disk swap needed",
+      "reason": "Custom",
+      "critical": true,
+      "since": 1798462000000,
+      "route": null,
+      "label": "Custom"
+    },
+    {
+      "title": "Nightly backup",
+      "reason": "Procedure failed",
+      "critical": true,
+      "since": 1798458400000,
+      "route": "/resources/procedures/p1?name=Nightly%20backup",
+      "label": "Failed"
+    },
+    {
+      "title": "media",
+      "reason": "Stack restarting",
+      "critical": false,
+      "since": null,
+      "route": "/resources/stacks/k2?name=media",
+      "label": "Restarting"
+    },
+    {
+      "title": "alpha",
+      "reason": "Server Disk",
+      "critical": false,
+      "since": 1798476400000,
+      "route": "/resources/servers/s1",
+      "label": "Disk 91% full"
+    },
+    {
+      "title": "ok",
+      "reason": "Failed update",
+      "critical": false,
+      "since": 1798472800000,
+      "route": "/notifications/updates/u1",
+      "label": "Deploy Stack failed"
+    }
+  ]
+}

@@ -7,18 +7,47 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		A1B2C3D41F00000100AABB01 /* VerticalBarBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D41F00000100AABB02 /* VerticalBarBridge.swift */; };
+		06415DEDE0DD45A371A7B504 /* KomodoJSON.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA2BC85B4E9EF30EF8E2985F /* KomodoJSON.swift */; };
+		0BE1204478CF8538B9A0A039 /* WidgetLoader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F942D9708C36AF62ABED190 /* WidgetLoader.swift */; };
 		1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */ = {isa = PBXBuildFile; fileRef = 1498D2331E8E89220040F4C2 /* GeneratedPluginRegistrant.m */; };
 		1657AAC1AA9ACFEABEC54A38 /* Pods_RunnerTests.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 1F173108D97B561FD8C0278F /* Pods_RunnerTests.framework */; };
+		1A8D91070B050FF16243EE59 /* QuickRun.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6F3B268284C245462390211 /* QuickRun.swift */; };
+		25B9AB93FF93A0A7B83785DE /* KomodoClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE633C651764EC8EB96A1FA1 /* KomodoClient.swift */; };
 		331C808B294A63AB00263BE5 /* RunnerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 331C807B294A618700263BE5 /* RunnerTests.swift */; };
+		35F30C8E6C2706A527E4B2BA /* KomodoJSON.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA2BC85B4E9EF30EF8E2985F /* KomodoJSON.swift */; };
 		3B3967161E833CAA004F5970 /* AppFrameworkInfo.plist in Resources */ = {isa = PBXBuildFile; fileRef = 3B3967151E833CAA004F5970 /* AppFrameworkInfo.plist */; };
+		3DDB84C66DE9E9EF4EB4A46E /* Style.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2CEB15644A9A789D6E9F271B /* Style.swift */; };
+		4771390924E327DD14538C56 /* WidgetBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4CD401477A8138D1C4485AF6 /* WidgetBridge.swift */; };
+		5C1A435415B54D09386D471F /* WidgetStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = EDED42ED336D6E45D8C8BF6F /* WidgetStore.swift */; };
+		5C4B36CCB7EF2C81A92D3979 /* AttentionWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C22CDB9B0563ECAFB039317 /* AttentionWidget.swift */; };
+		6E5F1C440DE4BDD567E5CBBA /* WidgetStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = EDED42ED336D6E45D8C8BF6F /* WidgetStore.swift */; };
+		72ED545DCF34BB94FB4A8555 /* Snapshots.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6952DD774ACE7260543292FC /* Snapshots.swift */; };
 		74858FAF1ED2DC5600515810 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74858FAE1ED2DC5600515810 /* AppDelegate.swift */; };
+		7872E84BA68CCA7FF4299F03 /* Samples.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8697827FCFBB0A6F150A8DD5 /* Samples.swift */; };
+		78A318202AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage in Frameworks */ = {isa = PBXBuildFile; productRef = 78A3181F2AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage */; };
+		7DDAE14988F1EA4C32AE0A53 /* WidgetStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = EDED42ED336D6E45D8C8BF6F /* WidgetStore.swift */; };
+		7F3F640B1E07BC5E2AE5D368 /* QuickRun.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6F3B268284C245462390211 /* QuickRun.swift */; };
+		804C8EFA504E98E05A6E05A2 /* KomodoClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE633C651764EC8EB96A1FA1 /* KomodoClient.swift */; };
+		8528703C269BFB7BB328FE67 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = D6E8369EBB349D38F7259C50 /* Assets.xcassets */; };
+		8711C82CBF88DA3682DA48B3 /* Attention.swift in Sources */ = {isa = PBXBuildFile; fileRef = 495702EC9408A690427D5452 /* Attention.swift */; };
+		8B542D4BFEED53BC3B4349D5 /* QuickRunWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE5DBB05AA69B50923E88FEB /* QuickRunWidget.swift */; };
+		8D886AF56216482250C334CA /* Attention.swift in Sources */ = {isa = PBXBuildFile; fileRef = 495702EC9408A690427D5452 /* Attention.swift */; };
+		8F34B146C1418102D5F7034B /* Intents.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0721A2187B9E4EF5172B64B /* Intents.swift */; };
+		95654127B31AD52CC27063CE /* Common.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0671A0B5C4EDE383201D358 /* Common.swift */; };
 		97C146FC1CF9000F007C117D /* Main.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FA1CF9000F007C117D /* Main.storyboard */; };
 		97C146FE1CF9000F007C117D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FD1CF9000F007C117D /* Assets.xcassets */; };
 		97C147011CF9000F007C117D /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FF1CF9000F007C117D /* LaunchScreen.storyboard */; };
+		9BDBCA282D9393AB29BFC54B /* KomodoWidgetsBundle.swift in Sources */ = {isa = PBXBuildFile; fileRef = FDF20FDF8659AE0CA299BD11 /* KomodoWidgetsBundle.swift */; };
 		9D414883E83FDD8638C8D0A9 /* Pods_Runner.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = BB1565F6DC619E5B6B2A6671 /* Pods_Runner.framework */; };
+		A0F122FD64A6AC6DFC28A5A4 /* QuickRun.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6F3B268284C245462390211 /* QuickRun.swift */; };
+		A1B2C3D41F00000100AABB01 /* VerticalBarBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D41F00000100AABB02 /* VerticalBarBridge.swift */; };
 		A1B2C3D4E5F60718293A4B5F /* RunnerUITests.m in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4B5E /* RunnerUITests.m */; };
-		78A318202AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage in Frameworks */ = {isa = PBXBuildFile; productRef = 78A3181F2AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage */; };
+		A58D6D18608FE97F33466416 /* Snapshots.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6952DD774ACE7260543292FC /* Snapshots.swift */; };
+		B1A8D002BE2023F4EFDF84CD /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 934C82E5B16878CF0FE8DAC4 /* SceneDelegate.swift */; };
+		B6C8B07A45418061B2326B23 /* KomodoClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE633C651764EC8EB96A1FA1 /* KomodoClient.swift */; };
+		BC11B7E0F6C8F350A83CAE1D /* KomodoJSON.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA2BC85B4E9EF30EF8E2985F /* KomodoJSON.swift */; };
+		C42B419B1B7506D266A106DC /* KomodoWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = DE6C463872964859E6886E0B /* KomodoWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		D126E60C4B19F25CEE33745C /* ListWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A95FB39E1B74BC38D53C917 /* ListWidgets.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -36,6 +65,13 @@
 			remoteGlobalIDString = 97C146ED1CF9000F007C117D;
 			remoteInfo = Runner;
 		};
+		CB651F1027E1F9F317EB0D4C /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 97C146E61CF9000F007C117D /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 0201F3BBEC2132FC2A9EC2AF;
+			remoteInfo = KomodoWidgets;
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -49,36 +85,71 @@
 			name = "Embed Frameworks";
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		C733503422DDD8F3FBCE4C0E /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				C42B419B1B7506D266A106DC /* KomodoWidgets.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
-		A1B2C3D41F00000100AABB02 /* VerticalBarBridge.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = VerticalBarBridge.swift; sourceTree = "<group>"; };
 		1498D2321E8E86230040F4C2 /* GeneratedPluginRegistrant.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = GeneratedPluginRegistrant.h; sourceTree = "<group>"; };
 		1498D2331E8E89220040F4C2 /* GeneratedPluginRegistrant.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = GeneratedPluginRegistrant.m; sourceTree = "<group>"; };
 		1F173108D97B561FD8C0278F /* Pods_RunnerTests.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_RunnerTests.framework; sourceTree = BUILT_PRODUCTS_DIR; };
+		2CEB15644A9A789D6E9F271B /* Style.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Style.swift; sourceTree = "<group>"; };
 		331C807B294A618700263BE5 /* RunnerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunnerTests.swift; sourceTree = "<group>"; };
 		331C8081294A63A400263BE5 /* RunnerTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = RunnerTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		36240772F3C38091167891A6 /* KomodoWidgets.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = KomodoWidgets.entitlements; sourceTree = "<group>"; };
 		39006EE524EA72965E5C92FF /* Pods-RunnerTests.profile.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-RunnerTests.profile.xcconfig"; path = "Target Support Files/Pods-RunnerTests/Pods-RunnerTests.profile.xcconfig"; sourceTree = "<group>"; };
 		3B3967151E833CAA004F5970 /* AppFrameworkInfo.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; name = AppFrameworkInfo.plist; path = Flutter/AppFrameworkInfo.plist; sourceTree = "<group>"; };
+		3F942D9708C36AF62ABED190 /* WidgetLoader.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WidgetLoader.swift; sourceTree = "<group>"; };
 		404532DAB04590BDA7435AAA /* Pods-Runner.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Runner.debug.xcconfig"; path = "Target Support Files/Pods-Runner/Pods-Runner.debug.xcconfig"; sourceTree = "<group>"; };
+		495702EC9408A690427D5452 /* Attention.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Attention.swift; sourceTree = "<group>"; };
+		4CD401477A8138D1C4485AF6 /* WidgetBridge.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WidgetBridge.swift; sourceTree = "<group>"; };
+		5C22CDB9B0563ECAFB039317 /* AttentionWidget.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AttentionWidget.swift; sourceTree = "<group>"; };
+		6952DD774ACE7260543292FC /* Snapshots.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Snapshots.swift; sourceTree = "<group>"; };
+		6A95FB39E1B74BC38D53C917 /* ListWidgets.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ListWidgets.swift; sourceTree = "<group>"; };
+		7340A6FD9A79E442608E9FCD /* KomodoWidgets.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = KomodoWidgets.xcconfig; path = Flutter/KomodoWidgets.xcconfig; sourceTree = "<group>"; };
 		74858FAD1ED2DC5600515810 /* Runner-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "Runner-Bridging-Header.h"; sourceTree = "<group>"; };
 		74858FAE1ED2DC5600515810 /* AppDelegate.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
+		78E0A7A72DC9AD7400C4905E /* FlutterGeneratedPluginSwiftPackage */ = {isa = PBXFileReference; lastKnownFileType = wrapper; name = FlutterGeneratedPluginSwiftPackage; path = Flutter/ephemeral/Packages/FlutterGeneratedPluginSwiftPackage; sourceTree = "<group>"; };
 		7AFA3C8E1D35360C0083082E /* Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = Release.xcconfig; path = Flutter/Release.xcconfig; sourceTree = "<group>"; };
 		82671C292A5AC169BBDD0476 /* Pods-Runner.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Runner.release.xcconfig"; path = "Target Support Files/Pods-Runner/Pods-Runner.release.xcconfig"; sourceTree = "<group>"; };
+		8697827FCFBB0A6F150A8DD5 /* Samples.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Samples.swift; sourceTree = "<group>"; };
+		934C82E5B16878CF0FE8DAC4 /* SceneDelegate.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
 		9740EEB21CF90195004384FC /* Debug.xcconfig */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.xcconfig; name = Debug.xcconfig; path = Flutter/Debug.xcconfig; sourceTree = "<group>"; };
 		9740EEB31CF90195004384FC /* Generated.xcconfig */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.xcconfig; name = Generated.xcconfig; path = Flutter/Generated.xcconfig; sourceTree = "<group>"; };
+		97AD93F241E3B670385A5F04 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = Platforms/iPhoneOS.platform/Developer/SDKs/iPhoneOS26.0.sdk/System/Library/Frameworks/Foundation.framework; sourceTree = DEVELOPER_DIR; };
 		97C146EE1CF9000F007C117D /* Runner.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Runner.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		97C146FB1CF9000F007C117D /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/Main.storyboard; sourceTree = "<group>"; };
 		97C146FD1CF9000F007C117D /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		97C147001CF9000F007C117D /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/LaunchScreen.storyboard; sourceTree = "<group>"; };
 		97C147021CF9000F007C117D /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		A1B2C3D41F00000100AABB02 /* VerticalBarBridge.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = VerticalBarBridge.swift; sourceTree = "<group>"; };
 		A1B2C3D4E5F60718293A4B5D /* RunnerUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = RunnerUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		A1B2C3D4E5F60718293A4B5E /* RunnerUITests.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = RunnerUITests.m; sourceTree = "<group>"; };
 		AB6BEE869F737318F7B9117A /* Pods-RunnerTests.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-RunnerTests.debug.xcconfig"; path = "Target Support Files/Pods-RunnerTests/Pods-RunnerTests.debug.xcconfig"; sourceTree = "<group>"; };
+		B6F3B268284C245462390211 /* QuickRun.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = QuickRun.swift; sourceTree = "<group>"; };
 		BB1565F6DC619E5B6B2A6671 /* Pods_Runner.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_Runner.framework; sourceTree = BUILT_PRODUCTS_DIR; };
+		BBC68ADDE2AD01C7A645E7C0 /* Runner.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = Runner.entitlements; sourceTree = "<group>"; };
+		BE633C651764EC8EB96A1FA1 /* KomodoClient.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = KomodoClient.swift; sourceTree = "<group>"; };
 		C3278AE9543B958445B405F2 /* Pods-RunnerTests.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-RunnerTests.release.xcconfig"; path = "Target Support Files/Pods-RunnerTests/Pods-RunnerTests.release.xcconfig"; sourceTree = "<group>"; };
 		C3E318413A77B0AFE6BE871F /* Pods-Runner.profile.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Runner.profile.xcconfig"; path = "Target Support Files/Pods-Runner/Pods-Runner.profile.xcconfig"; sourceTree = "<group>"; };
-		78E0A7A72DC9AD7400C4905E /* FlutterGeneratedPluginSwiftPackage */ = {isa = PBXFileReference; lastKnownFileType = wrapper; name = FlutterGeneratedPluginSwiftPackage; path = Flutter/ephemeral/Packages/FlutterGeneratedPluginSwiftPackage; sourceTree = "<group>"; };
+		CE5DBB05AA69B50923E88FEB /* QuickRunWidget.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = QuickRunWidget.swift; sourceTree = "<group>"; };
+		CEDDC6083989EA582CC6E530 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		D0721A2187B9E4EF5172B64B /* Intents.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Intents.swift; sourceTree = "<group>"; };
+		D6E8369EBB349D38F7259C50 /* Assets.xcassets */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		DE6C463872964859E6886E0B /* KomodoWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = KomodoWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		E0671A0B5C4EDE383201D358 /* Common.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Common.swift; sourceTree = "<group>"; };
+		EDED42ED336D6E45D8C8BF6F /* WidgetStore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WidgetStore.swift; sourceTree = "<group>"; };
+		FA2BC85B4E9EF30EF8E2985F /* KomodoJSON.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = KomodoJSON.swift; sourceTree = "<group>"; };
+		FDF20FDF8659AE0CA299BD11 /* KomodoWidgetsBundle.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = KomodoWidgetsBundle.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -87,6 +158,13 @@
 			buildActionMask = 2147483647;
 			files = (
 				1657AAC1AA9ACFEABEC54A38 /* Pods_RunnerTests.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		6567E62E997D4673844B4463 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -114,6 +192,7 @@
 			children = (
 				BB1565F6DC619E5B6B2A6671 /* Pods_Runner.framework */,
 				1F173108D97B561FD8C0278F /* Pods_RunnerTests.framework */,
+				C23C82A2FBEB3A4516D2236D /* iOS */,
 			);
 			name = Frameworks;
 			sourceTree = "<group>";
@@ -124,6 +203,19 @@
 				331C807B294A618700263BE5 /* RunnerTests.swift */,
 			);
 			path = RunnerTests;
+			sourceTree = "<group>";
+		};
+		81D5C87CF76D70E4B06D7D47 /* Views */ = {
+			isa = PBXGroup;
+			children = (
+				5C22CDB9B0563ECAFB039317 /* AttentionWidget.swift */,
+				E0671A0B5C4EDE383201D358 /* Common.swift */,
+				6A95FB39E1B74BC38D53C917 /* ListWidgets.swift */,
+				CE5DBB05AA69B50923E88FEB /* QuickRunWidget.swift */,
+				2CEB15644A9A789D6E9F271B /* Style.swift */,
+			);
+			name = Views;
+			path = Views;
 			sourceTree = "<group>";
 		};
 		854171DC933F5A1F234E0251 /* Pods */ = {
@@ -148,6 +240,7 @@
 				9740EEB21CF90195004384FC /* Debug.xcconfig */,
 				7AFA3C8E1D35360C0083082E /* Release.xcconfig */,
 				9740EEB31CF90195004384FC /* Generated.xcconfig */,
+				7340A6FD9A79E442608E9FCD /* KomodoWidgets.xcconfig */,
 			);
 			name = Flutter;
 			sourceTree = "<group>";
@@ -162,6 +255,7 @@
 				A1B2C3D4E5F60718293A4B6F /* RunnerUITests */,
 				854171DC933F5A1F234E0251 /* Pods */,
 				3141AA0C6C10723BE41A5EDE /* Frameworks */,
+				C865D0C25BADFF1F0521D7FD /* KomodoWidgets */,
 			);
 			sourceTree = "<group>";
 		};
@@ -171,6 +265,7 @@
 				97C146EE1CF9000F007C117D /* Runner.app */,
 				331C8081294A63A400263BE5 /* RunnerTests.xctest */,
 				A1B2C3D4E5F60718293A4B5D /* RunnerUITests.xctest */,
+				DE6C463872964859E6886E0B /* KomodoWidgets.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -187,6 +282,9 @@
 				74858FAE1ED2DC5600515810 /* AppDelegate.swift */,
 				A1B2C3D41F00000100AABB02 /* VerticalBarBridge.swift */,
 				74858FAD1ED2DC5600515810 /* Runner-Bridging-Header.h */,
+				4CD401477A8138D1C4485AF6 /* WidgetBridge.swift */,
+				934C82E5B16878CF0FE8DAC4 /* SceneDelegate.swift */,
+				BBC68ADDE2AD01C7A645E7C0 /* Runner.entitlements */,
 			);
 			path = Runner;
 			sourceTree = "<group>";
@@ -199,9 +297,65 @@
 			path = RunnerUITests;
 			sourceTree = "<group>";
 		};
+		B3D596C0439AAD5F7EDFC0C0 /* Core */ = {
+			isa = PBXGroup;
+			children = (
+				495702EC9408A690427D5452 /* Attention.swift */,
+				BE633C651764EC8EB96A1FA1 /* KomodoClient.swift */,
+				FA2BC85B4E9EF30EF8E2985F /* KomodoJSON.swift */,
+				B6F3B268284C245462390211 /* QuickRun.swift */,
+				8697827FCFBB0A6F150A8DD5 /* Samples.swift */,
+				6952DD774ACE7260543292FC /* Snapshots.swift */,
+				3F942D9708C36AF62ABED190 /* WidgetLoader.swift */,
+				EDED42ED336D6E45D8C8BF6F /* WidgetStore.swift */,
+			);
+			name = Core;
+			path = Core;
+			sourceTree = "<group>";
+		};
+		C23C82A2FBEB3A4516D2236D /* iOS */ = {
+			isa = PBXGroup;
+			children = (
+				97AD93F241E3B670385A5F04 /* Foundation.framework */,
+			);
+			name = iOS;
+			sourceTree = "<group>";
+		};
+		C865D0C25BADFF1F0521D7FD /* KomodoWidgets */ = {
+			isa = PBXGroup;
+			children = (
+				B3D596C0439AAD5F7EDFC0C0 /* Core */,
+				81D5C87CF76D70E4B06D7D47 /* Views */,
+				D0721A2187B9E4EF5172B64B /* Intents.swift */,
+				FDF20FDF8659AE0CA299BD11 /* KomodoWidgetsBundle.swift */,
+				D6E8369EBB349D38F7259C50 /* Assets.xcassets */,
+				CEDDC6083989EA582CC6E530 /* Info.plist */,
+				36240772F3C38091167891A6 /* KomodoWidgets.entitlements */,
+			);
+			name = KomodoWidgets;
+			path = KomodoWidgets;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		0201F3BBEC2132FC2A9EC2AF /* KomodoWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 2F6C66A2878806BCFE0069A4 /* Build configuration list for PBXNativeTarget "KomodoWidgets" */;
+			buildPhases = (
+				2D5083A88FE51B069D7AC381 /* Sources */,
+				6567E62E997D4673844B4463 /* Frameworks */,
+				73953A30BBEA3B357F952C96 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = KomodoWidgets;
+			productName = KomodoWidgets;
+			productReference = DE6C463872964859E6886E0B /* KomodoWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 		331C8080294A63A400263BE5 /* RunnerTests */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 331C8087294A63A400263BE5 /* Build configuration list for PBXNativeTarget "RunnerTests" */;
@@ -222,9 +376,6 @@
 			productType = "com.apple.product-type.bundle.unit-test";
 		};
 		97C146ED1CF9000F007C117D /* Runner */ = {
-			packageProductDependencies = (
-				78A3181F2AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage */,
-			);
 			isa = PBXNativeTarget;
 			buildConfigurationList = 97C147051CF9000F007C117D /* Build configuration list for PBXNativeTarget "Runner" */;
 			buildPhases = (
@@ -234,14 +385,19 @@
 				97C146EB1CF9000F007C117D /* Frameworks */,
 				97C146EC1CF9000F007C117D /* Resources */,
 				9705A1C41CF9048500538489 /* Embed Frameworks */,
+				C733503422DDD8F3FBCE4C0E /* Embed Foundation Extensions */,
 				3B06AD1E1E4923F5004D2608 /* Thin Binary */,
 				8A3BB6C571C7E7A89509D638 /* [CP] Embed Pods Frameworks */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				0B467202E11A083072188CCE /* PBXTargetDependency */,
 			);
 			name = Runner;
+			packageProductDependencies = (
+				78A3181F2AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage */,
+			);
 			productName = Runner;
 			productReference = 97C146EE1CF9000F007C117D /* Runner.app */;
 			productType = "com.apple.product-type.application";
@@ -268,9 +424,6 @@
 
 /* Begin PBXProject section */
 		97C146E61CF9000F007C117D /* Project object */ = {
-			packageReferences = (
-				781AD8BC2B33823900A9FFBB /* XCLocalSwiftPackageReference "Flutter/ephemeral/Packages/FlutterGeneratedPluginSwiftPackage" */,
-			);
 			isa = PBXProject;
 			attributes = {
 				BuildIndependentTargetsInParallel = YES;
@@ -300,6 +453,9 @@
 				Base,
 			);
 			mainGroup = 97C146E51CF9000F007C117D;
+			packageReferences = (
+				781AD8BC2B33823900A9FFBB /* XCLocalSwiftPackageReference "FlutterGeneratedPluginSwiftPackage" */,
+			);
 			productRefGroup = 97C146EF1CF9000F007C117D /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
@@ -307,6 +463,7 @@
 				97C146ED1CF9000F007C117D /* Runner */,
 				331C8080294A63A400263BE5 /* RunnerTests */,
 				A1B2C3D4E5F60718293A4B5C /* RunnerUITests */,
+				0201F3BBEC2132FC2A9EC2AF /* KomodoWidgets */,
 			);
 		};
 /* End PBXProject section */
@@ -316,6 +473,14 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		73953A30BBEA3B357F952C96 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				8528703C269BFB7BB328FE67 /* Assets.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -435,11 +600,39 @@
 /* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		2D5083A88FE51B069D7AC381 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				8711C82CBF88DA3682DA48B3 /* Attention.swift in Sources */,
+				25B9AB93FF93A0A7B83785DE /* KomodoClient.swift in Sources */,
+				06415DEDE0DD45A371A7B504 /* KomodoJSON.swift in Sources */,
+				1A8D91070B050FF16243EE59 /* QuickRun.swift in Sources */,
+				7872E84BA68CCA7FF4299F03 /* Samples.swift in Sources */,
+				A58D6D18608FE97F33466416 /* Snapshots.swift in Sources */,
+				0BE1204478CF8538B9A0A039 /* WidgetLoader.swift in Sources */,
+				7DDAE14988F1EA4C32AE0A53 /* WidgetStore.swift in Sources */,
+				5C4B36CCB7EF2C81A92D3979 /* AttentionWidget.swift in Sources */,
+				95654127B31AD52CC27063CE /* Common.swift in Sources */,
+				D126E60C4B19F25CEE33745C /* ListWidgets.swift in Sources */,
+				8B542D4BFEED53BC3B4349D5 /* QuickRunWidget.swift in Sources */,
+				3DDB84C66DE9E9EF4EB4A46E /* Style.swift in Sources */,
+				8F34B146C1418102D5F7034B /* Intents.swift in Sources */,
+				9BDBCA282D9393AB29BFC54B /* KomodoWidgetsBundle.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		331C807D294A63A400263BE5 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
 				331C808B294A63AB00263BE5 /* RunnerTests.swift in Sources */,
+				8D886AF56216482250C334CA /* Attention.swift in Sources */,
+				72ED545DCF34BB94FB4A8555 /* Snapshots.swift in Sources */,
+				BC11B7E0F6C8F350A83CAE1D /* KomodoJSON.swift in Sources */,
+				5C1A435415B54D09386D471F /* WidgetStore.swift in Sources */,
+				B6C8B07A45418061B2326B23 /* KomodoClient.swift in Sources */,
+				A0F122FD64A6AC6DFC28A5A4 /* QuickRun.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -450,6 +643,12 @@
 				74858FAF1ED2DC5600515810 /* AppDelegate.swift in Sources */,
 				A1B2C3D41F00000100AABB01 /* VerticalBarBridge.swift in Sources */,
 				1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */,
+				4771390924E327DD14538C56 /* WidgetBridge.swift in Sources */,
+				B1A8D002BE2023F4EFDF84CD /* SceneDelegate.swift in Sources */,
+				804C8EFA504E98E05A6E05A2 /* KomodoClient.swift in Sources */,
+				35F30C8E6C2706A527E4B2BA /* KomodoJSON.swift in Sources */,
+				7F3F640B1E07BC5E2AE5D368 /* QuickRun.swift in Sources */,
+				6E5F1C440DE4BDD567E5CBBA /* WidgetStore.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -464,6 +663,12 @@
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
+		0B467202E11A083072188CCE /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = KomodoWidgets;
+			target = 0201F3BBEC2132FC2A9EC2AF /* KomodoWidgets */;
+			targetProxy = CB651F1027E1F9F317EB0D4C /* PBXContainerItemProxy */;
+		};
 		331C8086294A63A400263BE5 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = 97C146ED1CF9000F007C117D /* Runner */;
@@ -539,7 +744,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				SDKROOT = iphoneos;
 				SUPPORTED_PLATFORMS = iphoneos;
@@ -554,6 +759,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_ENTITLEMENTS = Runner/Runner.entitlements;
 				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
 				DEVELOPMENT_TEAM = 8NYZ39BQGQ;
 				ENABLE_BITCODE = NO;
@@ -569,6 +775,34 @@
 				VERSIONING_SYSTEM = "apple-generic";
 			};
 			name = Profile;
+		};
+		31CB1A406670A3DB5B4E97B1 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 7340A6FD9A79E442608E9FCD /* KomodoWidgets.xcconfig */;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = KomodoWidgets/KomodoWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 8NYZ39BQGQ;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = KomodoWidgets/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.brubytes.komodoGo.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
 		};
 		331C8088294A63A400263BE5 /* Debug */ = {
 			isa = XCBuildConfiguration;
@@ -617,6 +851,60 @@
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_VERSION = 5.0;
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Runner.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Runner";
+			};
+			name = Profile;
+		};
+		381B1E2396DF58886D30AE4C /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 7340A6FD9A79E442608E9FCD /* KomodoWidgets.xcconfig */;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = KomodoWidgets/KomodoWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 8NYZ39BQGQ;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = KomodoWidgets/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.brubytes.komodoGo.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		6BEF1DAC8E81D9F779A3F8A2 /* Profile */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 7340A6FD9A79E442608E9FCD /* KomodoWidgets.xcconfig */;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = KomodoWidgets/KomodoWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 8NYZ39BQGQ;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = KomodoWidgets/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.brubytes.komodoGo.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Profile;
 		};
@@ -669,7 +957,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				MTL_ENABLE_DEBUG_INFO = YES;
 				ONLY_ACTIVE_ARCH = YES;
 				SDKROOT = iphoneos;
@@ -720,7 +1008,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				SDKROOT = iphoneos;
 				SUPPORTED_PLATFORMS = iphoneos;
@@ -737,6 +1025,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_ENTITLEMENTS = Runner/Runner.entitlements;
 				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
 				DEVELOPMENT_TEAM = 8NYZ39BQGQ;
 				ENABLE_BITCODE = NO;
@@ -760,6 +1049,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_ENTITLEMENTS = Runner/Runner.entitlements;
 				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
 				DEVELOPMENT_TEAM = 8NYZ39BQGQ;
 				ENABLE_BITCODE = NO;
@@ -821,6 +1111,16 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		2F6C66A2878806BCFE0069A4 /* Build configuration list for PBXNativeTarget "KomodoWidgets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				381B1E2396DF58886D30AE4C /* Release */,
+				31CB1A406670A3DB5B4E97B1 /* Debug */,
+				6BEF1DAC8E81D9F779A3F8A2 /* Profile */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 		331C8087294A63A400263BE5 /* Build configuration list for PBXNativeTarget "RunnerTests" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
@@ -862,12 +1162,14 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
 /* Begin XCLocalSwiftPackageReference section */
-		781AD8BC2B33823900A9FFBB /* XCLocalSwiftPackageReference "Flutter/ephemeral/Packages/FlutterGeneratedPluginSwiftPackage" */ = {
+		781AD8BC2B33823900A9FFBB /* XCLocalSwiftPackageReference "FlutterGeneratedPluginSwiftPackage" */ = {
 			isa = XCLocalSwiftPackageReference;
 			relativePath = Flutter/ephemeral/Packages/FlutterGeneratedPluginSwiftPackage;
 		};
 /* End XCLocalSwiftPackageReference section */
+
 /* Begin XCSwiftPackageProductDependency section */
 		78A3181F2AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage */ = {
 			isa = XCSwiftPackageProductDependency;

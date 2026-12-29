@@ -14,6 +14,7 @@ import UIKit
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
     let messenger = engineBridge.applicationRegistrar.messenger()
     VerticalBarBridge.register(messenger: messenger)
+    WidgetBridge.shared.register(messenger: messenger)
     let versionChannel = FlutterMethodChannel(
       name: "app.komodo_go/app_version",
       binaryMessenger: messenger
