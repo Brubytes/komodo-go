@@ -87,4 +87,21 @@ void main() {
     await retry;
     expect(controller.error, isNull);
   });
+
+  test('the same output again keeps the parsed log', () async {
+    var stdout = 'one';
+    final controller = ServerLogController(
+      autoRefresh: false,
+      loader: (_) async => ServerLogSnapshot(stdout: stdout),
+    );
+    addTearDown(controller.dispose);
+    await controller.load();
+    final first = controller.log;
+    await controller.load();
+    expect(controller.log, same(first));
+
+    stdout = 'one\ntwo';
+    await controller.load();
+    expect(controller.log!.stdout, 'one\ntwo');
+  });
 }

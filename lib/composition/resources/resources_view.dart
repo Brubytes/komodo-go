@@ -51,7 +51,18 @@ class _ResourcesViewState extends AutoRefreshState<ResourcesView> {
   int get shellTabIndex => 1;
 
   @override
-  Future<void> autoRefresh() => _refresh();
+  Future<void> autoRefresh() => Future.wait([
+    ref.read(serversProvider.notifier).quietRefresh(),
+    ref.read(swarmsProvider.notifier).quietRefresh(),
+    ref.read(deploymentsProvider.notifier).quietRefresh(),
+    ref.read(stacksProvider.notifier).quietRefresh(),
+    ref.read(reposProvider.notifier).quietRefresh(),
+    ref.read(syncsProvider.notifier).quietRefresh(),
+    ref.read(buildsProvider.notifier).quietRefresh(),
+    ref.read(proceduresProvider.notifier).quietRefresh(),
+    ref.read(actionsProvider.notifier).quietRefresh(),
+    ref.read(schedulesProvider.notifier).quietRefresh(),
+  ]);
 
   Future<void> _refresh() => refreshProviders(ref, [
     serversProvider.future,

@@ -43,6 +43,7 @@ final _syncsListConfig = ResourceListConfig<ResourceSyncListItem>(
   watchList: (ref) => ref.watch(syncsProvider),
   watchTagOptions: (ref) => ref.watch(resourceTagOptionsProvider),
   refreshList: (ref) => ref.read(syncsProvider.notifier).refresh(),
+  quietRefreshList: (ref) => ref.read(syncsProvider.notifier).quietRefresh(),
   invalidateList: (ref) => ref.invalidate(syncsProvider),
   watchActionsState: (ref) => ref.watch(syncActionsProvider),
   isTemplate: (item) => item.template,

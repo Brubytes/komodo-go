@@ -71,32 +71,83 @@ final _echoedTimestampPattern = RegExp(
   r'(?:[.,]\d+)?(?:Z|[+-]\d{2}:?\d{2}| ?UTC)?(?:\]|")?(?:\s+[-|](?=\s))?\s+',
 );
 
-final _errorPattern = RegExp(
-  r'\b(?:error|err|fatal|crit|critical|panic|emerg|alert|exception)\b',
-  caseSensitive: false,
-);
-final _warningPattern = RegExp(r'\b(?:warn|warning)\b', caseSensitive: false);
+const _errorWords = {
+  'error', 'err', 'fatal', 'crit', 'critical', //
+  'panic', 'emerg', 'alert', 'exception',
+};
+const _warningWords = {'warn', 'warning'};
 
 String stripAnsi(String input) =>
     input.contains('\x1B') ? input.replaceAll(_ansiPattern, '') : input;
 
-LogLine parseLogLine(String input) {
-  final raw = stripAnsi(input).replaceAll('\r', '');
-  final parts = _splitPrefix(raw);
-  final written = parts.timestamp?.group(2);
-  final message = written == null
-      ? parts.rest
-      : _stripEchoedTimestamp(parts.rest, written);
-  final shown = _localDateTime(parts.timestamp);
-  return LogLine(
-    raw: raw,
-    message: message,
-    service: parts.service,
-    date: shown?.date,
-    time: shown?.time,
-    severity: _severityOf(message),
-  );
+LogLine parseLogLine(String input) => _parse(input).line;
+
+/// Everything read from one line. A refresh returns mostly the lines of the
+/// one before, so parsed lines are reused.
+class _ParsedLine {
+  _ParsedLine(String input) : _raw = stripAnsi(input).replaceAll('\r', '') {
+    final prefix = _splitPrefix(_raw);
+    service = prefix.service;
+    _timestamp = prefix.timestamp;
+    _rest = prefix.rest;
+    // Without the separator after the timestamp, so keys compare cleanly.
+    sortKey = _timestamp?.group(0)?.trimRight();
+  }
+
+  final String _raw;
+  late final RegExpMatch? _timestamp;
+  late final String _rest;
+
+  /// Compose service of the line, if any.
+  late final String? service;
+
+  /// Sortable timestamp (after any compose prefix), if any.
+  late final String? sortKey;
+
+  late final LogLineEntry entry = LogLineEntry(line);
+
+  late final LogLine line = _toLine();
+
+  LogLine _toLine() {
+    final written = _timestamp?.group(2);
+    final message = written == null
+        ? _rest
+        : _stripEchoedTimestamp(_rest, written);
+    final shown = _localDateTime(_timestamp);
+    return LogLine(
+      raw: _raw,
+      message: message,
+      service: service,
+      date: shown?.date,
+      time: shown?.time,
+      severity: _severityOf(message),
+    );
+  }
 }
+
+/// Parsed lines by their text. The older half is dropped once the newer one
+/// holds as much as the longest log shown.
+var _recentLines = <String, _ParsedLine>{};
+var _olderLines = <String, _ParsedLine>{};
+var _recentCharacters = 0;
+const _maxRecentCharacters = 500000;
+
+_ParsedLine _parse(String input) {
+  final recent = _recentLines[input];
+  if (recent != null) return recent;
+  final parsed = _olderLines.remove(input) ?? _ParsedLine(input);
+  _recentCharacters += input.length;
+  if (_recentCharacters > _maxRecentCharacters) {
+    _olderLines = _recentLines;
+    _recentLines = {};
+    _recentCharacters = input.length;
+  }
+  return _recentLines[input] = parsed;
+}
+
+/// The last minute converted by [_localDateTime]; most lines share it with
+/// the line before.
+({String written, String date, String minute})? _lastMinute;
 
 /// Docker writes UTC; the rest of the app shows local time. Timestamps without
 /// a zone are left as written.
@@ -105,10 +156,20 @@ LogLine parseLogLine(String input) {
   final date = timestamp.group(1)!;
   final time = timestamp.group(2)!;
   final zone = timestamp.group(3);
-  final parsed = zone == null ? null : DateTime.tryParse('${date}T$time$zone');
-  if (parsed == null) return (date: date, time: time);
-  final local = parsed.toLocal().toIso8601String();
-  return (date: local.substring(0, 10), time: local.substring(11, 19));
+  if (zone == null) return (date: date, time: time);
+  final written = '${date}T${time.substring(0, 5)}$zone';
+  var minute = _lastMinute;
+  if (minute == null || minute.written != written) {
+    final parsed = DateTime.tryParse('${date}T${time.substring(0, 5)}:00$zone');
+    if (parsed == null) return (date: date, time: time);
+    final local = parsed.toLocal().toIso8601String();
+    _lastMinute = minute = (
+      written: written,
+      date: local.substring(0, 10),
+      minute: local.substring(11, 17),
+    );
+  }
+  return (date: minute.date, time: '${minute.minute}${time.substring(6)}');
 }
 
 /// Splits an optional compose prefix and Docker timestamp off [line].
@@ -143,6 +204,10 @@ LogLine parseLogLine(String input) {
 /// Only minutes and seconds are compared (within two seconds), so apps that
 /// log in local time still match; anything else is left untouched.
 String _stripEchoedTimestamp(String message, String dockerTime) {
+  // A digit, `[` or `time=`, or there is nothing to match.
+  if (message.isEmpty) return message;
+  final first = message.codeUnitAt(0);
+  if (!_isDigit(first) && first != 0x5B && first != 0x74) return message;
   final match = _echoedTimestampPattern.firstMatch(message);
   if (match == null || match.end >= message.length) return message;
   int secondOfHour(String minutes, String seconds) =>
@@ -157,13 +222,34 @@ String _stripEchoedTimestamp(String message, String dockerTime) {
   return message.substring(match.end);
 }
 
+bool _isDigit(int char) => char >= 0x30 && char <= 0x39;
+
+bool _isWordChar(int char) =>
+    _isDigit(char) ||
+    char >= 0x41 && char <= 0x5A ||
+    char >= 0x61 && char <= 0x7A ||
+    char == 0x5F;
+
 LogSeverity _severityOf(String message) {
   // Only the start of the message, where level markers live, so a request
-  // path like /errors/ further along doesn't flag an info line.
-  final head = message.length > 80 ? message.substring(0, 80) : message;
-  if (_errorPattern.hasMatch(head)) return LogSeverity.error;
-  if (_warningPattern.hasMatch(head)) return LogSeverity.warning;
-  return LogSeverity.normal;
+  // path like /errors/ further along doesn't flag an info line. Compares
+  // whole words by hand: a pattern here took most of the parsing time.
+  final end = message.length > 80 ? 80 : message.length;
+  var severity = LogSeverity.normal;
+  var start = -1;
+  for (var i = 0; i <= end; i++) {
+    if (i < end && _isWordChar(message.codeUnitAt(i))) {
+      if (start < 0) start = i;
+      continue;
+    }
+    if (start >= 0 && i - start >= 3 && i - start <= 9) {
+      final word = message.substring(start, i).toLowerCase();
+      if (_errorWords.contains(word)) return LogSeverity.error;
+      if (_warningWords.contains(word)) severity = LogSeverity.warning;
+    }
+    start = -1;
+  }
+  return severity;
 }
 
 /// Parses [text] into display entries, inserting a date divider before the
@@ -173,24 +259,19 @@ List<LogEntry> parseLogEntries(String text) {
   final entries = <LogEntry>[];
   String? currentDate;
   for (final rawLine in text.split('\n')) {
-    final line = parseLogLine(rawLine);
-    final date = line.date;
+    final entry = _parse(rawLine).entry;
+    final date = entry.line.date;
     if (date != null && date != currentDate) {
       entries.add(LogDateDivider(date));
       currentDate = date;
     }
-    entries.add(LogLineEntry(line));
+    entries.add(entry);
   }
   return entries;
 }
 
 /// Compose service of a raw line, or null without a prefix.
-String? logLineService(String line) => _splitPrefix(stripAnsi(line)).service;
-
-/// Sortable timestamp of a raw line (after any compose prefix), or null.
-String? _sortKey(String line) =>
-    // Drop the trailing separator whitespace so keys compare cleanly.
-    _splitPrefix(stripAnsi(line)).timestamp?.group(0)?.trimRight();
+String? logLineService(String line) => _parse(line).service;
 
 /// Merges log streams (stdout/stderr) into one chronological text.
 ///
@@ -202,32 +283,36 @@ String? _sortKey(String line) =>
 String mergeLogStreams(String first, String second) {
   final text = [first, second].where((part) => part.isNotEmpty).join('\n');
   if (text.isEmpty) return text;
-  final records = _records(text);
-  if (records.any((record) => record.key == null)) return text;
-  final indexed =
-      [
-        for (var i = 0; i < records.length; i++) (index: i, record: records[i]),
-      ]..sort((a, b) {
-        final byKey = a.record.key!.compareTo(b.record.key!);
-        return byKey != 0 ? byKey : a.index.compareTo(b.index);
-      });
-  return indexed.map((entry) => entry.record.text).join('\n');
-}
-
-/// Groups lines into records: a timestamped line plus its continuations.
-List<({String? key, String text})> _records(String text) {
-  final records = <({String? key, StringBuffer buffer})>[];
-  for (final line in text.split('\n')) {
-    final key = _sortKey(line);
-    if (key == null && records.isNotEmpty) {
-      records.last.buffer
-        ..write('\n')
-        ..write(line);
-    } else {
-      records.add((key: key, buffer: StringBuffer(line)));
+  final lines = text.split('\n');
+  // A record is a line with a timestamp plus its continuations.
+  final records = <({String key, int start})>[];
+  var sorted = true;
+  for (var i = 0; i < lines.length; i++) {
+    final key = _parse(lines[i]).sortKey;
+    if (key == null) {
+      if (i == 0) return text;
+      continue;
+    }
+    if (records.isNotEmpty && records.last.key.compareTo(key) > 0) {
+      sorted = false;
+    }
+    records.add((key: key, start: i));
+  }
+  if (sorted) return text;
+  final order = List.generate(records.length, (index) => index)
+    ..sort((a, b) {
+      final byKey = records[a].key.compareTo(records[b].key);
+      return byKey != 0 ? byKey : a.compareTo(b);
+    });
+  final buffer = StringBuffer();
+  for (final record in order) {
+    final end = record + 1 < records.length
+        ? records[record + 1].start
+        : lines.length;
+    for (var i = records[record].start; i < end; i++) {
+      if (buffer.isNotEmpty) buffer.write('\n');
+      buffer.write(lines[i]);
     }
   }
-  return [
-    for (final r in records) (key: r.key, text: r.buffer.toString()),
-  ];
+  return buffer.toString();
 }

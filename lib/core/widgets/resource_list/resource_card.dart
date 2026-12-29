@@ -364,10 +364,9 @@ class ResourceCard extends StatelessWidget {
               );
             }
           : null,
+      // No clip: the ink stays inside its radius, and nothing else overflows.
       child: Material(
-        color: Colors.transparent,
-        borderRadius: radius,
-        clipBehavior: Clip.antiAlias,
+        type: MaterialType.transparency,
         child: InkWell(
           onTap: effectiveOnTap,
           borderRadius: radius,

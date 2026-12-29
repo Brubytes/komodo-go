@@ -75,10 +75,18 @@ class _ResourceListViewState<T> extends AutoRefreshState<ResourceListView<T>>
   @override
   int get shellTabIndex => 1;
 
-  /// Like a pull, so the progress bar does not flash every minute.
+  /// Hides the progress bar if the silent refresh has to retry.
+  bool _refreshingQuietly = false;
+
   @override
   Future<void> autoRefresh() async {
-    if (!isPulling) await pullRefresh();
+    if (isPulling || _refreshingQuietly) return;
+    _refreshingQuietly = true;
+    try {
+      await widget.config.quietRefreshList(ref);
+    } finally {
+      _refreshingQuietly = false;
+    }
   }
 
   @override
@@ -599,7 +607,7 @@ class _ResourceListViewState<T> extends AutoRefreshState<ResourceListView<T>>
                   SliverToBoxAdapter(
                     child: RefreshStatusHeader(
                       async: itemsAsync,
-                      pulling: isPulling,
+                      pulling: isPulling || _refreshingQuietly,
                       onRetry: refreshData,
                       bannerPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
                     ),

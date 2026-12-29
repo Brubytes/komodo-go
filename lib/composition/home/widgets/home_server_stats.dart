@@ -4,6 +4,7 @@ import 'package:gap/gap.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:komodo_go/composition/home/widgets/home_sections.dart';
+import 'package:komodo_go/core/providers/dio_provider.dart';
 import 'package:komodo_go/core/router/app_router.dart';
 import 'package:komodo_go/core/router/resource_routes.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
@@ -87,45 +88,57 @@ class HomeServerStats extends ConsumerWidget {
   }
 }
 
-/// Watches only its own server's stats.
 class _ServerStatsRow extends ConsumerWidget {
   const _ServerStatsRow({required this.server, super.key});
 
   final Server server;
 
+  /// CPU, memory and disk in percent. Core 2.2 does not list them, so there
+  /// each server is asked for its own stats.
+  (double?, double?, double?) _usage(WidgetRef ref, {required bool online}) {
+    if (ref.watch(komodoApiCapabilitiesProvider).listsServerUsage) {
+      final usage = online ? server.info?.usage : null;
+      return (usage?.cpuPercent, usage?.memPercent, usage?.diskPercent);
+    }
+    final async = ref.watch(serverStatsProvider(server.id));
+    final stats = online && !async.hasError ? async.value : null;
+    return (stats?.cpuPercent, stats?.memPercent, stats?.diskPercent);
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = Theme.of(context).colorScheme;
     final online = server.state == ServerState.ok;
-    final statsAsync = ref.watch(serverStatsProvider(server.id));
-    final stats = online && !statsAsync.hasError ? statsAsync.value : null;
-    // The list has no thresholds; the detail colors usage by them as well.
-    final config = online
+    final info = server.info;
+    final (cpu, memory, disk) = _usage(ref, online: online);
+    // Core 2.4 lists the thresholds, before that only the detail has them.
+    final config = online && info?.thresholds == null
         ? ref.watch(serverDetailProvider(server.id)).value?.config
         : null;
+    final thresholds = online ? info?.thresholds : null;
     final stacked = _stacked(context);
 
     final usage = [
       _MiniUsage(
         label: 'CPU',
         semanticLabel: 'CPU',
-        percent: stats?.cpuPercent,
-        warning: config?.cpuWarning,
-        critical: config?.cpuCritical,
+        percent: cpu,
+        warning: thresholds?.cpuWarning ?? config?.cpuWarning,
+        critical: thresholds?.cpuCritical ?? config?.cpuCritical,
       ),
       _MiniUsage(
         label: 'Mem',
         semanticLabel: 'Memory',
-        percent: stats?.memPercent,
-        warning: config?.memWarning,
-        critical: config?.memCritical,
+        percent: memory,
+        warning: thresholds?.memWarning ?? config?.memWarning,
+        critical: thresholds?.memCritical ?? config?.memCritical,
       ),
       _MiniUsage(
         label: 'Disk',
         semanticLabel: 'Disk',
-        percent: stats?.diskPercent,
-        warning: config?.diskWarning,
-        critical: config?.diskCritical,
+        percent: disk,
+        warning: thresholds?.diskWarning ?? config?.diskWarning,
+        critical: thresholds?.diskCritical ?? config?.diskCritical,
       ),
     ];
     final name = Row(

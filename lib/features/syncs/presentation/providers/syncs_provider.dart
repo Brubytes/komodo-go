@@ -10,7 +10,7 @@ part 'syncs_provider.g.dart';
 
 /// Provides the list of all syncs.
 @riverpod
-class Syncs extends _$Syncs {
+class Syncs extends _$Syncs with QuietRefresh<List<ResourceSyncListItem>> {
   @override
   Future<List<ResourceSyncListItem>> build() async {
     ref.refreshOnActivity(ActivityScope.syncs);
@@ -24,19 +24,9 @@ class Syncs extends _$Syncs {
     return unwrapOrThrow(result);
   }
 
-  /// Poll tick: updates the list only when something changed, without a
-  /// loading state.
-  Future<void> pollRefresh() async {
-    final repository = ref.read(syncRepositoryProvider);
-    if (repository == null || state.isLoading) return;
-    await refreshInPlace<List<ResourceSyncListItem>>(
-      current: state.value,
-      fetch: () async => unwrapOrThrow(await repository.listSyncs()),
-      apply: (value) => state = AsyncData(value),
-      equals: listEq,
-      isMounted: () => ref.mounted,
-    );
-  }
+  @override
+  Future<List<ResourceSyncListItem>>? fetch() =>
+      ref.read(syncRepositoryProvider)?.listSyncs().then(unwrapOrThrow);
 
   /// Refreshes the syncs list.
   Future<void> refresh() async {

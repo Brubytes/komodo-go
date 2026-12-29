@@ -44,6 +44,8 @@ final _proceduresListConfig = ResourceListConfig<ProcedureListItem>(
   watchList: (ref) => ref.watch(proceduresProvider),
   watchTagOptions: (ref) => ref.watch(resourceTagOptionsProvider),
   refreshList: (ref) => ref.read(proceduresProvider.notifier).refresh(),
+  quietRefreshList: (ref) =>
+      ref.read(proceduresProvider.notifier).quietRefresh(),
   invalidateList: (ref) => ref.invalidate(proceduresProvider),
   watchActionsState: (ref) => ref.watch(procedureActionsProvider),
   isTemplate: (item) => item.template,

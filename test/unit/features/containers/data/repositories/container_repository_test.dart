@@ -73,6 +73,28 @@ void main() {
       expect(capturedRead().type, 'ListDockerContainers');
     });
 
+    test('listAllContainers asks once, without a limit', () async {
+      when(() => client.read(any())).thenAnswer(
+        (_) async => [
+          {'name': 'web', 'state': 'running', 'server_id': 'server-1'},
+        ],
+      );
+
+      final result = await repository.listAllContainers()!;
+
+      expect(_rightOrFail(result).single.serverId, 'server-1');
+      final request = capturedRead();
+      expect(request.type, 'ListAllContainers');
+      expect(request.params, <String, dynamic>{'limit': 0});
+    });
+
+    test('Komodo 2.2 cannot list the containers of all servers', () {
+      client.capabilitiesValue = KomodoApiCapabilities.v22;
+
+      expect(repository.listAllContainers(), isNull);
+      verifyNever(() => client.read(any()));
+    });
+
     test(
       'getContainerLog sends GetContainerLog with exact default params',
       () async {

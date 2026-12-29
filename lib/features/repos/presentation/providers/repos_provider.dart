@@ -10,7 +10,7 @@ part 'repos_provider.g.dart';
 
 /// Provides the list of all repos.
 @riverpod
-class Repos extends _$Repos {
+class Repos extends _$Repos with QuietRefresh<List<RepoListItem>> {
   @override
   Future<List<RepoListItem>> build() async {
     ref.refreshOnActivity(ActivityScope.repos);
@@ -24,19 +24,9 @@ class Repos extends _$Repos {
     return unwrapOrThrow(result);
   }
 
-  /// Poll tick: updates the list only when something changed, without a
-  /// loading state.
-  Future<void> pollRefresh() async {
-    final repository = ref.read(repoRepositoryProvider);
-    if (repository == null || state.isLoading) return;
-    await refreshInPlace<List<RepoListItem>>(
-      current: state.value,
-      fetch: () async => unwrapOrThrow(await repository.listRepos()),
-      apply: (value) => state = AsyncData(value),
-      equals: listEq,
-      isMounted: () => ref.mounted,
-    );
-  }
+  @override
+  Future<List<RepoListItem>>? fetch() =>
+      ref.read(repoRepositoryProvider)?.listRepos().then(unwrapOrThrow);
 
   /// Refreshes the repos list.
   Future<void> refresh() async {

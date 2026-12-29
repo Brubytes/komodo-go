@@ -6,7 +6,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:komodo_go/composition/session/session_coordinator.dart';
 import 'package:komodo_go/core/api/api_client.dart';
 import 'package:komodo_go/core/api/komodo_api_capabilities.dart';
-import 'package:komodo_go/core/api/paginated_read.dart';
+import 'package:komodo_go/core/api/resource_list_read.dart';
 import 'package:komodo_go/core/api/update_tracking.dart';
 import 'package:komodo_go/core/error/failures.dart';
 import 'package:komodo_go/core/providers/dio_provider.dart';

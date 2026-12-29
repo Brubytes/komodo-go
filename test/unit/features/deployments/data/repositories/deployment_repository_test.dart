@@ -78,7 +78,7 @@ void main() {
             'sort_by': 'Name',
             'sort_desc': false,
             'page': 0,
-            'limit': 50,
+            'limit': 0,
           });
         },
       );

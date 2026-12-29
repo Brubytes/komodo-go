@@ -108,6 +108,7 @@ Object _handleRead(String type, Map<String, dynamic> params) {
     case 'GetAction':
       return _actionDetail(id: params['action']?.toString());
 
+    case 'ListAllContainers':
     case 'ListContainers':
     case 'ListDockerContainers':
       final serverParam = params['server']?.toString();

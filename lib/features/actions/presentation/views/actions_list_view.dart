@@ -44,6 +44,7 @@ final _actionsListConfig = ResourceListConfig<ActionListItem>(
   watchList: (ref) => ref.watch(actionsProvider),
   watchTagOptions: (ref) => ref.watch(resourceTagOptionsProvider),
   refreshList: (ref) => ref.read(actionsProvider.notifier).refresh(),
+  quietRefreshList: (ref) => ref.read(actionsProvider.notifier).quietRefresh(),
   invalidateList: (ref) => ref.invalidate(actionsProvider),
   watchActionsState: (ref) => ref.watch(actionActionsProvider),
   isTemplate: (item) => item.template,

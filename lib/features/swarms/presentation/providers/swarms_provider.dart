@@ -2,6 +2,7 @@ import 'package:fpdart/fpdart.dart';
 import 'package:komodo_go/core/api/update_tracking.dart';
 import 'package:komodo_go/core/error/failures.dart';
 import 'package:komodo_go/core/error/provider_error.dart';
+import 'package:komodo_go/core/network/refresh_in_place.dart';
 import 'package:komodo_go/features/swarms/data/models/swarm.dart';
 import 'package:komodo_go/features/swarms/data/repositories/swarm_repository.dart';
 import 'package:komodo_go/shared/resources/providers/resource_action_executor.dart';
@@ -10,13 +11,17 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 part 'swarms_provider.g.dart';
 
 @riverpod
-class Swarms extends _$Swarms {
+class Swarms extends _$Swarms with QuietRefresh<List<SwarmListItem>> {
   @override
   Future<List<SwarmListItem>> build() async {
     final repository = ref.watch(swarmRepositoryProvider);
     if (repository == null) return const [];
     return unwrapOrThrow(await repository.listSwarms());
   }
+
+  @override
+  Future<List<SwarmListItem>>? fetch() =>
+      ref.read(swarmRepositoryProvider)?.listSwarms().then(unwrapOrThrow);
 
   Future<void> refresh() async {
     ref.invalidateSelf();

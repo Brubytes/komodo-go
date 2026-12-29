@@ -59,6 +59,8 @@ ResourceListConfig<Deployment> _deploymentsListConfig(
     watchList: (ref) => ref.watch(deploymentsProvider),
     watchTagOptions: (ref) => ref.watch(resourceTagOptionsProvider),
     refreshList: (ref) => refreshProviders(ref, [deploymentsProvider.future]),
+    quietRefreshList: (ref) =>
+        ref.read(deploymentsProvider.notifier).quietRefresh(),
     invalidateList: (ref) => ref.invalidate(deploymentsProvider),
     watchActionsState: (ref) => ref.watch(deploymentActionsProvider),
     isTemplate: (item) => item.template,

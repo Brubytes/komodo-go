@@ -258,6 +258,8 @@ class _StacksListViewState extends ConsumerState<StacksListView> {
       watchList: (ref) => ref.watch(stacksProvider),
       watchTagOptions: (ref) => ref.watch(resourceTagOptionsProvider),
       refreshList: (ref) => refreshProviders(ref, [stacksProvider.future]),
+      quietRefreshList: (ref) =>
+          ref.read(stacksProvider.notifier).quietRefresh(),
       invalidateList: (ref) => ref.invalidate(stacksProvider),
       watchActionsState: (ref) => ref.watch(stackActionsProvider),
       isTemplate: (item) => item.template,

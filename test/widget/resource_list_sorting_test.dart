@@ -35,6 +35,7 @@ ResourceListConfig<_Item> _config() => ResourceListConfig<_Item>(
   watchList: (ref) => const AsyncValue.data(_items),
   watchTagOptions: (ref) => const AsyncValue.data(<TagOption>[]),
   refreshList: (ref) async {},
+  quietRefreshList: (ref) async {},
   invalidateList: (ref) {},
   watchActionsState: (ref) => const AsyncValue.data(null),
   isTemplate: (item) => false,

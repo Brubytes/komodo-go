@@ -169,6 +169,34 @@ void main() {
         );
       });
 
+      test('a rejected key is tried once when signing in', () async {
+        final paths = <String>[];
+        final repository = AuthRepository(
+          validationDioFactory: (_, _) => _createValidationDio((options) {
+            paths.add(options.path);
+            return _response(
+              options,
+              statusCode: 200,
+              data: '<!doctype html><html><body>Login</body></html>',
+            );
+          }),
+        );
+
+        final result = await repository.authenticate(
+          baseUrl: credentials.baseUrl,
+          apiKey: credentials.apiKey,
+          apiSecret: credentials.apiSecret,
+        );
+        expect(result.isLeft(), isTrue);
+        expect(paths, ['/read']);
+
+        // Saved credentials worked before: both checks start at once.
+        paths.clear();
+        final saved = await repository.validateCredentials(credentials);
+        expect(saved.isLeft(), isTrue);
+        expect(paths, unorderedEquals(['/read', '/execute']));
+      });
+
       test('rejects HTML responses returned for GetVersion', () async {
         final repository = AuthRepository(
           validationDioFactory: (_, _) => _createValidationDio((options) {

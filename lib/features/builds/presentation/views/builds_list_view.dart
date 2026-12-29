@@ -44,6 +44,7 @@ final _buildsListConfig = ResourceListConfig<BuildListItem>(
   watchList: (ref) => ref.watch(buildsProvider),
   watchTagOptions: (ref) => ref.watch(resourceTagOptionsProvider),
   refreshList: (ref) => ref.read(buildsProvider.notifier).refresh(),
+  quietRefreshList: (ref) => ref.read(buildsProvider.notifier).quietRefresh(),
   invalidateList: (ref) => ref.invalidate(buildsProvider),
   watchActionsState: (ref) => ref.watch(buildActionsProvider),
   isTemplate: (item) => item.template,

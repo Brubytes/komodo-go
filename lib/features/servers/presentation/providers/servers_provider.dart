@@ -15,7 +15,7 @@ part 'servers_provider.g.dart';
 
 /// Provides the list of all servers.
 @riverpod
-class Servers extends _$Servers {
+class Servers extends _$Servers with QuietRefresh<List<Server>> {
   @override
   Future<List<Server>> build() async {
     final repository = ref.watch(serverRepositoryProvider);
@@ -29,6 +29,10 @@ class Servers extends _$Servers {
 
     return unwrapOrThrow(result);
   }
+
+  @override
+  Future<List<Server>>? fetch() =>
+      ref.read(serverRepositoryProvider)?.listServers().then(unwrapOrThrow);
 
   /// Refreshes the server list.
   Future<void> refresh() async {
@@ -72,6 +76,8 @@ class ServerStats extends _$ServerStats {
   /// Poll tick: updates state only when the stats changed, so watchers do
   /// not rebuild (or flash a loading state) on identical data.
   Future<void> pollRefresh() {
+    // Belongs to this build: a connection switch meanwhile drops the answer.
+    final ref = this.ref;
     final repository = ref.read(serverRepositoryProvider);
     if (repository == null || state.isLoading) return Future.value();
     return refreshInPlace<SystemStats?>(

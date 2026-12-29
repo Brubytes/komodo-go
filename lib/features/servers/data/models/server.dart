@@ -161,13 +161,56 @@ sealed class ServerInfo with _$ServerInfo {
     )
     @Default(false)
     bool containerExecDisabled,
+
+    /// Current usage (Komodo 2.3+); null while the server is unreachable.
+    @JsonKey(name: 'stats') ServerUsage? usage,
+
+    /// From when [usage] needs attention (Komodo 2.4+).
+    @JsonKey(name: 'alerting_thresholds') ServerThresholds? thresholds,
   }) = _ServerInfo;
 
   factory ServerInfo.fromJson(Map<String, dynamic> json) =>
       _$ServerInfoFromJson(json);
 }
 
-/// The state of a server.
+/// The part of a server's system stats that `ListServers` includes.
+@freezed
+sealed class ServerUsage with _$ServerUsage {
+  const factory ServerUsage({
+    @JsonKey(name: 'cpu_perc') @Default(0) double cpuPercent,
+    @JsonKey(name: 'mem_used_gb') @Default(0) double memUsedGb,
+    @JsonKey(name: 'mem_total_gb') @Default(0) double memTotalGb,
+    @JsonKey(name: 'disk_used_gb') @Default(0) double diskUsedGb,
+    @JsonKey(name: 'disk_total_gb') @Default(0) double diskTotalGb,
+  }) = _ServerUsage;
+
+  const ServerUsage._();
+
+  factory ServerUsage.fromJson(Map<String, dynamic> json) =>
+      _$ServerUsageFromJson(json);
+
+  double get memPercent => memTotalGb > 0 ? memUsedGb / memTotalGb * 100 : 0;
+
+  double get diskPercent =>
+      diskTotalGb > 0 ? diskUsedGb / diskTotalGb * 100 : 0;
+}
+
+/// Usage in percent from which Komodo raises alerts.
+@freezed
+sealed class ServerThresholds with _$ServerThresholds {
+  const factory ServerThresholds({
+    @JsonKey(name: 'cpu_warning') double? cpuWarning,
+    @JsonKey(name: 'cpu_critical') double? cpuCritical,
+    @JsonKey(name: 'mem_warning') double? memWarning,
+    @JsonKey(name: 'mem_critical') double? memCritical,
+    @JsonKey(name: 'disk_warning') double? diskWarning,
+    @JsonKey(name: 'disk_critical') double? diskCritical,
+  }) = _ServerThresholds;
+
+  factory ServerThresholds.fromJson(Map<String, dynamic> json) =>
+      _$ServerThresholdsFromJson(json);
+}
+
 /// Komodo 2.x names this flag `container_terminals_disabled`; older Core
 /// versions used `container_exec_disabled`.
 Object? readContainerTerminalsDisabled(
@@ -175,6 +218,7 @@ Object? readContainerTerminalsDisabled(
   String key,
 ) => json['container_terminals_disabled'] ?? json['container_exec_disabled'];
 
+/// The state of a server.
 enum ServerState { ok, notOk, disabled, unknown }
 
 ServerState _serverStateFromJson(Object? value) {

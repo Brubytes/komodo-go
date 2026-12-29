@@ -122,6 +122,16 @@ These are parsed by `integration_test/support/patrol_test_config.dart` and used 
 - Patrol resource flows: `integration_test/resource_flows/`
 - Patrol unhappy-path tests: `integration_test/unhappy/`
 
+## Benchmark
+
+`benchmark/app_benchmark.dart` drives the real app against a synthetic fleet (`fleet_server.dart`) and prints time, requests and frame times per scenario (`BENCH-ROW`, `BENCH-REQ`). It keeps connections and credentials in memory.
+
+```bash
+fvm flutter run --profile -t benchmark/app_benchmark.dart -d <device>
+```
+
+Compare only runs on the same device, alternate old and new builds, and use the median of at least three.
+
 ## What to run when
 
 - Small refactors: `fvm flutter test`

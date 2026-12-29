@@ -85,9 +85,10 @@ class ContainerCard extends StatelessWidget {
               stats: showMetrics ? stats : null,
             )
           : null,
-      menu: onAction == null || container.state == ContainerState.removing
-          ? const []
-          : containerMenuGroups(container.state, onAction),
+      menuBuilder:
+          onAction == null || container.state == ContainerState.removing
+          ? null
+          : () => containerMenuGroups(container.state, onAction),
       onTap: onTap,
     );
   }

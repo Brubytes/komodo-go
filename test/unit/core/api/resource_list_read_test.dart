@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:komodo_go/core/api/api_client.dart';
 import 'package:komodo_go/core/api/komodo_api_capabilities.dart';
-import 'package:komodo_go/core/api/paginated_read.dart';
+import 'package:komodo_go/core/api/resource_list_read.dart';
 import 'package:mocktail/mocktail.dart';
 
 class _MockApiClient extends Mock implements KomodoApiClient;
@@ -13,33 +13,26 @@ void main() {
     );
   });
 
-  test('readAllPages reads subsequent pages until a short page', () async {
+  test('reads the complete list with one unlimited request', () async {
     final client = _MockApiClient();
+    when(() => client.capabilities).thenReturn(KomodoApiCapabilities.v23);
     when(
-      () => client.capabilities,
-    ).thenReturn(KomodoApiCapabilities.v23);
-    when(() => client.read(any())).thenAnswer((invocation) async {
-      final request =
-          invocation.positionalArguments.single as RpcRequest<dynamic>;
-      final page = (request.params as Map<String, dynamic>)['page'];
-      if (page == 0) return List<dynamic>.generate(50, (index) => index);
-      return <dynamic>[50];
-    });
+      () => client.read(any()),
+    ).thenAnswer((_) async => List<dynamic>.generate(151, (index) => index));
 
-    final result = await readAllPages(
+    final result = await readFullList(
       client,
       type: 'ListActions',
       params: const ResourceListOptions().params(),
     );
 
-    expect(result, hasLength(51));
-    final requests = verify(
-      () => client.read(captureAny()),
-    ).captured.cast<RpcRequest<dynamic>>();
-    expect(requests, hasLength(2));
-    expect((requests[0].params as Map<String, dynamic>)['page'], 0);
-    expect((requests[1].params as Map<String, dynamic>)['page'], 1);
-    expect((requests[1].params as Map<String, dynamic>)['limit'], 50);
+    expect(result, hasLength(151));
+    final request =
+        verify(() => client.read(captureAny())).captured.single
+            as RpcRequest<dynamic>;
+    // Without a limit, Core would cut the list at its default page size.
+    expect(request.params, containsPair('limit', 0));
+    expect(request.params, containsPair('page', 0));
   });
 
   test('Komodo 2.2 performs one unpaginated list request', () async {
@@ -49,7 +42,7 @@ void main() {
       () => client.read(any()),
     ).thenAnswer((_) async => List<dynamic>.generate(80, (index) => index));
 
-    final result = await readAllPages(
+    final result = await readFullList(
       client,
       type: 'ListActions',
       params: const ResourceListOptions(

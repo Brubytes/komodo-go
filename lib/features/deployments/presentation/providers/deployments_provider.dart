@@ -17,7 +17,7 @@ part 'deployments_provider.g.dart';
 
 /// Provides the list of all deployments.
 @riverpod
-class Deployments extends _$Deployments {
+class Deployments extends _$Deployments with QuietRefresh<List<Deployment>> {
   @override
   Future<List<Deployment>> build() async {
     ref.refreshOnActivity(ActivityScope.deployments);
@@ -39,6 +39,15 @@ class Deployments extends _$Deployments {
     _schedulePoll(deployments);
     return deployments;
   }
+
+  @override
+  Future<List<Deployment>>? fetch() => ref
+      .read(deploymentRepositoryProvider)
+      ?.listDeployments()
+      .then(unwrapOrThrow);
+
+  @override
+  void onQuietRefresh(List<Deployment> value) => _schedulePoll(value);
 
   Timer? _pollTimer;
   var _lifecycleWatched = false;
@@ -89,18 +98,12 @@ class Deployments extends _$Deployments {
 
   /// Poll tick for transitioning deployments, like the stacks list: applies
   /// the list only if it changed. [deploymentDetail] watches this list.
+  @override
   Future<void> pollRefresh() async {
-    final repository = ref.read(deploymentRepositoryProvider);
     final previous = state.value;
-    if (repository == null || previous == null || state.isLoading) return;
+    if (previous == null || state.isLoading) return;
     if (!previous.any(_isTransitioning)) return;
-    await refreshInPlace<List<Deployment>>(
-      current: previous,
-      fetch: () async => unwrapOrThrow(await repository.listDeployments()),
-      apply: (value) => state = AsyncData(value),
-      equals: listEq,
-      isMounted: () => ref.mounted,
-    );
+    await super.pollRefresh();
     if (ref.mounted) _schedulePoll(state.value ?? previous);
   }
 

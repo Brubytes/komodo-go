@@ -11,8 +11,7 @@ class ResourceListOptions {
     this.templates = 'Include',
     this.sortBy = 'Name',
     this.sortDesc = false,
-    this.pageSize = 50,
-  }) : assert(pageSize > 0, 'pageSize must be greater than zero');
+  });
 
   final String terms;
   final List<String> names;
@@ -21,7 +20,6 @@ class ResourceListOptions {
   final String templates;
   final String sortBy;
   final bool sortDesc;
-  final int pageSize;
 
   Map<String, dynamic> params({Map<String, dynamic>? specific}) =>
       <String, dynamic>{
@@ -41,13 +39,13 @@ class ResourceListOptions {
 /// Reads a complete resource list using the connected Core's API generation.
 ///
 /// Repository list methods historically returned the complete collection. This
-/// helper retains that contract. Komodo 2.2 receives one unpaginated request;
-/// 2.3+ receives explicit pages so its default limit cannot truncate results.
-Future<List<dynamic>> readAllPages(
+/// helper retains that contract with a single request: Komodo 2.2 does not
+/// paginate, and 2.3+ returns everything for `limit: 0` (without a limit it
+/// would truncate the list to its default page size).
+Future<List<dynamic>> readFullList(
   KomodoApiClient client, {
   required String type,
   required Map<String, dynamic> params,
-  int pageSize = 50,
 }) async {
   if (!client.capabilities.supportsPaginatedResourceLists) {
     final legacyParams = Map<String, dynamic>.from(params)
@@ -64,23 +62,11 @@ Future<List<dynamic>> readAllPages(
     return response as List<dynamic>? ?? const <dynamic>[];
   }
 
-  final result = <dynamic>[];
-  var page = 0;
-
-  while (true) {
-    final response = await client.read(
-      RpcRequest(
-        type: type,
-        params: <String, dynamic>{
-          ...params,
-          'page': page,
-          'limit': pageSize,
-        },
-      ),
-    );
-    final items = response as List<dynamic>? ?? const <dynamic>[];
-    result.addAll(items);
-    if (items.length < pageSize) return result;
-    page += 1;
-  }
+  final response = await client.read(
+    RpcRequest(
+      type: type,
+      params: <String, dynamic>{...params, 'page': 0, 'limit': 0},
+    ),
+  );
+  return response as List<dynamic>? ?? const <dynamic>[];
 }

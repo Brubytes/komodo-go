@@ -75,6 +75,10 @@ class _LiteralCodeEditorState extends State<LiteralCodeEditor> {
   String? _lastLineNumberSource;
   double? _lastLineNumberWidth;
   TextStyle? _lastLineNumberStyle;
+
+  /// How many visual lines each line of text wraps into, for the last width
+  /// and style. Typing then only lays out the line that changed.
+  Map<String, int> _wrappedLines = {};
   final _codeScrollController = ScrollController();
   final _lineNumberScrollController = ScrollController();
   final _focusNode = FocusNode();
@@ -131,6 +135,10 @@ class _LiteralCodeEditorState extends State<LiteralCodeEditor> {
         width == _lastLineNumberWidth &&
         widget.textStyle == _lastLineNumberStyle) {
       return;
+    }
+    if (width != _lastLineNumberWidth ||
+        widget.textStyle != _lastLineNumberStyle) {
+      _wrappedLines = {};
     }
     _lastLineNumberSource = text;
     _lastLineNumberWidth = width;
@@ -257,38 +265,54 @@ class _LiteralCodeEditorState extends State<LiteralCodeEditor> {
     );
   }
 
+  /// The number of each line, followed by blank lines where it wraps.
   String _computeLineNumbers(String text, double width) {
-    final textPainter = TextPainter(
-      textDirection: TextDirection.ltr,
-      text: TextSpan(
-        text: text,
-        style: widget.textStyle,
-      ),
-    )..layout(maxWidth: width);
-
-    final buffer = StringBuffer();
-    var lineNumber = 1;
-    var wroteLineNumber = false;
-    final metrics = textPainter.computeLineMetrics();
-
-    for (final metric in metrics) {
-      if (!wroteLineNumber) {
-        buffer
-          ..write(lineNumber)
-          ..write('\n');
-        lineNumber += 1;
-        wroteLineNumber = true;
-      } else {
-        buffer.write('\n');
+    final lines = text.split('\n');
+    var unknown = 0;
+    for (final line in lines) {
+      if (!_wrappedLines.containsKey(line)) unknown++;
+    }
+    if (unknown > 0) {
+      // One layout for the whole document is cheaper than one for each line.
+      final wrapped = unknown > 8 ? _layout(text, width) : null;
+      final complete = wrapped != null && wrapped.length == lines.length;
+      final known = <String, int>{};
+      for (final (index, line) in lines.indexed) {
+        known[line] ??= complete
+            ? wrapped[index]
+            : _wrappedLines[line] ?? _layout(line, width).first;
       }
-
-      if (metric.hardBreak) {
-        wroteLineNumber = false;
-      }
+      _wrappedLines = known;
     }
 
+    final buffer = StringBuffer();
+    for (final (index, line) in lines.indexed) {
+      buffer.write(index + 1);
+      for (var i = 0; i < _wrappedLines[line]!; i++) {
+        buffer.write('\n');
+      }
+    }
+    return buffer.toString();
+  }
+
+  /// How many visual lines each line of [text] takes.
+  List<int> _layout(String text, double width) {
+    final textPainter = TextPainter(
+      textDirection: TextDirection.ltr,
+      text: TextSpan(text: text, style: widget.textStyle),
+    )..layout(maxWidth: width);
+    final counts = <int>[];
+    var count = 0;
+    for (final metric in textPainter.computeLineMetrics()) {
+      count++;
+      if (metric.hardBreak) {
+        counts.add(count);
+        count = 0;
+      }
+    }
+    if (count > 0) counts.add(count);
     textPainter.dispose();
-    return buffer.isEmpty ? '1' : buffer.toString();
+    return counts.isEmpty ? const [1] : counts;
   }
 }
 

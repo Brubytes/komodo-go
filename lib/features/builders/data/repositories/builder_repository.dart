@@ -1,8 +1,8 @@
 import 'package:fpdart/fpdart.dart';
 import 'package:komodo_go/core/api/api_call.dart';
 import 'package:komodo_go/core/api/api_client.dart';
-import 'package:komodo_go/core/api/paginated_read.dart';
 import 'package:komodo_go/core/api/parse_list_lenient.dart';
+import 'package:komodo_go/core/api/resource_list_read.dart';
 import 'package:komodo_go/core/error/failures.dart';
 import 'package:komodo_go/core/providers/dio_provider.dart';
 import 'package:komodo_go/features/builders/data/models/builder_list_item.dart';
@@ -19,11 +19,10 @@ class BuilderRepository {
     ResourceListOptions options = const ResourceListOptions(),
   ]) async {
     return apiCall(() async {
-      final itemsJson = await readAllPages(
+      final itemsJson = await readFullList(
         _client,
         type: 'ListBuilders',
         params: options.params(),
-        pageSize: options.pageSize,
       );
       return parseListLenient(
         itemsJson,
