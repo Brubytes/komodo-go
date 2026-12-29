@@ -74,7 +74,10 @@ class HomeAttentionItem {
   /// For alerts, what the alert is about.
   final ResourceTargetType? targetType;
 
-  HomeAttentionItem _at(DateTime timestamp) => HomeAttentionItem(
+  HomeAttentionItem _withAlert({
+    required DateTime timestamp,
+    required bool isCritical,
+  }) => HomeAttentionItem(
     kind: kind,
     title: title,
     reason: reason,
@@ -183,6 +186,10 @@ bool _reportsState(String variant) => const {
 }.contains(variant);
 
 /// Pure aggregation of everything that needs attention.
+///
+/// Severities match the alerts Komodo Core raises for the same problem, so the
+/// dashboard and Notifications agree: unreachable and unhealthy are critical,
+/// failed runs are warnings. An open alert about the resource has the last word.
 HomeAttentionSnapshot buildHomeAttention({
   required DateTime now,
   List<Server> servers = const [],
@@ -272,6 +279,7 @@ HomeAttentionSnapshot buildHomeAttention({
           title: name,
           reason: '$label failed',
           route: _detailRoute(type, id, name),
+          isCritical: false,
         ),
       );
     }
@@ -325,16 +333,24 @@ HomeAttentionSnapshot buildHomeAttention({
     ],
   );
 
+  final itemsWithAlert = <int>{};
   for (final alert in alerts) {
     if (alert.resolved || alert.level == SeverityLevel.ok) continue;
     final route = routeForAlert(alert);
-    // Usually the alert about a state collected above: it adds since when.
+    // Usually the alert about a state collected above: it adds since when and
+    // decides the severity (the highest one if there are several).
     final known = route == null || !_reportsState(alert.payload.variant)
         ? -1
         : items.indexWhere((item) => item.route?.split('?').first == route);
     if (known >= 0) {
       final item = items[known];
-      if (item.timestamp == null) items[known] = item._at(alert.timestamp);
+      final isFirst = itemsWithAlert.add(known);
+      items[known] = item._withAlert(
+        timestamp: item.timestamp ?? alert.timestamp,
+        isCritical:
+            alert.level == SeverityLevel.critical ||
+            (!isFirst && item.isCritical),
+      );
       continue;
     }
     items.add(

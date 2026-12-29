@@ -1,0 +1,6 @@
+• New Dashboard and design that match the Komodo web UI.
+• Five home screen widgets: Attention, Quick run, Updates, Servers and Schedules.
+• Restarts now ask first, and a bulk redeploy stays with the connection it was started on.
+• Lists refresh on their own, and terminal sessions reconnect after the app was in the background.
+• New maintenance windows start in your own time zone.
+• Editors ask before discarding changes.

@@ -86,7 +86,7 @@ final List<Map<String, dynamic>> _alerters = [
 final List<Map<String, dynamic>> _alerts = [
   _alertItem(
     id: 'alert-1',
-    level: 'Warning',
+    level: 'Critical',
     timestamp: DateTime.now().millisecondsSinceEpoch - 900000,
     resolved: false,
     target: _targetVariant('Server', 'server-3'),

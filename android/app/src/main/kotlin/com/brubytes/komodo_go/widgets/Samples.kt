@@ -32,7 +32,7 @@ object Samples {
             System.currentTimeMillis() - 14 * 60_000, "/resources/stacks",
           ),
           AttentionItem(
-            "route", "Nightly backup", "Procedure failed", "Failed", true, today(3, 12),
+            "route", "Nightly backup", "Procedure failed", "Failed", false, today(3, 12),
             "/resources/procedures",
           ),
           AttentionItem(

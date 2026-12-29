@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart' hide Tags;
 import 'package:fpdart/fpdart.dart' hide State;
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -453,10 +454,7 @@ void main() {
             onPressed: () async =>
                 result = await MaintenanceWindowEditorSheet.show(
                   context,
-                  initial: const MaintenanceWindowDraft(
-                    name: 'night',
-                    timezone: '',
-                  ),
+                  initial: const MaintenanceWindowDraft(name: 'night'),
                 ),
             child: const Text('Open'),
           ),
@@ -479,6 +477,43 @@ void main() {
     await tester.pumpAndSettle();
     expect(result?.hour, 3);
     expect(result?.timezone, isEmpty);
+  });
+
+  testWidgets('a new maintenance window starts in the device timezone', (
+    tester,
+  ) async {
+    const channel = MethodChannel('app.komodo_go/device_timezone');
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          ..setMockMethodCallHandler(channel, (_) async => 'Europe/Berlin');
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    List<MaintenanceWindowDraft>? result;
+    await tester.pumpWidget(
+      app(
+        Builder(
+          builder: (context) => TextButton(
+            onPressed: () async => result = await showMaintenanceWindowsEditor(
+              context,
+              initial: const <MaintenanceWindowDraft>[],
+              toDraft: (w) => w,
+              fromDraft: (w) => w,
+            ),
+            child: const Text('Open'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add maintenance window'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'Name'), 'night');
+    await tester.pump();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    expect(result?.single.timezone, 'Europe/Berlin');
   });
 
   group('ActiveStatePoller', () {

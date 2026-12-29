@@ -57,6 +57,11 @@ sealed class StackListItemInfo with _$StackListItemInfo {
     @JsonKey(name: 'deployed_hash') String? deployedHash,
     @JsonKey(name: 'latest_hash') String? latestHash,
     @JsonKey(name: 'project_missing') @Default(false) bool projectMissing,
+
+    /// Image updates redeploy the whole stack, not only the outdated services.
+    @JsonKey(name: 'auto_update_all_services')
+    @Default(false)
+    bool autoUpdateAllServices,
   }) = _StackListItemInfo;
 
   factory StackListItemInfo.fromJson(Map<String, dynamic> json) =>

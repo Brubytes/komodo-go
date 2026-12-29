@@ -6,6 +6,7 @@ import com.brubytes.komodo_go.widgets.WidgetBridge
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import java.util.TimeZone
 
 class MainActivity : FlutterActivity() {
   private var widgets: WidgetBridge? = null
@@ -22,6 +23,14 @@ class MainActivity : FlutterActivity() {
     widgets =
       WidgetBridge(applicationContext, flutterEngine.dartExecutor.binaryMessenger).also {
         it.open(intent)
+      }
+    MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "app.komodo_go/device_timezone")
+      .setMethodCallHandler { call, result ->
+        if (call.method == "getTimezone") {
+          result.success(TimeZone.getDefault().id)
+        } else {
+          result.notImplemented()
+        }
       }
     MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "app.komodo_go/app_version")
       .setMethodCallHandler { call, result ->

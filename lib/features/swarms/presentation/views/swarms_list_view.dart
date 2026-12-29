@@ -1,6 +1,7 @@
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:komodo_go/core/router/app_router.dart';
+import 'package:komodo_go/core/router/auto_refresh_state.dart';
 import 'package:komodo_go/core/router/resource_routes.dart';
 import 'package:komodo_go/core/theme/app_tokens.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
@@ -17,13 +18,24 @@ import 'package:komodo_go/features/swarms/presentation/providers/swarms_provider
 import 'package:komodo_go/shared/resources/providers/resource_view_prefs_provider.dart';
 import 'package:material_ui/material_ui.dart';
 
-class SwarmsListView extends ConsumerWidget {
+class SwarmsListView extends ConsumerStatefulWidget {
   const SwarmsListView({this.selectedId, super.key});
 
   final String? selectedId;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<SwarmsListView> createState() => _SwarmsListViewState();
+}
+
+class _SwarmsListViewState extends AutoRefreshState<SwarmsListView> {
+  @override
+  int get shellTabIndex => 1;
+
+  @override
+  Future<void> autoRefresh() => ref.read(swarmsProvider.notifier).refresh();
+
+  @override
+  Widget build(BuildContext context) {
     final status = ref.watch(resourceStateFilterProvider('swarms')).firstOrNull;
     final swarmsAsync = ref.watch(swarmsProvider);
 
@@ -33,7 +45,7 @@ class SwarmsListView extends ConsumerWidget {
         icon: AppIcons.swarms,
       ),
       body: RefreshIndicator(
-        onRefresh: () => ref.read(swarmsProvider.notifier).refresh(),
+        onRefresh: autoRefresh,
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: EdgeInsets.fromLTRB(
@@ -91,7 +103,7 @@ class SwarmsListView extends ConsumerWidget {
                       _SwarmRow(
                         key: ValueKey('swarm_card_${swarm.id}'),
                         swarm: swarm,
-                        selected: swarm.id == selectedId,
+                        selected: swarm.id == widget.selectedId,
                         onTap: () => context.openDetail(
                           resourceDetailRoute(
                             AppRoutes.swarms,

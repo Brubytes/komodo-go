@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart' hide Tags;
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:komodo_go/core/router/auto_refresh_state.dart';
+import 'package:komodo_go/core/router/shell_state_provider.dart';
 import 'package:komodo_go/core/widgets/filters/tag_filter_sheet.dart';
 import 'package:komodo_go/core/widgets/resource_list/resource_list_view.dart';
 import 'package:komodo_go/shared/resources/models/resource_kind.dart';
@@ -23,6 +25,7 @@ class _FakeItem {
 ResourceListConfig<_FakeItem> _config({
   required AsyncValue<List<_FakeItem>> Function(WidgetRef ref) watchList,
   void Function(WidgetRef ref)? invalidateList,
+  Future<void> Function(WidgetRef ref)? refreshList,
 }) {
   return ResourceListConfig<_FakeItem>(
     kind: ResourceKind.builds,
@@ -36,7 +39,7 @@ ResourceListConfig<_FakeItem> _config({
     skeletonChipRight: 'Last run 1h',
     watchList: watchList,
     watchTagOptions: (ref) => const AsyncValue.data(<TagOption>[]),
-    refreshList: (ref) async {},
+    refreshList: refreshList ?? (ref) async {},
     invalidateList: invalidateList ?? (ref) {},
     watchActionsState: (ref) => const AsyncValue.data(null),
     isTemplate: (item) => item.template,
@@ -180,5 +183,32 @@ void main() {
 
     expect(find.text('Fake name'), findsWidgets);
     expect(find.text('Fake subtitle'), findsWidgets);
+  });
+
+  testWidgets('refreshes every minute, but only in the active tab', (
+    tester,
+  ) async {
+    var refreshes = 0;
+    await tester.pumpWidget(
+      _app(
+        _config(
+          watchList: (ref) => const AsyncValue.data(items),
+          refreshList: (ref) async => refreshes++,
+        ),
+      ),
+    );
+    await tester.pump(AutoRefreshState.refreshInterval * 2);
+    expect(refreshes, 0, reason: 'the Dashboard tab is active');
+
+    ProviderScope.containerOf(tester.element(find.byType(Scaffold).first))
+            .read(mainShellIndexProvider.notifier)
+            .state =
+        1;
+    await tester.pump();
+    refreshes = 0;
+    await tester.pump(AutoRefreshState.refreshInterval);
+    await tester.pump();
+    expect(refreshes, 1);
+    expect(find.byKey(const ValueKey('fake_card_f1')), findsOneWidget);
   });
 }

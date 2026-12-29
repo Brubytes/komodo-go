@@ -79,6 +79,7 @@ final List<Map<String, dynamic>> _stacks = [
     gitProvider: '',
     linkedRepo: '',
     serviceCount: 5,
+    autoUpdateAllServices: true,
   ),
   _stackListItem(
     id: 'stack-1',
@@ -205,6 +206,7 @@ Map<String, dynamic> _stackListItem({
   String gitProvider = 'GitHub',
   String? linkedRepo,
   int serviceCount = 2,
+  bool autoUpdateAllServices = false,
 }) {
   return <String, dynamic>{
     'id': id,
@@ -235,6 +237,7 @@ Map<String, dynamic> _stackListItem({
       'deployed_hash': null,
       'latest_hash': null,
       'project_missing': false,
+      'auto_update_all_services': autoUpdateAllServices,
     },
   };
 }

@@ -52,7 +52,7 @@ void main() {
     'target': {'type': 'Stack', 'id': targetId},
   });
 
-  test('an alert about a listed state only adds since when', () {
+  test('an alert about a listed state is not listed again', () {
     final snapshot = buildHomeAttention(
       now: now,
       servers: [server('1', 'NotOk')],
@@ -70,6 +70,40 @@ void main() {
     expect(snapshot.items.first.kind, HomeAttentionKind.server);
     expect(snapshot.items.first.timestamp, isNotNull);
     expect(snapshot.items.last.kind, HomeAttentionKind.alert);
+  });
+
+  test('severity matches the open alert about the same problem', () {
+    bool isCritical({List<String> levels = const []}) {
+      final snapshot = buildHomeAttention(
+        now: now,
+        servers: [server('1', 'NotOk')],
+        alerts: [
+          for (final level in levels)
+            alert(level, level: level, target: {'type': 'Server', 'id': '1'}),
+        ],
+      );
+      return snapshot.items.single.isCritical;
+    }
+
+    expect(isCritical(), isTrue);
+    expect(isCritical(levels: ['WARNING']), isFalse);
+    // Several alerts: the highest one, in any order.
+    expect(isCritical(levels: ['WARNING', 'CRITICAL']), isTrue);
+    expect(isCritical(levels: ['CRITICAL', 'WARNING']), isTrue);
+  });
+
+  test('a failed run is a warning, like the alert Core raises for it', () {
+    final snapshot = buildHomeAttention(
+      now: now,
+      builds: const [
+        BuildListItem(
+          id: 'b',
+          name: 'Image',
+          info: BuildListItemInfo(state: BuildState.failed),
+        ),
+      ],
+    );
+    expect(snapshot.items.single.isCritical, isFalse);
   });
 
   test('failed build and its run appear as one incident', () {
@@ -162,9 +196,13 @@ void main() {
       byKind[HomeAttentionKind.action]!.route,
       '/resources/actions/a1?name=nightly',
     );
-    // Restarting is a warning, so it sorts after the critical items.
-    expect(snapshot.items.last.kind, HomeAttentionKind.deployment);
-    expect(snapshot.items.last.isCritical, isFalse);
+    // Restarting and failed runs are warnings, after the critical items.
+    expect(
+      [for (final item in snapshot.items) item.isCritical],
+      [true, true, false, false],
+    );
+    expect(byKind[HomeAttentionKind.deployment]!.isCritical, isFalse);
+    expect(byKind[HomeAttentionKind.action]!.isCritical, isFalse);
   });
 
   test('resolved alerts do not count, repeated ones count once', () {

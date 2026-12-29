@@ -22,7 +22,7 @@ abstract class AutoRefreshState<T extends ConsumerStatefulWidget>
   Timer? _refreshTimer;
   DateTime? _hiddenSince;
 
-  /// Index of the shell tab this page is the root of.
+  /// Index of the shell tab this page belongs to.
   int get shellTabIndex;
 
   /// Refreshes the page. Must keep the shown data and show no loading state.

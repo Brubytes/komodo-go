@@ -29,5 +29,18 @@ import UIKit
       let buildNumber = info?["CFBundleVersion"] as? String ?? ""
       result(["version": version, "buildNumber": buildNumber])
     }
+    let timezoneChannel = FlutterMethodChannel(
+      name: "app.komodo_go/device_timezone",
+      binaryMessenger: messenger
+    )
+    timezoneChannel.setMethodCallHandler { call, result in
+      guard call.method == "getTimezone" else {
+        result(FlutterMethodNotImplemented)
+        return
+      }
+      // The user may have changed it while the app was running.
+      NSTimeZone.resetSystemTimeZone()
+      result(TimeZone.current.identifier)
+    }
   }
 }

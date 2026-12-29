@@ -1,6 +1,6 @@
-import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:komodo_go/main.dart' as app;
+import 'package:material_ui/material_ui.dart';
 import 'package:patrol/patrol.dart';
 
 import '../support/app_steps.dart';
@@ -33,10 +33,12 @@ void registerContainersLogsActionsTests() {
         await $(find.byKey(ValueKey('container_card_menu_$containerId'))).tap();
         await $(find.byKey(ValueKey('container_card_restart_$containerId')))
             .tap();
+        await $(find.widgetWithText(FilledButton, 'Restart')).tap();
         await $.pumpAndSettle();
 
         await $(find.byKey(ValueKey('container_card_menu_$containerId'))).tap();
         await $(find.byKey(ValueKey('container_card_stop_$containerId'))).tap();
+        await $(find.widgetWithText(FilledButton, 'Stop')).tap();
         await $.pumpAndSettle();
 
         await $(find.byKey(ValueKey('container_card_$containerId'))).tap();

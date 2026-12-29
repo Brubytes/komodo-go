@@ -31,7 +31,7 @@ void main() {
   }
 
   test(
-    'demo separates two open warnings from the resolved critical alert',
+    'demo separates two open alerts from the resolved critical alert',
     () async {
       Future<List<_Json>> alerts(_Json query) async {
         final result = await read<_Json>('ListAlerts', {
@@ -42,8 +42,9 @@ void main() {
       }
 
       final open = await alerts({'resolved': false});
-      expect(open.map((a) => a['level']), ['Warning', 'Warning']);
-      expect(await alerts({'resolved': false, 'level': 'CRITICAL'}), isEmpty);
+      expect(open.map((a) => a['level']), ['Critical', 'Warning']);
+      final critical = await alerts({'resolved': false, 'level': 'CRITICAL'});
+      expect(critical, hasLength(1));
       final past = await alerts({'resolved': true, 'level': 'CRITICAL'});
       expect(past.single['resolved'], isTrue);
       expect(past.single['data'].toString(), contains('Edge Config'));
