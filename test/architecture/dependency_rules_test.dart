@@ -51,6 +51,7 @@ const _compositionAllowList = {
   'lib/composition/syncs/sync_detail_sections.dart',
   'lib/composition/syncs/advanced_sync_section.dart',
   'lib/composition/servers/servers_list_view.dart',
+  'lib/composition/widgets/home_widgets_coordinator.dart',
 };
 
 void main() {

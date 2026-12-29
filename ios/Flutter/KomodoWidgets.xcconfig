@@ -1,0 +1,2 @@
+// Version and build number of the app; the extension must have the same.
+#include "Generated.xcconfig"

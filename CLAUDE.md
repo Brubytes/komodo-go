@@ -249,6 +249,16 @@ Detail screens should follow the same layout and components so we can apply a co
 - Router watches `authProvider` for automatic redirects
 - Splash, login and the shell replace each other without a transition (`_rootPage`). The shell's navigators use global keys, so two shells must never overlap.
 
+## Home Screen Widgets
+
+Five native widgets (Attention, Quick run, Updates, Servers, Schedules), written in SwiftUI (`ios/KomodoWidgets/`, iOS 17+) and Kotlin with Glance (`android/app/src/main/kotlin/com/brubytes/komodo_go/widgets/`). They call the Komodo API themselves, without Flutter.
+
+- Dart side: `lib/composition/widgets/home_widgets_coordinator.dart` copies connections and credentials to the native store (shared Keychain on iOS, Keystore-encrypted on Android) and handles taps. `HomeWidgetLink.tryParse` allows only known routes. The Android settings page is Flutter (`widgetConfigMain` in `lib/main.dart`).
+- What counts as "needs attention" exists three times: Dart dashboard, Swift and Kotlin `Attention`. Change all three together; `test/fixtures/widgets/attention.json` is tested from each.
+- Quick run never sends an action twice: first tap asks, second runs, and nothing is retried once sent.
+- Android release builds keep the widgets package in `proguard-rules.pro`; R8 otherwise breaks Glance actions and only release builds show it.
+- Kotlin tests: `cd android && ./gradlew :app:testDebugUnitTest`. Swift tests: target `RunnerTests`, which compiles `KomodoWidgets/Core` itself. The `Runner` scheme also builds the Patrol UI tests, so run them from a copy of the scheme without `RunnerUITests`, and check that the run lists test cases ("TEST SUCCEEDED" also appears for zero tests).
+
 ## Important Notes
 
 ### Code Generation is Required

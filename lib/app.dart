@@ -1,5 +1,6 @@
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:komodo_go/composition/session/session_coordinator.dart';
+import 'package:komodo_go/composition/widgets/home_widgets_coordinator.dart';
 import 'package:komodo_go/core/demo/demo_config.dart';
 import 'package:komodo_go/core/platform/vertical_bar_info.dart';
 import 'package:komodo_go/core/providers/dio_provider.dart';
@@ -17,7 +18,9 @@ class KomodoApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    ref.watch(sessionCoordinatorProvider);
+    ref
+      ..watch(sessionCoordinatorProvider)
+      ..watch(homeWidgetsCoordinatorProvider);
     final router = ref.watch(appRouterProvider);
     final themeMode = ref.watch(themeModeProvider);
 

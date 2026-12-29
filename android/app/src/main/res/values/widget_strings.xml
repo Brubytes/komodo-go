@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_attention">Attention</string>
+    <string name="widget_attention_description">What is broken right now.</string>
+    <string name="widget_quick_run">Quick run</string>
+    <string name="widget_quick_run_description">Restart, deploy or run without opening the app. Tap twice to run.</string>
+    <string name="widget_updates">Updates</string>
+    <string name="widget_updates_description">Stacks with newer images, ready to redeploy.</string>
+    <string name="widget_servers">Servers</string>
+    <string name="widget_servers_description">The fullest disk of each server.</string>
+    <string name="widget_schedules">Schedules</string>
+    <string name="widget_schedules_description">How the last run went and when the next one is.</string>
+</resources>

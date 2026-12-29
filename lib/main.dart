@@ -1,6 +1,7 @@
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:komodo_go/app.dart';
 import 'package:komodo_go/composition/resources/resource_name_resolver_provider.dart';
+import 'package:komodo_go/composition/widgets/widget_config_app.dart';
 import 'package:komodo_go/core/demo/demo_bootstrap.dart';
 import 'package:komodo_go/core/error/provider_error.dart';
 import 'package:komodo_go/core/syntax_highlight/app_syntax_highlight.dart';
@@ -38,3 +39,7 @@ Future<void> _optional(String name, Future<void> Function() start) async {
     debugLog('$name is unavailable', name: 'Startup', error: e);
   }
 }
+
+/// The settings page of an Android widget, in its own small app.
+@pragma('vm:entry-point')
+void widgetConfigMain() => runWidgetConfigApp();

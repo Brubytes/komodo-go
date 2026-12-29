@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Homelabs are often reached over plain HTTP inside a LAN or VPN. The app
+     allows that and warns about it; its widgets need the same. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

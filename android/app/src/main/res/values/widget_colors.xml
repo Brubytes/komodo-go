@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Colors of the Home Screen widgets, the same as in the app
+     (app_theme.dart, status_colors.dart) and in ios/KomodoWidgets. -->
+<resources>
+    <color name="widget_background">#FFFFFFFF</color>
+    <color name="widget_text">#FF0B0C0E</color>
+    <color name="widget_secondary">#FF5C636A</color>
+    <color name="widget_line">#FFE4E6E8</color>
+    <color name="widget_tile">#FFF1F3F5</color>
+    <color name="widget_brand">#FF014226</color>
+    <color name="widget_on_brand">#FFFFFFFF</color>
+    <color name="widget_running">#FF1D5FD1</color>
+    <color name="widget_good">#FF22C55E</color>
+    <color name="widget_warning">#FFEAB308</color>
+    <color name="widget_critical">#FFEF0044</color>
+    <color name="widget_neutral">#FF3B82F6</color>
+    <color name="widget_unknown">#FFA855F7</color>
+    <color name="widget_good_text">#FF136F36</color>
+    <color name="widget_warning_text">#FF855B00</color>
+    <color name="widget_critical_text">#FFBA0035</color>
+    <color name="widget_neutral_text">#FF1D5FD1</color>
+    <color name="widget_unknown_text">#FF7E22CE</color>
+</resources>
