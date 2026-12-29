@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:komodo_go/core/api/update_tracking.dart';
 import 'package:komodo_go/core/error/failures.dart';
+import 'package:komodo_go/core/providers/dio_provider.dart';
 import 'package:komodo_go/core/review/app_review_policy.dart';
 import 'package:komodo_go/core/review/app_review_provider.dart';
 import 'package:komodo_go/features/stacks/data/models/stack.dart';
@@ -104,15 +105,34 @@ class StackBulkRedeployState {
   );
 }
 
+typedef _Instance = ({String id, String baseUrl});
+
 /// The current (or last finished) bulk redeploy, `null` when there is none.
 final stackBulkRedeployProvider =
     NotifierProvider<StackBulkRedeployController, StackBulkRedeployState?>(
       StackBulkRedeployController.new,
     );
 
+///
+/// A run belongs to the Komodo instance it was started on: stack ids mean
+/// nothing (or something else) on another one. Once the active connection
+/// changes, waiting stacks are never deployed and nothing can be retried.
 class StackBulkRedeployController extends Notifier<StackBulkRedeployState?> {
+  /// Instance the current run was started on.
+  _Instance? _instance;
+
+  /// Identifies the current run; [reset] outdates it.
+  var _runId = 0;
+
   @override
   StackBulkRedeployState? build() => null;
+
+  _Instance? get _activeInstance {
+    final active = ref.read(activeConnectionProvider);
+    return active == null
+        ? null
+        : (id: active.connectionId, baseUrl: active.credentials.baseUrl);
+  }
 
   bool get isRunning => state?.running ?? false;
 
@@ -123,6 +143,7 @@ class StackBulkRedeployController extends Notifier<StackBulkRedeployState?> {
     required Map<String, String> serverNames,
   }) {
     if (isRunning || stacks.isEmpty) return false;
+    _instance = _activeInstance;
     state = StackBulkRedeployState(
       serverNames: serverNames,
       entries: [
@@ -144,6 +165,10 @@ class StackBulkRedeployController extends Notifier<StackBulkRedeployState?> {
     final current = state;
     if (current == null || current.running) return;
     if (current.count(StackRedeployStatus.failed) == 0) return;
+    if (_activeInstance != _instance) {
+      reset();
+      return;
+    }
     state = current.copyWith(
       entries: [
         for (final entry in current.entries)
@@ -169,6 +194,14 @@ class StackBulkRedeployController extends Notifier<StackBulkRedeployState?> {
     state = null;
   }
 
+  /// Drops the run with its results, also while it is running. A deploy
+  /// Komodo already accepted continues there; waiting stacks are not deployed.
+  void reset() {
+    _runId++;
+    _instance = null;
+    if (state != null) state = null;
+  }
+
   void _setEntry(StackRedeployEntry entry) {
     final current = state;
     if (current == null) return;
@@ -181,6 +214,15 @@ class StackBulkRedeployController extends Notifier<StackBulkRedeployState?> {
   }
 
   Future<void> _run() async {
+    final runId = ++_runId;
+    // False once this run was reset or the active connection changed.
+    bool isCurrent() {
+      if (!ref.mounted || runId != _runId) return false;
+      if (_activeInstance == _instance) return true;
+      reset();
+      return false;
+    }
+
     final repository = ref.read(stackRepositoryProvider);
     if (repository == null) {
       final current = state!;
@@ -205,7 +247,7 @@ class StackBulkRedeployController extends Notifier<StackBulkRedeployState?> {
     // Best-effort live refresh before deploying so we never trigger a
     // duplicate deployment for a stack that just transitioned to deploying.
     final liveStates = await _fetchLiveStates(repository);
-    if (!ref.mounted) return;
+    if (!isCurrent()) return;
 
     var attempted = 0;
     var succeededThisRun = 0;
@@ -243,8 +285,10 @@ class StackBulkRedeployController extends Notifier<StackBulkRedeployState?> {
       attempted++;
       _setEntry(entry.withStatus(StackRedeployStatus.deploying));
 
-      final result = await repository.deployStackAndWait(id);
-      if (!ref.mounted) return;
+      // New credentials for the same instance close the previous client.
+      final result = await (ref.read(stackRepositoryProvider) ?? repository)
+          .deployStackAndWait(id);
+      if (!isCurrent()) return;
 
       _setEntry(
         result.fold(

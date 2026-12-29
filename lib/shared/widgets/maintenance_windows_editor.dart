@@ -1,3 +1,4 @@
+import 'package:komodo_go/core/platform/device_timezone.dart';
 import 'package:komodo_go/core/theme/app_tokens.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
 import 'package:komodo_go/core/widgets/dialogs/confirm_destructive_dialog.dart';
@@ -31,7 +32,7 @@ class MaintenanceWindowDraft {
     this.hour = 0,
     this.minute = 0,
     this.durationMinutes = 60,
-    this.timezone = 'UTC',
+    this.timezone = '',
     this.enabled = true,
   });
 
@@ -134,7 +135,12 @@ class _MaintenanceWindowsListSheetState
   }
 
   Future<void> _add() async {
-    final next = await MaintenanceWindowEditorSheet.show(context);
+    final timezone = await deviceTimezone();
+    if (!mounted) return;
+    final next = await MaintenanceWindowEditorSheet.show(
+      context,
+      newWindowTimezone: timezone,
+    );
     if (!mounted) return;
     if (next != null) setState(() => _items = [..._items, next]);
   }
@@ -226,17 +232,28 @@ class _MaintenanceWindowsListSheetState
 }
 
 class MaintenanceWindowEditorSheet extends StatefulWidget {
-  const MaintenanceWindowEditorSheet({this.initial, super.key});
+  const MaintenanceWindowEditorSheet({
+    this.initial,
+    this.newWindowTimezone = '',
+    super.key,
+  });
 
   final MaintenanceWindowDraft? initial;
+
+  /// Prefilled when there is no [initial] window.
+  final String newWindowTimezone;
 
   static Future<MaintenanceWindowDraft?> show(
     BuildContext context, {
     MaintenanceWindowDraft? initial,
+    String newWindowTimezone = '',
   }) {
     return showEditorSheet<MaintenanceWindowDraft>(
       context,
-      (context) => MaintenanceWindowEditorSheet(initial: initial),
+      (context) => MaintenanceWindowEditorSheet(
+        initial: initial,
+        newWindowTimezone: newWindowTimezone,
+      ),
     );
   }
 
@@ -260,7 +277,8 @@ class _MaintenanceWindowEditorSheetState
   var _nameTouched = false;
 
   MaintenanceWindowDraft get _initial =>
-      widget.initial ?? const MaintenanceWindowDraft();
+      widget.initial ??
+      MaintenanceWindowDraft(timezone: widget.newWindowTimezone);
 
   @override
   void initState() {

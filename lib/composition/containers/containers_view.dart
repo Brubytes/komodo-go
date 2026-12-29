@@ -588,6 +588,16 @@ class _ContainersViewState extends PollingRouteAwareState<ContainersView>
     }
 
     final actions = ref.read(containerActionsProvider.notifier);
+    if (action == ContainerAction.restart) {
+      final confirmed = await confirmDestructive(
+        context,
+        title: 'Restart ${item.container.name}?',
+        message: 'This restarts the container. It is briefly unavailable.',
+        confirmLabel: 'Restart',
+        destructive: false,
+      );
+      if (!confirmed || !context.mounted) return;
+    }
     if (action == ContainerAction.remove || action == ContainerAction.stop) {
       final remove = action == ContainerAction.remove;
       final confirmed = await confirmDestructive(

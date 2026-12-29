@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:komodo_go/composition/resources/resource_status_tile.dart';
+import 'package:komodo_go/core/router/auto_refresh_state.dart';
 import 'package:komodo_go/core/router/resource_routes.dart';
 import 'package:komodo_go/core/router/shell_state_provider.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
@@ -41,10 +42,29 @@ class ResourcesView extends ConsumerStatefulWidget {
   ConsumerState<ResourcesView> createState() => _ResourcesViewState();
 }
 
-class _ResourcesViewState extends ConsumerState<ResourcesView> {
+class _ResourcesViewState extends AutoRefreshState<ResourcesView> {
   final _search = TextEditingController();
   String _query = '';
   bool _searchVisible = false;
+
+  @override
+  int get shellTabIndex => 1;
+
+  @override
+  Future<void> autoRefresh() => _refresh();
+
+  Future<void> _refresh() => refreshProviders(ref, [
+    serversProvider.future,
+    swarmsProvider.future,
+    deploymentsProvider.future,
+    stacksProvider.future,
+    reposProvider.future,
+    syncsProvider.future,
+    buildsProvider.future,
+    proceduresProvider.future,
+    actionsProvider.future,
+    schedulesProvider.future,
+  ]);
 
   void _toggleSearch() {
     setState(() {
@@ -287,18 +307,7 @@ class _ResourcesViewState extends ConsumerState<ResourcesView> {
                   ),
                 Expanded(
                   child: RefreshIndicator(
-                    onRefresh: () => refreshProviders(ref, [
-                      serversProvider.future,
-                      swarmsProvider.future,
-                      deploymentsProvider.future,
-                      stacksProvider.future,
-                      reposProvider.future,
-                      syncsProvider.future,
-                      buildsProvider.future,
-                      proceduresProvider.future,
-                      actionsProvider.future,
-                      schedulesProvider.future,
-                    ]),
+                    onRefresh: _refresh,
                     child: ListView.builder(
                       keyboardDismissBehavior:
                           ScrollViewKeyboardDismissBehavior.onDrag,

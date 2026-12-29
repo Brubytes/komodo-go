@@ -4,6 +4,7 @@ import 'package:gap/gap.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:komodo_go/core/router/app_router.dart';
+import 'package:komodo_go/core/router/auto_refresh_state.dart';
 import 'package:komodo_go/core/router/resource_routes.dart';
 import 'package:komodo_go/core/theme/app_tokens.dart';
 import 'package:komodo_go/core/theme/status_colors.dart';
@@ -39,8 +40,14 @@ class SchedulesView extends ConsumerStatefulWidget {
   ConsumerState<SchedulesView> createState() => _SchedulesViewState();
 }
 
-class _SchedulesViewState extends ConsumerState<SchedulesView> {
+class _SchedulesViewState extends AutoRefreshState<SchedulesView> {
   _ScheduleFilter _filter = _ScheduleFilter.all;
+
+  @override
+  int get shellTabIndex => 1;
+
+  @override
+  Future<void> autoRefresh() => ref.read(schedulesProvider.notifier).refresh();
 
   @override
   Widget build(BuildContext context) {
@@ -55,7 +62,7 @@ class _SchedulesViewState extends ConsumerState<SchedulesView> {
         icon: AppIcons.schedules,
       ),
       body: RefreshIndicator(
-        onRefresh: () => ref.read(schedulesProvider.notifier).refresh(),
+        onRefresh: autoRefresh,
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: EdgeInsets.fromLTRB(

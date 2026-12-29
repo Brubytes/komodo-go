@@ -12,6 +12,7 @@ import 'package:komodo_go/core/utils/debug_log.dart';
 import 'package:komodo_go/features/containers/presentation/providers/containers_filters_provider.dart';
 import 'package:komodo_go/features/notifications/presentation/providers/alerts_provider.dart';
 import 'package:komodo_go/features/notifications/presentation/providers/notification_filters_provider.dart';
+import 'package:komodo_go/features/stacks/presentation/providers/stack_bulk_redeploy_provider.dart';
 import 'package:komodo_go/shared/resources/providers/resource_view_prefs_provider.dart';
 import 'package:komodo_go/shared/resources/providers/resources_target_provider.dart';
 
@@ -41,6 +42,17 @@ final sessionCoordinatorProvider = Provider<void>((ref) {
         lastConnectionId = id;
       },
       fireImmediately: true,
+    )
+    // A bulk redeploy and its results belong to the instance it started on.
+    ..listen(
+      activeConnectionProvider.select(
+        (active) => (active?.connectionId, active?.credentials.baseUrl),
+      ),
+      (_, _) {
+        if (ref.read(stackBulkRedeployProvider.exists)) {
+          ref.read(stackBulkRedeployProvider.notifier).reset();
+        }
+      },
     )
     ..listen<AppLifecycleState>(appLifecycleProvider, (_, lifecycle) {
       if (lifecycle != AppLifecycleState.resumed) {

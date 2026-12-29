@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
+import 'package:komodo_go/core/router/auto_refresh_state.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
 import 'package:komodo_go/core/ui/app_motion.dart';
 import 'package:komodo_go/core/widgets/async/action_busy_overlay.dart';
@@ -47,7 +48,7 @@ class ResourceListView<T> extends ConsumerStatefulWidget {
       _ResourceListViewState<T>();
 }
 
-class _ResourceListViewState<T> extends ConsumerState<ResourceListView<T>>
+class _ResourceListViewState<T> extends AutoRefreshState<ResourceListView<T>>
     with PullRefreshMixin<ResourceListView<T>> {
   late final TextEditingController _searchController;
   late final FocusNode _searchFocusNode;
@@ -69,6 +70,16 @@ class _ResourceListViewState<T> extends ConsumerState<ResourceListView<T>>
 
   @override
   Future<void> refreshData() => widget.config.refreshList(ref);
+
+  /// All resource lists live in the Resources tab.
+  @override
+  int get shellTabIndex => 1;
+
+  /// Like a pull, so the progress bar does not flash every minute.
+  @override
+  Future<void> autoRefresh() async {
+    if (!isPulling) await pullRefresh();
+  }
 
   @override
   void initState() {

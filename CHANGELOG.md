@@ -2,7 +2,17 @@
 
 What changed in each Komodo Go release, in a few lines. The full notes for each version, as shown in the App Store and on GitHub, are in [`release-notes/`](release-notes/).
 
-## 0.10.1 (Unreleased)
+## 1.0.0 (Unreleased)
+
+A new Dashboard and design that match the Komodo web UI, and home screen widgets for iOS and Android.
+
+- Restarts ask first, bulk redeploys stay with the connection they were started on, and lists refresh on their own.
+- Terminal sessions reconnect after the background, and editors ask before discarding changes.
+- Requires iOS 17 or later.
+
+[Full notes](release-notes/1.0.0.md)
+
+## 0.10.1 (2026-12-25)
 
 Hide the bulk stack redeploy sheet while stacks keep deploying in the background, fix the Alerts list flickering when scrolling up, and update dependencies. [Full notes](release-notes/0.10.1.md)
 

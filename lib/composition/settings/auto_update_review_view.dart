@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:gap/gap.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:komodo_go/core/error/failures.dart';
+import 'package:komodo_go/core/providers/dio_provider.dart';
 import 'package:komodo_go/core/review/app_review_policy.dart';
 import 'package:komodo_go/core/review/app_review_provider.dart';
 import 'package:komodo_go/core/theme/app_tokens.dart';
@@ -277,13 +278,18 @@ class _AutoUpdateReviewViewState extends ConsumerState<AutoUpdateReviewView> {
               if (service.updateAvailable) service.service,
           ];
           final count = services.length;
+          // Same rule as Core's own auto update: swarm stacks can only be
+          // deployed as a whole, others when they are set up that way.
+          final wholeStack =
+              item.info.swarmId.isNotEmpty || item.info.autoUpdateAllServices;
           return _UpdateCandidate(
             id: item.id,
             name: item.name,
             kind: _CandidateKind.stack,
-            summary: '$count service image${count == 1 ? '' : 's'} available',
-            // Swarm stacks can only be deployed as a whole.
-            services: item.info.swarmId.isEmpty ? services : const [],
+            summary:
+                '$count service image${count == 1 ? '' : 's'} available'
+                '${wholeStack ? ' · Redeploys the whole stack' : ''}',
+            services: wholeStack ? const [] : services,
           );
         }),
       ),
@@ -337,10 +343,18 @@ class _AutoUpdateReviewViewState extends ConsumerState<AutoUpdateReviewView> {
     final deployments = ref.read(deploymentRepositoryProvider);
     final stacks = ref.read(stackRepositoryProvider);
     if (deployments == null || stacks == null) return;
+    // Still readable after this screen is gone.
+    final container = ProviderScope.containerOf(context, listen: false);
+    final connectionId = container.read(activeConnectionProvider)?.connectionId;
     setState(() => _deploying = true);
     var succeeded = 0;
     for (final candidate in _candidates) {
       if (!_selected.contains(candidate.key)) continue;
+      // The candidates belong to the connection they were loaded from.
+      if (container.read(activeConnectionProvider)?.connectionId !=
+          connectionId) {
+        return;
+      }
       // DeployStackIfChanged only compares compose files, so it skips stacks
       // whose images changed. Deploy the outdated services like Core's own
       // auto update does.

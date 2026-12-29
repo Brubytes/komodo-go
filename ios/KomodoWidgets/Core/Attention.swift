@@ -72,10 +72,11 @@ enum Attention {
     ]
     for (type, label, list) in runs {
       for item in list where !item["template"].bool && item["info"]["state"].state == "failed" {
-        add(type, item, "\(label) failed", "Failed")
+        add(type, item, "\(label) failed", "Failed", false)
       }
     }
 
+    var withAlert: Set<Int> = []
     for alert in input.alerts {
       let level = alert["level"].state
       if alert["resolved"].bool || level == "ok" { continue }
@@ -87,6 +88,9 @@ enum Attention {
         let known = items.firstIndex(where: { path($0.route) == route })
       {
         if items[known].since == nil { items[known].since = since }
+        // The alert decides the severity, the highest one if there are several.
+        let isFirst = withAlert.insert(known).inserted
+        items[known].critical = level == "critical" || (!isFirst && items[known].critical)
         continue
       }
       let title = variant.isEmpty ? "Alert" : variant.humanizedVariant

@@ -263,6 +263,63 @@
             "name": "Nightly backup"
           }
         }
+      },
+      {
+        "_id": {
+          "$oid": "x7"
+        },
+        "ts": 1798479000000,
+        "resolved": false,
+        "level": "WARNING",
+        "target": {
+          "type": "Stack",
+          "id": "k1"
+        },
+        "data": {
+          "type": "StackStateChange",
+          "data": {
+            "id": "k1",
+            "name": "jelly fin+"
+          }
+        }
+      },
+      {
+        "_id": {
+          "$oid": "x8"
+        },
+        "ts": 1798478000000,
+        "resolved": false,
+        "level": "CRITICAL",
+        "target": {
+          "type": "Stack",
+          "id": "k1"
+        },
+        "data": {
+          "type": "StackUnhealthy",
+          "data": {
+            "id": "k1",
+            "name": "jelly fin+"
+          }
+        }
+      },
+      {
+        "_id": {
+          "$oid": "x9"
+        },
+        "ts": 1798470000000,
+        "resolved": false,
+        "level": "WARNING",
+        "target": {
+          "type": "Deployment",
+          "id": "d1"
+        },
+        "data": {
+          "type": "ContainerStateChange",
+          "data": {
+            "id": "d1",
+            "name": "web"
+          }
+        }
       }
     ],
     "updates": [
@@ -350,41 +407,9 @@
       "title": "jelly fin+",
       "reason": "Stack unhealthy",
       "critical": true,
-      "since": null,
+      "since": 1798479000000,
       "route": "/resources/stacks/k1?name=jelly%20fin%2B",
       "label": "Unhealthy"
-    },
-    {
-      "title": "web",
-      "reason": "Deployment dead",
-      "critical": true,
-      "since": null,
-      "route": "/resources/deployments/d1?name=web",
-      "label": "Dead"
-    },
-    {
-      "title": "image",
-      "reason": "Build failed",
-      "critical": true,
-      "since": null,
-      "route": "/resources/builds/b1?name=image",
-      "label": "Failed"
-    },
-    {
-      "title": "repo",
-      "reason": "Repo failed",
-      "critical": true,
-      "since": null,
-      "route": "/resources/repos/r1?name=repo",
-      "label": "Failed"
-    },
-    {
-      "title": "sync",
-      "reason": "Sync failed",
-      "critical": true,
-      "since": null,
-      "route": "/resources/syncs/y1?name=sync",
-      "label": "Failed"
     },
     {
       "title": "beta",
@@ -419,6 +444,30 @@
       "label": "Restarting"
     },
     {
+      "title": "image",
+      "reason": "Build failed",
+      "critical": false,
+      "since": null,
+      "route": "/resources/builds/b1?name=image",
+      "label": "Failed"
+    },
+    {
+      "title": "repo",
+      "reason": "Repo failed",
+      "critical": false,
+      "since": null,
+      "route": "/resources/repos/r1?name=repo",
+      "label": "Failed"
+    },
+    {
+      "title": "sync",
+      "reason": "Sync failed",
+      "critical": false,
+      "since": null,
+      "route": "/resources/syncs/y1?name=sync",
+      "label": "Failed"
+    },
+    {
       "title": "alpha",
       "reason": "Server Disk",
       "critical": false,
@@ -433,6 +482,14 @@
       "since": 1798472800000,
       "route": "/notifications/updates/u1",
       "label": "Deploy Stack failed"
+    },
+    {
+      "title": "web",
+      "reason": "Deployment dead",
+      "critical": false,
+      "since": 1798470000000,
+      "route": "/resources/deployments/d1?name=web",
+      "label": "Dead"
     }
   ]
 }

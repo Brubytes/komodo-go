@@ -470,6 +470,16 @@ class _ContainerDetailViewState
     final container = _container;
     final name = item.container.name.isEmpty ? container : item.container.name;
 
+    if (action == ContainerAction.restart) {
+      final confirmed = await confirmDestructive(
+        context,
+        title: 'Restart $name?',
+        message: 'This restarts the container. It is briefly unavailable.',
+        confirmLabel: 'Restart',
+        destructive: false,
+      );
+      if (!confirmed || !mounted) return;
+    }
     if (action == ContainerAction.stop) {
       final confirmed = await confirmDestructive(
         context,

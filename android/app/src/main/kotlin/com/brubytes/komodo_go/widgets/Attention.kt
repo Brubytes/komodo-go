@@ -90,11 +90,12 @@ object Attention {
       )) {
       for (item in list) {
         if (!item.isTemplate && item.resourceState == "failed") {
-          add(type, item, "$label failed", "Failed")
+          add(type, item, "$label failed", "Failed", false)
         }
       }
     }
 
+    val withAlert = mutableSetOf<Int>()
     for (alert in input.alerts) {
       val level = alert["level"].state
       if (alert["resolved"].bool || level == "ok") continue
@@ -105,7 +106,14 @@ object Attention {
       if (route != null && variant in stateAlerts) {
         val known = items.indexOfFirst { it.route?.substringBefore('?') == route }
         if (known >= 0) {
-          if (items[known].since == null) items[known] = items[known].copy(since = since)
+          val item = items[known]
+          // The alert decides the severity, the highest one if there are several.
+          val isFirst = withAlert.add(known)
+          items[known] =
+            item.copy(
+              since = item.since ?: since,
+              critical = level == "critical" || (!isFirst && item.critical),
+            )
           continue
         }
       }

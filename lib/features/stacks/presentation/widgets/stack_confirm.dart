@@ -51,6 +51,15 @@ Future<bool> confirmStackAction(
         confirmLabel: 'Deploy',
         destructive: false,
       );
+    case StackAction.restart:
+      return confirmDestructive(
+        context,
+        title: 'Restart $name?',
+        message:
+            'This restarts all containers of "$name". Its services are briefly unavailable.',
+        confirmLabel: 'Restart',
+        destructive: false,
+      );
     case StackAction.stop:
       return confirmDestructive(
         context,
@@ -82,7 +91,6 @@ Future<bool> confirmStackAction(
         StackAction.refreshCache ||
         StackAction.deployIfChanged ||
         StackAction.pullImages ||
-        StackAction.restart ||
         StackAction.pause ||
         StackAction.unpause ||
         StackAction.start:

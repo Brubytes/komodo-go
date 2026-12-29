@@ -29,6 +29,15 @@ Future<bool> confirmDeploymentAction(
         confirmLabel: 'Redeploy',
         destructive: false,
       );
+    case DeploymentAction.restart:
+      return confirmDestructive(
+        context,
+        title: 'Restart $name?',
+        message:
+            'This restarts the container of "$name". It is briefly unavailable.',
+        confirmLabel: 'Restart',
+        destructive: false,
+      );
     case DeploymentAction.stop:
       return confirmDestructive(
         context,
@@ -56,7 +65,6 @@ Future<bool> confirmDeploymentAction(
     case DeploymentAction.checkUpdates ||
         DeploymentAction.pullImages ||
         DeploymentAction.start ||
-        DeploymentAction.restart ||
         DeploymentAction.pause ||
         DeploymentAction.unpause:
       return true;

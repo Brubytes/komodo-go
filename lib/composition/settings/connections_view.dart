@@ -10,6 +10,7 @@ import 'package:komodo_go/core/theme/app_tokens.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
 import 'package:komodo_go/core/ui/app_motion.dart';
 import 'package:komodo_go/core/widgets/detail/detail_pills.dart';
+import 'package:komodo_go/core/widgets/dialogs/confirm_destructive_dialog.dart';
 import 'package:komodo_go/core/widgets/empty_error_state.dart';
 import 'package:komodo_go/core/widgets/empty_state_view.dart';
 import 'package:komodo_go/core/widgets/main_app_bar.dart';
@@ -19,6 +20,7 @@ import 'package:komodo_go/core/widgets/surfaces/row_group_list_view.dart';
 import 'package:komodo_go/features/auth/data/models/auth_state.dart';
 import 'package:komodo_go/features/auth/presentation/providers/auth_provider.dart';
 import 'package:komodo_go/features/auth/presentation/widgets/edit_connection_sheet.dart';
+import 'package:komodo_go/features/stacks/presentation/providers/stack_bulk_redeploy_provider.dart';
 import 'package:material_ui/material_ui.dart';
 
 class ConnectionsView extends ConsumerStatefulWidget {
@@ -90,9 +92,7 @@ class _ConnectionsViewState extends ConsumerState<ConnectionsView> {
                   authAsync.isLoading ||
                       authAsync.value?.connection?.id == connection.id
                   ? null
-                  : () => ref
-                        .read(authProvider.notifier)
-                        .selectConnection(connection.id),
+                  : () => _selectConnection(connection),
               menuBuilder: () => editDeleteMenu(
                 onEdit: () => EditConnectionSheet.show(
                   this.context,
@@ -116,6 +116,27 @@ class _ConnectionsViewState extends ConsumerState<ConnectionsView> {
         ),
       ),
     );
+  }
+
+  Future<void> _selectConnection(ConnectionProfile connection) async {
+    final run = ref.read(stackBulkRedeployProvider);
+    if (run != null && run.running) {
+      final waiting = run.count(StackRedeployStatus.pending);
+      final confirmed = await confirmDestructive(
+        context,
+        title: 'Stop the bulk redeploy?',
+        message:
+            'Stacks are still being redeployed on this connection. If you '
+            'switch to "${connection.name}", the current deploy finishes on '
+            'the server'
+            '${waiting == 0 ? '.' : ', but $waiting waiting '
+                      'stack${waiting == 1 ? ' is' : 's are'} not deployed.'}',
+        dismissLabel: 'Stay',
+        confirmLabel: 'Switch',
+      );
+      if (!confirmed || !mounted) return;
+    }
+    await ref.read(authProvider.notifier).selectConnection(connection.id);
   }
 
   Future<void> _deleteConnection(

@@ -752,6 +752,18 @@ class _StackDetailViewState extends PollingRouteAwareState<StackDetailView>
       return;
     }
 
+    if (action == StackServiceAction.restart) {
+      final confirmed = await confirmDestructive(
+        context,
+        title: 'Restart $serviceName?',
+        message:
+            'This restarts the "$serviceName" service container. It is '
+            'briefly unavailable.',
+        confirmLabel: 'Restart',
+        destructive: false,
+      );
+      if (!confirmed || !mounted) return;
+    }
     if (action == StackServiceAction.stop) {
       final confirmed = await confirmDestructive(
         context,

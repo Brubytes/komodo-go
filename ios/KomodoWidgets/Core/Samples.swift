@@ -16,7 +16,7 @@ enum Samples {
           critical: true, since: Date().addingTimeInterval(-14 * 60), route: "/resources/stacks"),
         AttentionItem(
           icon: "route", title: "Nightly backup", reason: "Procedure failed", label: "Failed",
-          critical: true, since: today(3, 12), route: "/resources/procedures"),
+          critical: false, since: today(3, 12), route: "/resources/procedures"),
         AttentionItem(
           icon: "server", title: "nas-01", reason: "Server Disk", label: "Disk 91% full",
           critical: false, since: today(1, 5), route: "/resources/servers"),
