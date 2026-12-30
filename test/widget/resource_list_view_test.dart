@@ -25,7 +25,7 @@ class _FakeItem {
 ResourceListConfig<_FakeItem> _config({
   required AsyncValue<List<_FakeItem>> Function(WidgetRef ref) watchList,
   void Function(WidgetRef ref)? invalidateList,
-  Future<void> Function(WidgetRef ref)? refreshList,
+  Future<void> Function(WidgetRef ref)? quietRefreshList,
 }) {
   return ResourceListConfig<_FakeItem>(
     kind: ResourceKind.builds,
@@ -39,7 +39,8 @@ ResourceListConfig<_FakeItem> _config({
     skeletonChipRight: 'Last run 1h',
     watchList: watchList,
     watchTagOptions: (ref) => const AsyncValue.data(<TagOption>[]),
-    refreshList: refreshList ?? (ref) async {},
+    refreshList: (ref) async {},
+    quietRefreshList: quietRefreshList ?? (ref) async {},
     invalidateList: invalidateList ?? (ref) {},
     watchActionsState: (ref) => const AsyncValue.data(null),
     isTemplate: (item) => item.template,
@@ -193,7 +194,7 @@ void main() {
       _app(
         _config(
           watchList: (ref) => const AsyncValue.data(items),
-          refreshList: (ref) async => refreshes++,
+          quietRefreshList: (ref) async => refreshes++,
         ),
       ),
     );

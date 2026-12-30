@@ -1,8 +1,8 @@
 import 'package:fpdart/fpdart.dart';
 import 'package:komodo_go/core/api/api_call.dart';
 import 'package:komodo_go/core/api/api_client.dart';
-import 'package:komodo_go/core/api/paginated_read.dart';
 import 'package:komodo_go/core/api/parse_list_lenient.dart';
+import 'package:komodo_go/core/api/resource_list_read.dart';
 import 'package:komodo_go/core/api/update_tracking.dart';
 import 'package:komodo_go/core/error/failures.dart';
 import 'package:komodo_go/core/providers/dio_provider.dart';
@@ -31,13 +31,12 @@ class SwarmRepository {
     ResourceListOptions options = const ResourceListOptions(),
   ]) async {
     return apiCall(() async {
-      final raw = await readAllPages(
+      final raw = await readFullList(
         _client,
         type: 'ListSwarms',
         params: options.params(
           specific: const <String, dynamic>{'servers': <String>[]},
         ),
-        pageSize: options.pageSize,
       );
       return parseListLenient(
         raw,

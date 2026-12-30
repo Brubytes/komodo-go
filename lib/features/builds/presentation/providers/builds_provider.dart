@@ -10,7 +10,7 @@ part 'builds_provider.g.dart';
 
 /// Provides the list of all builds.
 @riverpod
-class Builds extends _$Builds {
+class Builds extends _$Builds with QuietRefresh<List<BuildListItem>> {
   @override
   Future<List<BuildListItem>> build() async {
     ref.refreshOnActivity(ActivityScope.builds);
@@ -24,19 +24,9 @@ class Builds extends _$Builds {
     return unwrapOrThrow(result);
   }
 
-  /// Poll tick: updates the list only when something changed, without a
-  /// loading state.
-  Future<void> pollRefresh() async {
-    final repository = ref.read(buildRepositoryProvider);
-    if (repository == null || state.isLoading) return;
-    await refreshInPlace<List<BuildListItem>>(
-      current: state.value,
-      fetch: () async => unwrapOrThrow(await repository.listBuilds()),
-      apply: (value) => state = AsyncData(value),
-      equals: listEq,
-      isMounted: () => ref.mounted,
-    );
-  }
+  @override
+  Future<List<BuildListItem>>? fetch() =>
+      ref.read(buildRepositoryProvider)?.listBuilds().then(unwrapOrThrow);
 
   /// Refreshes the builds list.
   Future<void> refresh() async {
@@ -68,6 +58,8 @@ class BuildDetail extends _$BuildDetail {
   /// Poll tick: updates state only when the build changed, so watchers do
   /// not rebuild (or flash a loading state) on identical data.
   Future<void> pollRefresh() {
+    // Belongs to this build: a connection switch meanwhile drops the answer.
+    final ref = this.ref;
     final repository = ref.read(buildRepositoryProvider);
     if (repository == null || state.isLoading) return Future.value();
     return refreshInPlace<KomodoBuild?>(

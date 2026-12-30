@@ -44,6 +44,7 @@ final _reposListConfig = ResourceListConfig<RepoListItem>(
   watchList: (ref) => ref.watch(reposProvider),
   watchTagOptions: (ref) => ref.watch(resourceTagOptionsProvider),
   refreshList: (ref) => ref.read(reposProvider.notifier).refresh(),
+  quietRefreshList: (ref) => ref.read(reposProvider.notifier).quietRefresh(),
   invalidateList: (ref) => ref.invalidate(reposProvider),
   watchActionsState: (ref) => ref.watch(repoActionsProvider),
   isTemplate: (item) => item.template,

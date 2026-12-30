@@ -43,6 +43,7 @@ final _serversListConfig = ResourceListConfig<Server>(
   watchList: (ref) => ref.watch(serversProvider),
   watchTagOptions: (ref) => ref.watch(resourceTagOptionsProvider),
   refreshList: (ref) => refreshProviders(ref, [serversProvider.future]),
+  quietRefreshList: (ref) => ref.read(serversProvider.notifier).quietRefresh(),
   invalidateList: (ref) => ref.invalidate(serversProvider),
   // Server config edits show their own progress; the list stays interactive.
   watchActionsState: (ref) => const AsyncValue<void>.data(null),

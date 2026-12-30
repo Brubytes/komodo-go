@@ -10,7 +10,8 @@ part 'procedures_provider.g.dart';
 
 /// Provides the list of all procedures.
 @riverpod
-class Procedures extends _$Procedures {
+class Procedures extends _$Procedures
+    with QuietRefresh<List<ProcedureListItem>> {
   @override
   Future<List<ProcedureListItem>> build() async {
     ref.refreshOnActivity(ActivityScope.procedures);
@@ -24,19 +25,11 @@ class Procedures extends _$Procedures {
     return unwrapOrThrow(result);
   }
 
-  /// Poll tick: updates the list only when something changed, without a
-  /// loading state.
-  Future<void> pollRefresh() async {
-    final repository = ref.read(procedureRepositoryProvider);
-    if (repository == null || state.isLoading) return;
-    await refreshInPlace<List<ProcedureListItem>>(
-      current: state.value,
-      fetch: () async => unwrapOrThrow(await repository.listProcedures()),
-      apply: (value) => state = AsyncData(value),
-      equals: listEq,
-      isMounted: () => ref.mounted,
-    );
-  }
+  @override
+  Future<List<ProcedureListItem>>? fetch() => ref
+      .read(procedureRepositoryProvider)
+      ?.listProcedures()
+      .then(unwrapOrThrow);
 
   /// Refreshes the procedures list.
   Future<void> refresh() async {

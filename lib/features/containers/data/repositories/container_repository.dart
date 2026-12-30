@@ -22,34 +22,42 @@ class ContainerRepository {
   /// Lists all docker containers on the target server.
   Future<Either<Failure, List<ContainerListItem>>> listDockerContainers(
     String serverIdOrName,
-  ) async {
-    return apiCall(() async {
-      try {
-        final response = await _client.read(
-          RpcRequest(
-            type: _client.capabilities.listContainersRpc,
-            params: {'server': serverIdOrName},
-          ),
-        );
+  ) => _list(
+    _client.capabilities.listContainersRpc,
+    <String, dynamic>{'server': serverIdOrName},
+  );
 
-        final itemsJson = response as List<dynamic>? ?? [];
-        return parseListLenient(
-          itemsJson,
-          ContainerListItem.fromJson,
-          label: 'ContainerListItem',
-        );
-      } catch (e, stackTrace) {
-        if (e is ApiException) rethrow;
-        debugLog(
-          'Error parsing containers',
-          name: 'API',
-          error: e,
-          stackTrace: stackTrace,
-        );
-        rethrow;
-      }
-    });
-  }
+  /// Lists the containers of every server with one request. Null on Komodo
+  /// 2.2, which has to be asked per server.
+  Future<Either<Failure, List<ContainerListItem>>>? listAllContainers() =>
+      _client.capabilities.supportsListingAllContainers
+      ? _list('ListAllContainers', const <String, dynamic>{'limit': 0})
+      : null;
+
+  Future<Either<Failure, List<ContainerListItem>>> _list(
+    String type,
+    Map<String, dynamic> params,
+  ) => apiCall(() async {
+    try {
+      final response = await _client.read(
+        RpcRequest(type: type, params: params),
+      );
+      return parseListLenient(
+        response as List<dynamic>? ?? const [],
+        ContainerListItem.fromJson,
+        label: 'ContainerListItem',
+      );
+    } catch (e, stackTrace) {
+      if (e is ApiException) rethrow;
+      debugLog(
+        'Error parsing containers',
+        name: 'API',
+        error: e,
+        stackTrace: stackTrace,
+      );
+      rethrow;
+    }
+  });
 
   Future<Either<Failure, ContainerLog>> getContainerLog({
     required String serverIdOrName,

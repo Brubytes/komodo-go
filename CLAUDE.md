@@ -198,7 +198,8 @@ The app follows the Komodo web UI (names, icons, state colors, tab order) and on
 - Icon colors: state color for things with a state, brand color (`colorScheme.primary`) for places, tiles and settings rows without one, `scheme.error` for destructive rows.
 - Settings screens use the same rows: row actions in the "⋮" menu, adding with "+" in the app bar (no floating buttons).
 - Containers and services show image, CPU and memory with `ResourceUsageLine`.
-- List screens extend `AutoRefreshState`: a silent refresh every minute while visible. Never show a loading state for it.
+- List screens extend `AutoRefreshState`: a silent refresh every minute while visible. Never show a loading state for it. Their providers use `QuietRefresh`, which changes the state only when the data did.
+- One request per list, never one per row: read whole lists with `readFullList` (`limit: 0`), and take per-server numbers from `ListServers`. Only Komodo 2.2 needs requests per server.
 - Actions that interrupt a running workload (restart, stop, destroy) ask first through the shared confirm helpers (`stack_confirm.dart`, `deployment_confirm.dart`).
 
 ### Detail Pages (Reusable UI Kit)

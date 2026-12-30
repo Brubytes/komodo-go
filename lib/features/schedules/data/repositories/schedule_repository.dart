@@ -1,8 +1,8 @@
 import 'package:fpdart/fpdart.dart';
 import 'package:komodo_go/core/api/api_call.dart';
 import 'package:komodo_go/core/api/api_client.dart';
-import 'package:komodo_go/core/api/paginated_read.dart';
 import 'package:komodo_go/core/api/parse_list_lenient.dart';
+import 'package:komodo_go/core/api/resource_list_read.dart';
 import 'package:komodo_go/core/error/failures.dart';
 import 'package:komodo_go/core/providers/dio_provider.dart';
 import 'package:komodo_go/features/schedules/data/models/schedule.dart';
@@ -21,7 +21,7 @@ class ScheduleRepository {
     return apiCall(() async {
       // Core 2.3+ paginates ListSchedules (default limit 30), so read every
       // page; Core 2.2 returns the whole list in one request.
-      final items = await readAllPages(
+      final items = await readFullList(
         _client,
         type: 'ListSchedules',
         params: <String, dynamic>{if (tags.isNotEmpty) 'tags': tags},

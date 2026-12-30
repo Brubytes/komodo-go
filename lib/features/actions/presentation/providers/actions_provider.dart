@@ -10,7 +10,7 @@ part 'actions_provider.g.dart';
 
 /// Provides the list of all actions.
 @riverpod
-class Actions extends _$Actions {
+class Actions extends _$Actions with QuietRefresh<List<ActionListItem>> {
   @override
   Future<List<ActionListItem>> build() async {
     ref.refreshOnActivity(ActivityScope.actions);
@@ -24,19 +24,9 @@ class Actions extends _$Actions {
     return unwrapOrThrow(result);
   }
 
-  /// Poll tick: updates the list only when something changed, without a
-  /// loading state.
-  Future<void> pollRefresh() async {
-    final repository = ref.read(actionRepositoryProvider);
-    if (repository == null || state.isLoading) return;
-    await refreshInPlace<List<ActionListItem>>(
-      current: state.value,
-      fetch: () async => unwrapOrThrow(await repository.listActions()),
-      apply: (value) => state = AsyncData(value),
-      equals: listEq,
-      isMounted: () => ref.mounted,
-    );
-  }
+  @override
+  Future<List<ActionListItem>>? fetch() =>
+      ref.read(actionRepositoryProvider)?.listActions().then(unwrapOrThrow);
 
   /// Refreshes the actions list.
   Future<void> refresh() async {

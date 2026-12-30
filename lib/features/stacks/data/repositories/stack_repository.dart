@@ -1,8 +1,8 @@
 import 'package:fpdart/fpdart.dart';
 import 'package:komodo_go/core/api/api_call.dart';
 import 'package:komodo_go/core/api/api_client.dart';
-import 'package:komodo_go/core/api/paginated_read.dart';
 import 'package:komodo_go/core/api/parse_list_lenient.dart';
+import 'package:komodo_go/core/api/resource_list_read.dart';
 import 'package:komodo_go/core/api/update_tracking.dart';
 import 'package:komodo_go/core/error/failures.dart';
 import 'package:komodo_go/core/providers/dio_provider.dart';
@@ -25,7 +25,7 @@ class StackRepository {
   ]) async {
     return apiCall(
       () async {
-        final stacksJson = await readAllPages(
+        final stacksJson = await readFullList(
           _client,
           type: 'ListStacks',
           params: options.params(
@@ -36,7 +36,6 @@ class StackRepository {
               'update_available': false,
             },
           ),
-          pageSize: options.pageSize,
         );
         return parseListLenient(
           stacksJson,
@@ -54,7 +53,7 @@ class StackRepository {
   /// Lists stacks with at least one service image update available.
   Future<Either<Failure, List<StackListItem>>> listUpdateCandidates() async {
     return apiCall(() async {
-      final stacksJson = await readAllPages(
+      final stacksJson = await readFullList(
         _client,
         type: 'ListStacks',
         params: const ResourceListOptions().params(

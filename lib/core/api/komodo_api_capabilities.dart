@@ -67,6 +67,12 @@ final class KomodoApiCapabilities {
 
   bool get isLegacyV22 => generation == KomodoApiGeneration.v22;
   bool get supportsPaginatedResourceLists => !isLegacyV22;
+
+  /// `ListAllContainers` answers for all servers at once, unlimited on request.
+  bool get supportsListingAllContainers => !isLegacyV22;
+
+  /// `ListServers` includes the current usage of each server.
+  bool get listsServerUsage => !isLegacyV22;
   bool get supportsMultipleServerBuilders => !isLegacyV22;
   bool get supportsImageRegistryNaming => !isLegacyV22;
   bool get supportsDeploymentCustomName => !isLegacyV22;

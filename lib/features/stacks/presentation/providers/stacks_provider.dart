@@ -17,7 +17,7 @@ part 'stacks_provider.g.dart';
 
 /// Provides the list of all stacks.
 @riverpod
-class Stacks extends _$Stacks {
+class Stacks extends _$Stacks with QuietRefresh<List<StackListItem>> {
   @override
   Future<List<StackListItem>> build() async {
     ref.refreshOnActivity(ActivityScope.stacks);
@@ -37,6 +37,13 @@ class Stacks extends _$Stacks {
     _schedulePoll(stacks);
     return stacks;
   }
+
+  @override
+  Future<List<StackListItem>>? fetch() =>
+      ref.read(stackRepositoryProvider)?.listStacks().then(unwrapOrThrow);
+
+  @override
+  void onQuietRefresh(List<StackListItem> value) => _schedulePoll(value);
 
   Timer? _pollTimer;
   var _lifecycleWatched = false;
@@ -88,10 +95,10 @@ class Stacks extends _$Stacks {
   /// only if it changed (no loading flicker). Keeps polling while any stack
   /// is still transitioning. Detail/service providers of transitioning stacks
   /// are polled the same way (silent, in place).
+  @override
   Future<void> pollRefresh() async {
-    final repository = ref.read(stackRepositoryProvider);
     final previous = state.value;
-    if (repository == null || previous == null || state.isLoading) return;
+    if (previous == null || state.isLoading) return;
     if (!previous.any(_isTransitioning)) return;
     for (final stack in previous.where(_isTransitioning)) {
       // Only providers someone is watching; never build them just to poll.
@@ -106,13 +113,7 @@ class Stacks extends _$Stacks {
         );
       }
     }
-    await refreshInPlace<List<StackListItem>>(
-      current: previous,
-      fetch: () async => unwrapOrThrow(await repository.listStacks()),
-      apply: (value) => state = AsyncData(value),
-      equals: listEq,
-      isMounted: () => ref.mounted,
-    );
+    await super.pollRefresh();
     if (ref.mounted) _schedulePoll(state.value ?? previous);
   }
 
@@ -146,6 +147,8 @@ class StackDetail extends _$StackDetail {
   /// Poll tick: updates state only when the stack changed, so watchers do not
   /// rebuild (or flash a progress bar) on identical data.
   Future<void> pollRefresh() {
+    // Belongs to this build: a connection switch meanwhile drops the answer.
+    final ref = this.ref;
     final repository = ref.read(stackRepositoryProvider);
     if (repository == null || state.isLoading) return Future.value();
     return refreshInPlace<KomodoStack?>(
@@ -176,6 +179,8 @@ class StackServices extends _$StackServices {
 
   /// Poll tick: updates state only when the services changed.
   Future<void> pollRefresh() {
+    // Belongs to this build: a connection switch meanwhile drops the answer.
+    final ref = this.ref;
     final repository = ref.read(stackRepositoryProvider);
     if (repository == null || state.isLoading) return Future.value();
     return refreshInPlace<List<StackService>>(

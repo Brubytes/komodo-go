@@ -47,7 +47,8 @@ class _SchedulesViewState extends AutoRefreshState<SchedulesView> {
   int get shellTabIndex => 1;
 
   @override
-  Future<void> autoRefresh() => ref.read(schedulesProvider.notifier).refresh();
+  Future<void> autoRefresh() =>
+      ref.read(schedulesProvider.notifier).quietRefresh();
 
   @override
   Widget build(BuildContext context) {
@@ -62,7 +63,7 @@ class _SchedulesViewState extends AutoRefreshState<SchedulesView> {
         icon: AppIcons.schedules,
       ),
       body: RefreshIndicator(
-        onRefresh: autoRefresh,
+        onRefresh: ref.read(schedulesProvider.notifier).refresh,
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: EdgeInsets.fromLTRB(

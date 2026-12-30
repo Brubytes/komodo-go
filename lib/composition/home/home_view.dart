@@ -8,6 +8,7 @@ import 'package:komodo_go/composition/home/widgets/home_dashboard_layout.dart';
 import 'package:komodo_go/composition/home/widgets/home_sections.dart';
 import 'package:komodo_go/composition/home/widgets/home_server_stats.dart';
 import 'package:komodo_go/composition/resources/resource_status_tile.dart';
+import 'package:komodo_go/core/providers/dio_provider.dart';
 import 'package:komodo_go/core/router/app_router.dart';
 import 'package:komodo_go/core/router/auto_refresh_state.dart';
 import 'package:komodo_go/core/router/shell_state_provider.dart';
@@ -54,7 +55,7 @@ class _HomeViewState extends AutoRefreshState<HomeView> {
 
   @override
   Future<void> autoRefresh() async {
-    if (!_hideProgress.value) await _refreshWithoutBar(automatic: true);
+    if (!_hideProgress.value) await _withoutBar(_refreshQuietly);
   }
 
   @override
@@ -63,34 +64,48 @@ class _HomeViewState extends AutoRefreshState<HomeView> {
     super.dispose();
   }
 
-  /// An [automatic] refresh keeps the pages loaded in Notifications.
-  Future<void> _refreshAll({bool automatic = false}) {
-    final servers = ref.read(serversProvider).value ?? const <Server>[];
-    final resources = refreshProviders(ref, [
-      serversProvider.future,
-      for (final server in servers) serverStatsProvider(server.id).future,
-      deploymentsProvider.future,
-      stacksProvider.future,
-      reposProvider.future,
-      syncsProvider.future,
-      buildsProvider.future,
-      proceduresProvider.future,
-      actionsProvider.future,
-      if (!automatic) ...[alertsProvider.future, updatesProvider.future],
-    ]);
-    return Future.wait([
-      resources,
-      if (automatic) ...[
-        ref.read(alertsProvider.notifier).pollRefresh(),
-        ref.read(updatesProvider.notifier).pollRefresh(),
-      ],
-    ]);
-  }
+  /// Core 2.2 does not list the usage of its servers.
+  List<Server> _serversWithOwnStats() =>
+      ref.read(komodoApiCapabilitiesProvider).listsServerUsage
+      ? const []
+      : ref.read(serversProvider).value ?? const [];
 
-  Future<void> _refreshWithoutBar({bool automatic = false}) async {
+  Future<void> _refreshAll() => refreshProviders(ref, [
+    serversProvider.future,
+    for (final server in _serversWithOwnStats())
+      serverStatsProvider(server.id).future,
+    deploymentsProvider.future,
+    stacksProvider.future,
+    reposProvider.future,
+    syncsProvider.future,
+    buildsProvider.future,
+    proceduresProvider.future,
+    actionsProvider.future,
+    alertsProvider.future,
+    updatesProvider.future,
+  ]);
+
+  /// Every minute: sections whose data did not change are not rebuilt, and
+  /// Notifications keeps the pages it loaded.
+  Future<void> _refreshQuietly() => Future.wait([
+    ref.read(serversProvider.notifier).quietRefresh(),
+    for (final server in _serversWithOwnStats())
+      ref.read(serverStatsProvider(server.id).notifier).pollRefresh(),
+    ref.read(deploymentsProvider.notifier).quietRefresh(),
+    ref.read(stacksProvider.notifier).quietRefresh(),
+    ref.read(reposProvider.notifier).quietRefresh(),
+    ref.read(syncsProvider.notifier).quietRefresh(),
+    ref.read(buildsProvider.notifier).quietRefresh(),
+    ref.read(proceduresProvider.notifier).quietRefresh(),
+    ref.read(actionsProvider.notifier).quietRefresh(),
+    ref.read(alertsProvider.notifier).pollRefresh(),
+    ref.read(updatesProvider.notifier).pollRefresh(),
+  ]);
+
+  Future<void> _withoutBar(Future<void> Function() refresh) async {
     _hideProgress.value = true;
     try {
-      await _refreshAll(automatic: automatic);
+      await refresh();
     } finally {
       if (mounted) _hideProgress.value = false;
     }
@@ -157,7 +172,7 @@ class _HomeViewState extends AutoRefreshState<HomeView> {
             ),
             Expanded(
               child: RefreshIndicator(
-                onRefresh: _refreshWithoutBar,
+                onRefresh: () => _withoutBar(_refreshAll),
                 child: HomeDashboardLayout(
                   attention: staggeredSection(
                     const Column(

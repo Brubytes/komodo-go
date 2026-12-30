@@ -79,8 +79,6 @@ class ContainersResult {
 /// Provides all docker containers across all servers.
 @riverpod
 class Containers extends _$Containers {
-  static const int _maxConcurrentFetches = 4;
-
   @override
   Future<ContainersResult> build() async {
     ref.refreshOnActivity(ActivityScope.containers);
@@ -97,65 +95,71 @@ class Containers extends _$Containers {
       // No previous value (cold start, connection switch): build() is already
       // awaiting this very load, so invalidating would fetch twice.
       if (before == null || after == null || next.isLoading) return;
-      if (!listEquals(before, after)) ref.invalidateSelf();
+      if (!_sameServers(before, after)) ref.invalidateSelf();
     });
-    final servers = await ref.read(serversProvider.future);
-    return _load(repository, servers);
+    return _load(repository, ref.read(serversProvider.future));
   }
+
+  /// The list also carries the usage of each server, which changes all the
+  /// time and says nothing about its containers.
+  static bool _sameServers(List<Server> a, List<Server> b) => listEquals(
+    [for (final s in a) (s.id, s.name, s.state)],
+    [for (final s in b) (s.id, s.name, s.state)],
+  );
 
   Future<ContainersResult> _load(
     ContainerRepository repository,
-    List<Server> servers, {
+    Future<List<Server>> pendingServers, {
     ContainersResult? previous,
   }) async {
+    // Both at once: the containers of all servers are a single request.
+    final request = repository.listAllContainers();
+    final servers = await pendingServers;
     if (servers.isEmpty) {
       return const ContainersResult(items: [], errors: []);
     }
+    final fetched = request == null
+        ? await _fetchPerServer(
+            repository,
+            // A poll skips servers known to be down: their request would only
+            // time out.
+            previous == null
+                ? servers
+                : servers.where((s) => s.state == ServerState.ok).toList(),
+          )
+        : _allServers(await request, servers);
 
-    // When polling, skip servers that are known to be down: their request
-    // would only time out. Their previous rows are carried over unchanged.
-    final reachable = previous == null
-        ? servers
-        : servers.where((s) => s.state == ServerState.ok).toList();
-    final skipped = previous == null
-        ? const <Server>[]
-        : servers.where((s) => s.state != ServerState.ok).toList();
+    // Core forgets the containers of a server it lost. A poll keeps showing
+    // the last known ones, like those of a server whose request failed.
+    final answered = {for (final item in fetched.items) item.serverId};
+    final failed = {for (final error in fetched.errors) error.serverId};
+    final keep = {
+      for (final server in servers)
+        if (!answered.contains(server.id) &&
+            (failed.contains(server.id) || server.state != ServerState.ok))
+          server.id,
+    };
+    final items = [
+      ...fetched.items,
+      if (previous != null)
+        for (final item in previous.items)
+          if (keep.contains(item.serverId)) item,
+    ];
 
-    final results = await _fetchWithLimit(
-      repository,
-      reachable,
-      _maxConcurrentFetches,
+    final sorted = [
+      for (final item in items) (item.container.name.toLowerCase(), item),
+    ]..sort((a, b) => a.$1.compareTo(b.$1));
+    return ContainersResult(
+      items: [for (final (_, item) in sorted) item],
+      errors: fetched.errors,
     );
-
-    final items = <ContainerOverviewItem>[];
-    final errors = <ContainerFetchError>[];
-
-    for (final result in results) {
-      items.addAll(result.items);
-      errors.addAll(result.errors);
-    }
-    if (previous != null) {
-      final skippedIds = {for (final s in skipped) s.id};
-      items.addAll(
-        previous.items.where((i) => skippedIds.contains(i.serverId)),
-      );
-      errors.addAll(
-        previous.errors.where((e) => skippedIds.contains(e.serverId)),
-      );
-    }
-
-    items.sort(
-      (a, b) => a.container.name.toLowerCase().compareTo(
-        b.container.name.toLowerCase(),
-      ),
-    );
-
-    return ContainersResult(items: items, errors: errors);
   }
 
   /// Poll tick: refetch reachable servers and update state only if the
   /// result differs, so watchers do not rebuild on identical data.
   Future<void> pollRefresh() {
+    // Belongs to this build: a connection switch meanwhile drops the answer.
+    final ref = this.ref;
     final previous = state.value;
     final repository = ref.read(containerRepositoryProvider);
     if (previous == null || repository == null || state.isLoading) {
@@ -163,9 +167,9 @@ class Containers extends _$Containers {
     }
     return refreshInPlace<ContainersResult>(
       current: previous,
-      fetch: () async => _load(
+      fetch: () => _load(
         repository,
-        await ref.read(serversProvider.future),
+        ref.read(serversProvider.future),
         previous: previous,
       ),
       apply: (value) => state = AsyncData(value),
@@ -173,32 +177,57 @@ class Containers extends _$Containers {
     );
   }
 
-  Future<List<ContainersResult>> _fetchWithLimit(
+  static ContainersResult _allServers(
+    Either<Failure, List<ContainerListItem>> result,
+    List<Server> servers,
+  ) => result.fold(
+    (failure) => ContainersResult(
+      items: const [],
+      errors: [
+        for (final server in servers)
+          ContainerFetchError(
+            serverId: server.id,
+            serverName: server.name,
+            message: failure.displayMessage,
+          ),
+      ],
+    ),
+    (containers) {
+      final names = {for (final server in servers) server.id: server.name};
+      return ContainersResult(
+        items: [
+          for (final container in containers)
+            if (container.serverId case final id?)
+              ContainerOverviewItem(
+                serverId: id,
+                serverName: names[id] ?? container.serverName ?? id,
+                container: container,
+              ),
+        ],
+        errors: const [],
+      );
+    },
+  );
+
+  /// Komodo 2.2: one request per server, four at a time.
+  Future<ContainersResult> _fetchPerServer(
     ContainerRepository repository,
     List<Server> servers,
-    int concurrency,
   ) async {
-    if (servers.isEmpty) return const <ContainersResult>[];
-    final limit = concurrency.clamp(1, servers.length);
     final results = List<ContainersResult?>.filled(servers.length, null);
-    var index = 0;
-
-    Future<void> runNext() async {
-      final nextIndex = index++;
-      if (nextIndex >= servers.length) return;
-      results[nextIndex] = await _fetchForServer(
-        repository,
-        servers[nextIndex],
-      );
-      if (index < servers.length) {
-        await runNext();
+    var next = 0;
+    Future<void> work() async {
+      while (next < servers.length) {
+        final index = next++;
+        results[index] = await _fetchForServer(repository, servers[index]);
       }
     }
 
-    final workers = <Future<void>>[for (var i = 0; i < limit; i++) runNext()];
-
-    await Future.wait(workers);
-    return results.whereType<ContainersResult>().toList();
+    await Future.wait([for (var i = 0; i < 4; i++) work()]);
+    return ContainersResult(
+      items: [for (final result in results) ...result!.items],
+      errors: [for (final result in results) ...result!.errors],
+    );
   }
 
   Future<ContainersResult> _fetchForServer(

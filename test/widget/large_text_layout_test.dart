@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:komodo_go/composition/home/widgets/home_server_stats.dart';
+import 'package:komodo_go/core/api/komodo_api_capabilities.dart';
+import 'package:komodo_go/core/providers/dio_provider.dart';
 import 'package:komodo_go/core/theme/app_theme.dart';
 import 'package:komodo_go/core/ui/app_icons.dart';
 import 'package:komodo_go/core/widgets/detail/detail_widgets.dart';
@@ -18,12 +20,34 @@ class _FakeServers extends Servers {
     Server(
       id: 's1',
       name: 'production-eu-1',
+      info: ServerInfo(
+        state: ServerState.ok,
+        usage: ServerUsage(
+          cpuPercent: 100,
+          memUsedGb: 27.2,
+          memTotalGb: 32,
+          diskUsedGb: 1104,
+          diskTotalGb: 1200,
+        ),
+        thresholds: ServerThresholds(diskWarning: 95, diskCritical: 98),
+      ),
+    ),
+  ];
+}
+
+/// Komodo 2.2 lists neither usage nor thresholds.
+class _LegacyServers extends Servers {
+  @override
+  Future<List<Server>> build() async => const [
+    Server(
+      id: 's1',
+      name: 'production-eu-1',
       info: ServerInfo(state: ServerState.ok),
     ),
   ];
 }
 
-class _FakeStats extends ServerStats {
+class _LegacyStats extends ServerStats {
   @override
   Future<SystemStats?> build(String serverId) async => _stats;
 }
@@ -49,7 +73,12 @@ final _stats = SystemStats(
 void main() {
   setUpAll(loadRoboto);
 
-  Future<void> pump(WidgetTester tester, double scale, Widget child) async {
+  Future<void> pump(
+    WidgetTester tester,
+    double scale,
+    Widget child, {
+    bool legacy = false,
+  }) async {
     tester.view.physicalSize = const Size(320, 1600);
     tester.view.devicePixelRatio = 1;
     tester.platformDispatcher.textScaleFactorTestValue = scale;
@@ -59,15 +88,16 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
-          serversProvider.overrideWith(_FakeServers.new),
-          serverStatsProvider('s1').overrideWith(_FakeStats.new),
-          serverDetailProvider('s1').overrideWith(
-            (_) async => const Server(
-              id: 's1',
-              name: 'production-eu-1',
-              config: ServerConfig(diskWarning: 95, diskCritical: 98),
-            ),
+          serversProvider.overrideWith(
+            legacy ? _LegacyServers.new : _FakeServers.new,
           ),
+          if (legacy) ...[
+            komodoApiCapabilitiesProvider.overrideWithValue(
+              KomodoApiCapabilities.v22,
+            ),
+            serverStatsProvider.overrideWith2((_) => _LegacyStats()),
+            serverDetailProvider('s1').overrideWith((ref) async => null),
+          ],
         ],
         child: MaterialApp(
           theme: theme.copyWith(
@@ -224,5 +254,14 @@ void main() {
     // 92% is past the default of 90, but this server warns at 95.
     final text = tester.widget<Text>(find.text('92%'));
     expect(text.style?.color, AppTheme.lightTheme.colorScheme.onSurface);
+  });
+
+  testWidgets('dashboard asks each server for its usage on Komodo 2.2', (
+    tester,
+  ) async {
+    await pump(tester, 1, page(const HomeServerStats()), legacy: true);
+    expect(find.text('100%'), findsOneWidget);
+    expect(find.text('85%'), findsOneWidget);
+    expect(find.text('92%'), findsOneWidget);
   });
 }

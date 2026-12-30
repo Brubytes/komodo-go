@@ -1,8 +1,8 @@
 import 'package:fpdart/fpdart.dart';
 import 'package:komodo_go/core/api/api_call.dart';
 import 'package:komodo_go/core/api/api_client.dart';
-import 'package:komodo_go/core/api/paginated_read.dart';
 import 'package:komodo_go/core/api/parse_list_lenient.dart';
+import 'package:komodo_go/core/api/resource_list_read.dart';
 import 'package:komodo_go/core/error/failures.dart';
 import 'package:komodo_go/core/providers/dio_provider.dart';
 import 'package:komodo_go/core/utils/debug_log.dart';
@@ -24,7 +24,7 @@ class DeploymentRepository {
   ]) async {
     return apiCall(
       () async {
-        final deploymentsJson = await readAllPages(
+        final deploymentsJson = await readFullList(
           _client,
           type: 'ListDeployments',
           params: options.params(
@@ -34,7 +34,6 @@ class DeploymentRepository {
               'update_available': false,
             },
           ),
-          pageSize: options.pageSize,
         );
         return parseListLenient(
           deploymentsJson,
@@ -52,7 +51,7 @@ class DeploymentRepository {
   /// Lists deployments whose last image check found a newer image.
   Future<Either<Failure, List<Deployment>>> listUpdateCandidates() async {
     return apiCall(() async {
-      final deploymentsJson = await readAllPages(
+      final deploymentsJson = await readFullList(
         _client,
         type: 'ListDeployments',
         params: const ResourceListOptions().params(

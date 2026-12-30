@@ -32,7 +32,8 @@ class _SwarmsListViewState extends AutoRefreshState<SwarmsListView> {
   int get shellTabIndex => 1;
 
   @override
-  Future<void> autoRefresh() => ref.read(swarmsProvider.notifier).refresh();
+  Future<void> autoRefresh() =>
+      ref.read(swarmsProvider.notifier).quietRefresh();
 
   @override
   Widget build(BuildContext context) {
@@ -45,7 +46,7 @@ class _SwarmsListViewState extends AutoRefreshState<SwarmsListView> {
         icon: AppIcons.swarms,
       ),
       body: RefreshIndicator(
-        onRefresh: autoRefresh,
+        onRefresh: ref.read(swarmsProvider.notifier).refresh,
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
           padding: EdgeInsets.fromLTRB(

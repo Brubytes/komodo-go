@@ -1,8 +1,8 @@
 import 'package:fpdart/fpdart.dart';
 import 'package:komodo_go/core/api/api_call.dart';
 import 'package:komodo_go/core/api/api_client.dart';
-import 'package:komodo_go/core/api/paginated_read.dart';
 import 'package:komodo_go/core/api/parse_list_lenient.dart';
+import 'package:komodo_go/core/api/resource_list_read.dart';
 import 'package:komodo_go/core/error/failures.dart';
 import 'package:komodo_go/core/providers/dio_provider.dart';
 import 'package:komodo_go/core/utils/debug_log.dart';
@@ -23,13 +23,12 @@ class RepoRepository {
   ]) async {
     return apiCall(
       () async {
-        final reposJson = await readAllPages(
+        final reposJson = await readFullList(
           _client,
           type: 'ListRepos',
           params: options.params(
             specific: <String, dynamic>{'repos': <String>[]},
           ),
-          pageSize: options.pageSize,
         );
         return parseListLenient(
           reposJson,

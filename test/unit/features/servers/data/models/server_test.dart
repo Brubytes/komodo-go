@@ -31,6 +31,29 @@ void main() {
       expect(server.info?.version, '');
     });
 
+    test('reads usage and thresholds from the list', () {
+      final info = ServerInfo.fromJson({
+        'state': 'Ok',
+        'stats': {
+          'cpu_perc': 12,
+          'mem_used_gb': 4,
+          'mem_total_gb': 16,
+          'disk_used_gb': 0,
+          'disk_total_gb': 0,
+        },
+        'alerting_thresholds': {'cpu_warning': 80, 'cpu_critical': 95},
+      });
+
+      expect(info.usage?.cpuPercent, 12);
+      expect(info.usage?.memPercent, 25);
+      expect(info.usage?.diskPercent, 0);
+      expect(info.thresholds?.cpuCritical, 95);
+      expect(info.thresholds?.memWarning, isNull);
+
+      // Unreachable, or Komodo 2.2.
+      expect(ServerInfo.fromJson({'stats': null}).usage, isNull);
+    });
+
     test('parses server state variants', () {
       expect(
         ServerInfo.fromJson({'state': 'Disabled'}).state,

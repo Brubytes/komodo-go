@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:komodo_go/core/connections/connection_profile.dart';
 import 'package:komodo_go/core/connections/connections_store.dart';
 import 'package:komodo_go/core/demo/demo_backend.dart';
@@ -6,6 +8,7 @@ import 'package:komodo_go/core/demo/demo_preferences.dart';
 import 'package:komodo_go/core/onboarding/onboarding_storage.dart';
 import 'package:komodo_go/core/providers/storage_provider.dart';
 import 'package:komodo_go/core/storage/secure_storage_service.dart';
+import 'package:komodo_go/core/utils/debug_log.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class DemoBootstrapImpl {
@@ -61,7 +64,19 @@ class DemoBootstrapImpl {
         lastUsedAt: DateTime.now(),
       );
       await store.updateConnection(profile);
-      await store.saveCredentials(profile.id, credentials);
+      final saved = store.saveCredentials(profile.id, credentials);
+      // The first keychain access takes a while. Only the demo itself has to
+      // wait for it; anything that reads these credentials later queues
+      // behind the write.
+      if (await store.getActiveConnectionId() == profile.id) {
+        await saved;
+      } else {
+        unawaited(
+          saved.onError((e, _) {
+            debugLog('Could not save the credentials', name: 'Demo', error: e);
+          }),
+        );
+      }
     }
 
     if (demoAutoConnect && hasCompletedOnboarding && !store.isLoggedOut) {

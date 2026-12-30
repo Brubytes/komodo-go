@@ -72,6 +72,7 @@ class ResourceListConfig<T> {
     required this.watchList,
     required this.watchTagOptions,
     required this.refreshList,
+    required this.quietRefreshList,
     required this.invalidateList,
     required this.watchActionsState,
     required this.isTemplate,
@@ -133,6 +134,9 @@ class ResourceListConfig<T> {
 
   /// Pull-to-refresh target.
   final Future<void> Function(WidgetRef ref) refreshList;
+
+  /// Refresh every minute: silent, and without a rebuild for unchanged data.
+  final Future<void> Function(WidgetRef ref) quietRefreshList;
 
   /// Error-state retry target.
   final void Function(WidgetRef ref) invalidateList;

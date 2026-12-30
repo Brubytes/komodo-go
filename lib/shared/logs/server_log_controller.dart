@@ -45,6 +45,9 @@ class ServerLogController extends ChangeNotifier {
 
   final _savedFilters = <SavedLogFilter>[];
   ServerLogSnapshot? _log;
+
+  /// The answer [_log] was made from.
+  ServerLogSnapshot? _loaded;
   Object? _error;
   DateTime? _updatedAt;
   Timer? _timer;
@@ -138,7 +141,16 @@ class ServerLogController extends ChangeNotifier {
       if (_disposed) return;
       // A newer query may have started while this one was in flight.
       if (version != _queryVersion) return;
-      _log = value.capped(tail: request.tail);
+      // Quiet services answer with the same output; keep what is parsed.
+      final loaded = _loaded;
+      if (_log == null ||
+          loaded == null ||
+          version != _logVersion ||
+          value.stdout != loaded.stdout ||
+          value.stderr != loaded.stderr) {
+        _log = value.capped(tail: request.tail);
+      }
+      _loaded = value;
       _logVersion = version;
       _error = null;
       _updatedAt = DateTime.now();

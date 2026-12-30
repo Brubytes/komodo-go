@@ -62,6 +62,15 @@ final List<Map<String, dynamic>> _servers = [
   ),
 ];
 
+const _alertingThresholds = <String, dynamic>{
+  'cpu_warning': 70,
+  'cpu_critical': 90,
+  'mem_warning': 75,
+  'mem_critical': 90,
+  'disk_warning': 80,
+  'disk_critical': 92,
+};
+
 Map<String, dynamic> _serverItem({
   required String id,
   required String name,
@@ -89,9 +98,20 @@ Map<String, dynamic> _serverItem({
       'send_version_mismatch_alerts': true,
       'terminals_disabled': false,
       'container_terminals_disabled': false,
+      'stats': state == 'Ok' ? _minimalStats(_serverProfiles[id]!) : null,
+      'alerting_thresholds': _alertingThresholds,
     },
   };
 }
+
+Map<String, dynamic> _minimalStats(_DemoServerProfile profile) =>
+    <String, dynamic>{
+      'cpu_perc': profile.cpu,
+      'mem_used_gb': profile.memUsedGb,
+      'mem_total_gb': profile.memTotalGb,
+      'disk_used_gb': profile.disks.fold<double>(0, (sum, d) => sum + d.$2),
+      'disk_total_gb': profile.disks.fold<double>(0, (sum, d) => sum + d.$3),
+    };
 
 Map<String, dynamic> _serverDetail({required String? id}) {
   final match = id == null ? null : _serverById(id) ?? _serverByName(id);
@@ -114,12 +134,7 @@ Map<String, dynamic> _serverDetail({required String? id}) {
       'send_mem_alerts': true,
       'send_disk_alerts': true,
       'send_version_mismatch_alerts': true,
-      'cpu_warning': 70,
-      'cpu_critical': 90,
-      'mem_warning': 75,
-      'mem_critical': 90,
-      'disk_warning': 80,
-      'disk_critical': 92,
+      ..._alertingThresholds,
       'maintenance_windows': <Object>[],
     },
   };

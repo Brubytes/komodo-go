@@ -79,14 +79,26 @@ class AuthRepository {
 
   final ValidationDioFactory _validationDioFactory;
 
-  /// Validates credentials by making a test API call.
+  /// Validates saved credentials by making a test API call. They worked
+  /// before, so both checks run at once and the app starts sooner.
   Future<Either<Failure, KomodoCoreVersion>> validateCredentials(
     ApiCredentials credentials,
-  ) async {
+  ) => _validate(credentials, saved: true);
+
+  /// New credentials are checked one step after the other: Core limits failed
+  /// logins, and a typo should count only once.
+  Future<Either<Failure, KomodoCoreVersion>> _validate(
+    ApiCredentials credentials, {
+    required bool saved,
+  }) async {
     return apiCall(
       () async {
         final dio = _validationDioFactory(credentials.baseUrl, credentials);
         final client = KomodoApiClient(dio);
+
+        final executeProbe = saved ? _probeExecutePath(dio) : null;
+        // Its result only matters if the first check passes.
+        executeProbe?.ignore();
 
         // Try to get the API version to validate credentials
         final versionResponse = await client.read(
@@ -94,7 +106,7 @@ class AuthRepository {
         );
         final version = _validateVersionProbeResponse(versionResponse);
 
-        await _probeExecutePath(dio);
+        await (executeProbe ?? _probeExecutePath(dio));
 
         return version;
       },
@@ -238,7 +250,7 @@ class AuthRepository {
     );
 
     // Validate credentials
-    final validationResult = await validateCredentials(credentials);
+    final validationResult = await _validate(credentials, saved: false);
 
     return validationResult.fold(Left.new, (_) => Right(credentials));
   }

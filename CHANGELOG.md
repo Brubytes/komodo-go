@@ -7,6 +7,7 @@ What changed in each Komodo Go release, in a few lines. The full notes for each 
 A new Dashboard and design that match the Komodo web UI, and home screen widgets for iOS and Android.
 
 - Restarts ask first, bulk redeploys stay with the connection they were started on, and lists refresh on their own.
+- Faster and lighter: far fewer requests, so the Dashboard and Containers open sooner, and refreshes redraw nothing when nothing changed.
 - Terminal sessions reconnect after the background, and editors ask before discarding changes.
 - Requires iOS 17 or later.
 

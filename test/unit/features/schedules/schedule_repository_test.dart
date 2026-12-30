@@ -66,30 +66,7 @@ void main() {
           verify(() => client.read(captureAny())).captured.single
               as RpcRequest<dynamic>;
       expect(req.type, 'ListSchedules');
-      expect((req.params as Map<String, dynamic>)['page'], 0);
-    });
-
-    test('listSchedules reads every page on Core 2.3+', () async {
-      Map<String, dynamic> item(int i) => {
-        'target': {'type': 'Procedure', 'id': 'proc-$i'},
-        'name': 'Schedule $i',
-        'schedule_format': 'Cron',
-        'schedule': '0 0 * * *',
-        'enabled': true,
-      };
-      when(() => client.read(any())).thenAnswer((invocation) async {
-        final request =
-            invocation.positionalArguments.single as RpcRequest<dynamic>;
-        final page = (request.params as Map<String, dynamic>)['page'] as int;
-        if (page == 0) return List<dynamic>.generate(50, item);
-        return [item(50)];
-      });
-
-      final result = await repository.listSchedules();
-      final items = result.fold((f) => fail('Got $f'), (v) => v);
-
-      expect(items, hasLength(51));
-      verify(() => client.read(any())).called(2);
+      expect((req.params as Map<String, dynamic>)['limit'], 0);
     });
 
     test('listSchedules sends one unpaginated request on Core 2.2', () async {

@@ -7,6 +7,7 @@ import 'package:komodo_go/features/containers/data/models/container.dart';
 import 'package:komodo_go/features/containers/data/repositories/container_repository.dart';
 import 'package:komodo_go/features/servers/data/models/server.dart';
 import 'package:komodo_go/features/servers/data/repositories/server_repository.dart';
+import 'package:komodo_go/features/servers/presentation/providers/servers_provider.dart';
 import 'package:mocktail/mocktail.dart';
 
 import '../../../../../support/provider_test_templates.dart';
@@ -138,6 +139,112 @@ void main() {
 
       expect(result.items, isEmpty);
       expect(result.errors, isEmpty);
+    });
+  });
+
+  group('Containers of all servers in one request', () {
+    late _MockServerRepository serverRepository;
+    late _MockContainerRepository containerRepository;
+    late ProviderContainer container;
+
+    Server server(String id, {String state = 'Ok', double cpu = 1}) =>
+        Server.fromJson(<String, dynamic>{
+          'id': id,
+          'name': 'Server $id',
+          'info': <String, dynamic>{
+            'state': state,
+            'stats': <String, dynamic>{'cpu_perc': cpu},
+          },
+        });
+    ContainerListItem item(String name, String serverId) =>
+        ContainerListItem.fromJson(<String, dynamic>{
+          'id': name,
+          'name': name,
+          'server_id': serverId,
+        });
+    void answer(Either<Failure, List<ContainerListItem>> result) => when(
+      containerRepository.listAllContainers,
+    ).thenAnswer((_) async => result);
+    void servers(List<Server> list) => when(
+      serverRepository.listServers,
+    ).thenAnswer((_) async => Right(list));
+    List<String> names() => [
+      for (final i in container.read(containersProvider).value!.items)
+        '${i.serverName}/${i.container.name}',
+    ];
+
+    setUp(() {
+      serverRepository = _MockServerRepository();
+      containerRepository = _MockContainerRepository();
+      servers([server('a'), server('b')]);
+      answer(Right([item('Zeta', 'a'), item('alpha', 'b')]));
+      container = createProviderContainer(
+        overrides: [
+          serverRepositoryProvider.overrideWithValue(serverRepository),
+          containerRepositoryProvider.overrideWithValue(containerRepository),
+        ],
+      );
+      addTearDown(container.dispose);
+    });
+
+    Future<void> load() {
+      addTearDown(listenProvider(container, containersProvider).close);
+      return container.read(containersProvider.future);
+    }
+
+    test('sorts them and never asks a single server', () async {
+      await load();
+
+      expect(names(), ['Server b/alpha', 'Server a/Zeta']);
+      verify(containerRepository.listAllContainers).called(1);
+      verifyNever(() => containerRepository.listDockerContainers(any()));
+    });
+
+    test('a failed request is reported for every server', () async {
+      answer(const Left(Failure.server(message: 'nope')));
+      await load();
+
+      final result = container.read(containersProvider).value!;
+      expect(result.items, isEmpty);
+      expect(result.errors.map((e) => e.serverId), ['a', 'b']);
+    });
+
+    test('a poll keeps the last known containers when it fails', () async {
+      await load();
+      answer(const Left(Failure.server(message: 'nope')));
+      await container.read(containersProvider.notifier).pollRefresh();
+
+      expect(names(), ['Server b/alpha', 'Server a/Zeta']);
+      expect(container.read(containersProvider).value!.errors, hasLength(2));
+    });
+
+    test('a server that changes its state reloads the list', () async {
+      await load();
+      servers([server('a', state: 'NotOk'), server('b')]);
+      answer(Right([item('beta', 'b')]));
+      await container.read(serversProvider.notifier).quietRefresh();
+      await container.pump();
+      await container.read(containersProvider.future);
+
+      expect(names(), ['Server b/beta']);
+    });
+
+    test('a poll drops containers removed from a reachable server', () async {
+      await load();
+      answer(Right([item('alpha', 'b')]));
+      await container.read(containersProvider.notifier).pollRefresh();
+
+      expect(names(), ['Server b/alpha']);
+    });
+
+    test('new usage numbers of a server do not reload the list', () async {
+      await load();
+      servers([server('a', cpu: 50), server('b')]);
+      await container.read(serversProvider.notifier).quietRefresh();
+      await container.pump();
+
+      expect(container.read(containersProvider).isLoading, isFalse);
+      verify(containerRepository.listAllContainers).called(1);
     });
   });
 
