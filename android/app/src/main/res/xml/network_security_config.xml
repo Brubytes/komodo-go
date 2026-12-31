@@ -1,6 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Homelabs are often reached over plain HTTP inside a LAN or VPN. The app
-     allows that and warns about it; its widgets need the same. -->
+     allows that and warns about it; its widgets need the same.
+     The widgets also trust CAs installed by the user; the app itself does so
+     in UserCertificates. -->
 <network-security-config>
-    <base-config cleartextTrafficPermitted="true" />
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="user" />
+        </trust-anchors>
+    </base-config>
 </network-security-config>

@@ -9,6 +9,7 @@ A new Dashboard and design that match the Komodo web UI, and home screen widgets
 - Restarts ask first, bulk redeploys stay with the connection they were started on, and lists refresh on their own.
 - Faster and lighter: far fewer requests, so the Dashboard and Containers open sooner, and refreshes redraw nothing when nothing changed.
 - Terminal sessions reconnect after the background, and editors ask before discarding changes.
+- Android: servers with a certificate from your own CA work once the CA is installed on the device.
 - Requires iOS 17 or later.
 
 [Full notes](release-notes/1.0.0.md)

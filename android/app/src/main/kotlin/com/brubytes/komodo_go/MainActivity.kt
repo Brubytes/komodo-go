@@ -24,6 +24,7 @@ class MainActivity : FlutterActivity() {
       WidgetBridge(applicationContext, flutterEngine.dartExecutor.binaryMessenger).also {
         it.open(intent)
       }
+    UserCertificates.register(flutterEngine.dartExecutor.binaryMessenger)
     MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "app.komodo_go/device_timezone")
       .setMethodCallHandler { call, result ->
         if (call.method == "getTimezone") {

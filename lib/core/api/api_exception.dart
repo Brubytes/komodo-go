@@ -85,8 +85,9 @@ class ApiException implements Exception {
   String toString() => 'ApiException: $message (status: $statusCode)';
 
   static const _untrustedCertificateMessage =
-      "This device does not trust the server's certificate. Use a certificate "
-      'from a trusted authority, or an http:// address on a private network.';
+      "This device does not trust the server's certificate. Install "
+      'your CA certificate on this device, use a certificate from a trusted '
+      'authority, or an http:// address on a private network.';
 
   /// Explains a failed TLS handshake. Matched by text because `dart:io` types
   /// are not available on every platform.
