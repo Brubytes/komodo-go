@@ -5,6 +5,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:komodo_go/core/demo/demo_bootstrap.dart';
 import 'package:komodo_go/core/demo/demo_config.dart';
 import 'package:komodo_go/core/network/app_lifecycle_provider.dart';
+import 'package:komodo_go/core/platform/user_certificates.dart';
 import 'package:komodo_go/core/providers/connections_provider.dart';
 import 'package:komodo_go/core/providers/dio_provider.dart';
 import 'package:komodo_go/core/router/auto_refresh_state.dart';
@@ -61,6 +62,8 @@ final sessionCoordinatorProvider = Provider<void>((ref) {
       }
       final away = DateTime.now().difference(leftAt ?? DateTime.now());
       leftAt = null;
+      // The user may come back from installing their CA.
+      unawaited(UserCertificates.instance.load());
       final active = ref.read(activeConnectionProvider);
       if (active == null) return;
       if (active.connectionId == demoConnectionId) unawaited(_reviveDemo(ref));
